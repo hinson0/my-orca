@@ -1,6 +1,6 @@
 import { copyFileSync, lstatSync, mkdirSync } from 'node:fs'
 import { basename, dirname } from 'node:path'
-import { JOURNAL_DOMAIN_SCHEMA_VERSION } from '../native-chat/agent-session-journal/database/journal-domain-migrations'
+import { JOURNAL_DOMAIN_SCHEMA_VERSION } from '../native-chat/agent-session-journal/database/journal-domain-schema-version'
 import Database from '../sqlite/sync-database'
 import { MigrationError } from './protocol'
 import { runJournalTransaction } from '../native-chat/agent-session-journal/database/journal-database'
