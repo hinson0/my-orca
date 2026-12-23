@@ -71,3 +71,8 @@ describe('Suggested prompts settings search with the «запрос» glossary w
     expect(scoreSettingsSearch(query, entry, { firstEntryIsPane: false })).toBeGreaterThan(0)
   })
 })
+
+it.each(['thinking', 'reasoning', '思考'])('finds live thinking for %s', (query) => {
+  const entry = getChatBehaviorEntriesByKey().showLiveThinking
+  expect(scoreSettingsSearch(query, entry, { firstEntryIsPane: false })).toBeGreaterThan(0)
+})
