@@ -147,6 +147,21 @@ function editedImages(base: Draft, input: Draft, latest: Draft): readonly Image[
   return [...images.values()]
 }
 
+function editedAnnotations(base: Draft, input: Draft, latest: Draft) {
+  const result = new Map(latest.annotations?.map((item) => [item.id, item]))
+  const before = new Map(base.annotations?.map((item) => [item.id, item.comment]))
+  for (const item of input.annotations ?? []) {
+    if (before.get(item.id) !== item.comment) {
+      result.set(item.id, item)
+    }
+    before.delete(item.id)
+  }
+  for (const id of before.keys()) {
+    result.delete(id)
+  }
+  return [...result.values()]
+}
+
 function editedPastes(base: Draft, input: Draft, latest: Draft, text: string) {
   const files = { ...latest.pastedTextFiles }
   for (const [id, path] of Object.entries(input.pastedTextFiles ?? {})) {
@@ -171,6 +186,7 @@ export function rebasePaneDraft(
   const latest = stored ?? EMPTY
   if (
     sameText(base, latest) &&
+    JSON.stringify(base.annotations) === JSON.stringify(latest.annotations) &&
     samePastedTextFiles(base.pastedTextFiles, latest.pastedTextFiles) &&
     sameNativeChatComposerDraftImages(base.images, latest.images) &&
     JSON.stringify(base.targetSelection) === JSON.stringify(latest.targetSelection)
@@ -183,7 +199,8 @@ export function rebasePaneDraft(
     JSON.stringify(input.targetSelection) === JSON.stringify(base.targetSelection)
       ? latest.targetSelection
       : input.targetSelection
-  if (!text && !images.length && !targetSelection) {
+  const annotations = editedAnnotations(base, input, latest)
+  if (!text && !images.length && !annotations.length && !targetSelection) {
     return null
   }
   return {
@@ -191,6 +208,7 @@ export function rebasePaneDraft(
     document,
     skillOrigin,
     images,
+    ...(annotations.length ? { annotations } : {}),
     targetSelection,
     pastedTextFiles: editedPastes(base, input, latest, text),
     owner: input.owner ?? base.owner ?? latest.owner,

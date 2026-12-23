@@ -252,7 +252,12 @@ export function useNativeChatComposerSubmit(args: {
         }
       } else if (!structuredTransport) {
         sendPty()
-      } else if (!disabled && draft.trim() === '' && imageAttachments.length === 0) {
+      } else if (
+        !disabled &&
+        draft.trim() === '' &&
+        imageAttachments.length === 0 &&
+        !readNativeChatComposerDraft(draftScopeKey).annotations?.length
+      ) {
         submitEmpty?.()
       } else if (!disabled) {
         if (intent) {

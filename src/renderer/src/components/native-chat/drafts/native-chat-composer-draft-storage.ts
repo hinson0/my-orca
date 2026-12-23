@@ -1,5 +1,6 @@
 // Use IndexedDB so drafts do not compete with settings for localStorage quota.
 
+import { parseInlineAnnotations, type InlineAnnotation } from '../annotations/inline-annotation'
 import type { JSONContent } from '@tiptap/react'
 import type { PendingPaneEdit } from './native-chat-pane-draft-edits'
 import {
@@ -29,6 +30,7 @@ export type NativeChatComposerTargetSelection = StructuredAgentSessionTargetSele
 }
 
 export type NativeChatComposerDraft = {
+  readonly annotations?: readonly InlineAnnotation[]
   readonly text: string
   readonly pastedTextFiles?: Readonly<Record<string, string>>
   /** The editor's document for exactly `text`; dropped when the text changes without one. */
@@ -272,6 +274,7 @@ export function parseStoredNativeChatComposerDraft(
         )
       )
     : undefined
+  const annotations = parseInlineAnnotations(value.annotations)
   const owner = parseOwner(value.owner)
   const span = value.paneTransferSpan
   const parsedDocument = isEditorDocument(document) ? document : undefined
@@ -289,6 +292,7 @@ export function parseStoredNativeChatComposerDraft(
     : undefined
   return {
     text,
+    ...(annotations.length ? { annotations } : {}),
     ...(pastedTextFiles ? { pastedTextFiles } : {}),
     ...(parsedDocument ? { document: parsedDocument } : {}),
     ...(skillOrigin ? { skillOrigin } : {}),
@@ -324,6 +328,7 @@ export function removeLegacyLocalStorageNativeChatComposerDrafts(): void {
 }
 
 export type NativeChatComposerDraftChange = {
+  annotations?: readonly InlineAnnotation[]
   text?: string
   pastedTextFiles?: Readonly<Record<string, string>>
   /** Present, even as undefined, to replace the document. */

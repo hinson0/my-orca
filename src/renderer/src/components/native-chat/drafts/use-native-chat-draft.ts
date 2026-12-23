@@ -90,7 +90,11 @@ export function useNativeChatDraft(
           }),
           base
         )
-        updateNativeChatComposerDraft(scopeKey, merged, 'deferred')
+        updateNativeChatComposerDraft(
+          scopeKey,
+          { ...merged, annotations: current.annotations },
+          'deferred'
+        )
       } else {
         writeNativeChatDraftCache(scopeKey, resolved, options)
       }

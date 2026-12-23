@@ -77,6 +77,7 @@ function parseEntry(entry: unknown, pane: boolean): JournalEntry[] {
   }
   const parsed = parseStoredNativeChatComposerDraft({
     text: typeof addition.text === 'string' ? addition.text : '',
+    annotations: addition.annotations,
     document: addition.document,
     skillOrigin: addition.skillOrigin,
     pastedTextFiles: addition.pastedTextFiles,
@@ -92,6 +93,7 @@ function parseEntry(entry: unknown, pane: boolean): JournalEntry[] {
           addition: {
             text: parsed.text,
             images: parsed.images,
+            annotations: parsed.annotations,
             document: parsed.document,
             ...(parsed.skillOrigin ? { skillOrigin: parsed.skillOrigin } : {}),
             pastedTextFiles: parsed.pastedTextFiles,

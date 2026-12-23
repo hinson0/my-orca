@@ -13,7 +13,24 @@ import type {
   NativeChatComposerDraftImage
 } from './native-chat-composer-draft-storage'
 
+type Annotations = NativeChatComposerDraft['annotations']
+
+function mergeAnnotations(
+  current: Annotations,
+  incoming: Annotations,
+  prepend = false
+): Annotations {
+  if (!incoming?.length) {
+    return current
+  }
+  const ids = new Set(current?.map((item) => item.id))
+  const added = incoming.filter((item) => !ids.has(item.id))
+  const held = current ?? []
+  return prepend ? [...added, ...held] : [...held, ...added]
+}
+
 export type NativeChatComposerDraftAddition = {
+  readonly annotations?: Annotations
   readonly text?: string
   readonly document?: JSONContent
   readonly skillOrigin?: string
@@ -55,7 +72,7 @@ export function withNativeChatComposerDraftAddition(
   addition: NativeChatComposerDraftAddition
 ): Pick<
   NativeChatComposerDraft,
-  'text' | 'images' | 'document' | 'skillOrigin' | 'pastedTextFiles'
+  'text' | 'images' | 'annotations' | 'document' | 'skillOrigin' | 'pastedTextFiles'
 > {
   const fills = new Set(addition.fills)
   // An existing unique image id proves the addition already landed, regardless of later typing.
@@ -64,6 +81,7 @@ export function withNativeChatComposerDraftAddition(
   ) {
     return {
       text: draft.text,
+      annotations: draft.annotations,
       images: draft.images,
       document: draft.document,
       skillOrigin: draft.skillOrigin,
@@ -123,6 +141,7 @@ export function withNativeChatComposerDraftAddition(
           : appendPromptDocumentText(draft.document, draft.text, text)
   return {
     text,
+    annotations: mergeAnnotations(draft.annotations, addition.annotations),
     images,
     document,
     skillOrigin: replaces ? addition.skillOrigin : draft.skillOrigin,
@@ -159,6 +178,7 @@ export function withIndependentNativeChatComposerDraft(
           }
   return {
     text,
+    annotations: mergeAnnotations(base.annotations, contribution.annotations, true),
     document,
     skillOrigin: replaces ? contribution.skillOrigin : base.skillOrigin,
     images: [...base.images, ...(contribution.images ?? []).filter((image) => !held.has(image.id))],

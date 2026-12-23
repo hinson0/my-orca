@@ -1,3 +1,4 @@
+import { withInlineAnnotations } from '../annotations/inline-annotation'
 import {
   appendToNativeChatComposerDraft,
   readNativeChatComposerDraft
@@ -136,7 +137,8 @@ export function previousPaneDraftAction(to: string) {
     )
   }
   if (held.copyOnly) {
-    const { text, images, pastedTextFiles } = held.draft
+    const { images, pastedTextFiles } = held.draft
+    const text = withInlineAnnotations(held.draft.text, held.draft.annotations)
     if (!text && !images.length) {
       return
     }
@@ -254,7 +256,7 @@ export function moveNativeChatComposerDraft(
   }
   const source = readNativeChatComposerDraft(sourceScope)
   movePendingInput(sourceScope, destinationScope)
-  if (source.text !== '' || source.images.length > 0) {
+  if (source.text !== '' || source.images.length > 0 || source.annotations?.length) {
     const durable = appendToNativeChatComposerDraft(destinationScope, source, owner, position)
     const destination = records.get(destinationScope)
     if (!durable && destination) {

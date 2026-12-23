@@ -17,7 +17,7 @@ export type NativeChatComposerSendState = {
   sendHeld: boolean
   /** This draft's Send was taken and is still going out (its side chat opening): Send shows it. */
   sendPending: boolean
-  /** The draft holds text or images: while the agent works, Send takes Stop's place. */
+  /** The draft holds text, annotations or images: while the agent works, Send takes Stop's place. */
   hasDraft: boolean
   sendButtonDisabled: boolean
   /** While the agent works: what Cmd/Ctrl+Enter would do instead of a plain send, when it differs. */
@@ -35,6 +35,7 @@ export function nativeChatComposerSendState(
   input: {
     agent: AgentType
     draft: string
+    hasAnnotations?: boolean
     messageDelivery: boolean
     imageAttachments: readonly NativeChatComposerImageAttachment[]
     pastedTextSaving: boolean
@@ -102,7 +103,7 @@ export function nativeChatComposerSendState(
   // A draft left in a read-only chat must not hide Stop.
   const hasDraft =
     !(transport && input.disabled) &&
-    (input.draft.trim() !== '' || input.imageAttachments.length > 0)
+    (input.hasAnnotations || input.draft.trim() !== '' || input.imageAttachments.length > 0)
   // Like Enter, a typed draft sends while the agent works; only an empty one offers Stop.
   const sendButtonDisabled = input.editSession
     ? sendHeld || !input.editSession.canSave
@@ -152,6 +153,7 @@ export function nativeChatComposerSendState(
       (alternateSend !== undefined || !input.isWorking),
     steerInterrupts: transport?.steerInterrupts === true,
     promptSuggestion:
+      !input.hasAnnotations &&
       input.draft === '' &&
       input.imageAttachments.length === 0 &&
       !input.isWorking &&

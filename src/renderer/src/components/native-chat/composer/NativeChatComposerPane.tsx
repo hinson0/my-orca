@@ -6,6 +6,7 @@ import { NativeChatMarkdownImageOwnerContext } from '../media/images/native-chat
 import { useNativeChatComposerCaret } from './editor/use-native-chat-composer-caret'
 import { useNativeChatComposerInterrupt } from './submit/use-native-chat-composer-interrupt'
 import { useNativeChatContextUsageSummary } from '../usage/use-native-chat-context-usage-summary'
+import { useInlineAnnotations } from '../annotations/use-inline-annotations'
 import { useNativeChatDraft } from '../drafts/use-native-chat-draft'
 import { useNativeChatDraftEvents } from './editor/use-native-chat-draft-events'
 import { useNativeChatComposerRecall } from '../drafts/use-native-chat-composer-recall'
@@ -76,6 +77,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       draftScopeKey,
       imeEnterGesture.isComposing
     )
+    const hasAnnotations = useInlineAnnotations(draftScopeKey).length > 0
     const caretState = useNativeChatComposerCaret(draftScopeKey, draft.length)
     const { caret, setCaret, activeSuggestion, setActiveSuggestion } = caretState
     useNativeChatLaunchDraftAdoption({
@@ -260,15 +262,12 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       optimisticSendOutcome,
       terminalTabId
     })
+    const sendInput = { agent, draft, structuredTransport, imageAttachments, disabled }
     const { goalMode, ...submission } = useNativeChatComposerSubmit({
-      agent,
+      ...sendInput,
       textareaRef,
-      structuredTransport,
       draftScopeKey,
-      draft,
       caret,
-      imageAttachments,
-      disabled,
       ...mentions.submitHold,
       sendPty,
       sendStructured,
@@ -279,13 +278,10 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
     })
 
     const { sendHeld, ...sendButton } = nativeChatComposerSendState({
-      agent,
-      draft,
+      ...sendInput,
+      hasAnnotations,
       messageDelivery: submission.messageDelivery,
-      imageAttachments,
       pastedTextSaving: attachments.pastedTextSaving,
-      disabled,
-      structuredTransport,
       editSession,
       isWorking,
       canStop: hasPty && onStop !== undefined,
@@ -343,7 +339,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       dismissPicker: picker.dismiss,
       interrupt: editSession?.cancel ?? (escapeStops ? interrupt : undefined),
       send: sendDraft,
-      hasAttachments: imageAttachments.length > 0,
+      hasAttachments: hasAnnotations || imageAttachments.length > 0,
       ...(!editSession && steerHead ? { steerHead } : {}),
       chordSteersHead: sendButton.chordSteersHead,
       alternateSend: sendButton.alternateSend,

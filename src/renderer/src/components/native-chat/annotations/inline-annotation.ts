@@ -1,0 +1,126 @@
+export type AnnotationAnchor = {
+  messageId: string
+  startOffset: number
+  endOffset: number
+  quote: string
+}
+
+export type InlineAnnotation = AnnotationAnchor & { id: string; comment: string }
+
+const ignored = '[data-native-chat-secret], [data-annotation-ignore], button, [aria-hidden=true]'
+
+function annotationText(root: HTMLElement) {
+  const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  const spans: { node: Text; start: number; end: number }[] = []
+  let text = ''
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node instanceof Text && node.length && !node.parentElement?.closest(ignored)) {
+      const start = text.length
+      text += node.data
+      spans.push({ node, start, end: text.length })
+    }
+  }
+  return { text, spans }
+}
+
+export function captureAnnotationAnchor(
+  root: HTMLElement,
+  messageId: string,
+  range: Range
+): AnnotationAnchor | null {
+  if (range.collapsed || !root.contains(range.commonAncestorContainer)) {
+    return null
+  }
+  const { text, spans } = annotationText(root)
+  const selected = spans.filter(({ node }) => range.intersectsNode(node))
+  const first = selected[0]
+  const last = selected.at(-1)
+  if (!first || !last) {
+    return null
+  }
+  const startOffset = first.start + (range.startContainer === first.node ? range.startOffset : 0)
+  const endOffset = range.endContainer === last.node ? last.start + range.endOffset : last.end
+  const quote = text.slice(startOffset, endOffset)
+  return quote.trim() ? { messageId, quote, startOffset, endOffset } : null
+}
+
+export function resolveAnnotationRange(
+  root: HTMLElement,
+  messageId: string,
+  anchor: AnnotationAnchor
+): Range | null {
+  if (messageId !== anchor.messageId || !anchor.quote.trim()) {
+    return null
+  }
+  const { text, spans } = annotationText(root)
+  const { quote } = anchor
+  let start = anchor.startOffset
+  if (text.slice(start, anchor.endOffset) !== quote) {
+    start = text.indexOf(quote)
+    if (start < 0 || text.includes(quote, start + 1)) {
+      return null
+    }
+  }
+  const end = start + quote.length
+  const first = spans.find((span) => span.end > start)
+  const last = spans.find((span) => span.end >= end)
+  if (!first || !last) {
+    return null
+  }
+  const range = root.ownerDocument.createRange()
+  range.setStart(first.node, start - first.start)
+  range.setEnd(last.node, end - last.start)
+  return range
+}
+
+export function parseInlineAnnotations(value: unknown): InlineAnnotation[] {
+  const annotations = new Map<string, InlineAnnotation>()
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      if (!item || typeof item !== 'object') {
+        continue
+      }
+      const { id, messageId, quote, startOffset, endOffset, comment } = item
+      if (
+        typeof id === 'string' &&
+        id &&
+        typeof messageId === 'string' &&
+        messageId &&
+        typeof quote === 'string' &&
+        quote.trim() &&
+        typeof comment === 'string' &&
+        comment.trim() &&
+        Number.isSafeInteger(startOffset) &&
+        startOffset >= 0 &&
+        Number.isSafeInteger(endOffset) &&
+        endOffset === startOffset + quote.length
+      ) {
+        annotations.set(id, {
+          id,
+          messageId,
+          quote,
+          startOffset,
+          endOffset,
+          comment: comment.trim()
+        })
+      }
+    }
+  }
+  return [...annotations.values()]
+}
+
+export function withInlineAnnotations(
+  text: string,
+  annotations?: readonly InlineAnnotation[]
+): string {
+  if (!annotations?.length) {
+    return text
+  }
+  const parts = annotations.map(
+    ({ quote, comment }, index) => `${index + 1}.\n> ${quote.replaceAll('\n', '\n> ')}\n${comment}`
+  )
+  if (text.trim()) {
+    parts.push(text)
+  }
+  return parts.join('\n\n')
+}

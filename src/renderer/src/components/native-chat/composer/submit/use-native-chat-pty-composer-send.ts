@@ -1,4 +1,10 @@
-import { readNativeChatComposerDraft } from '../../drafts/native-chat-composer-draft-store'
+import { takeSubmittedAnnotations } from '../../annotations/use-inline-annotations'
+import { withInlineAnnotations } from '../../annotations/inline-annotation'
+import { captureNativeChatComposerSubmission } from '../../drafts/native-chat-composer-draft-memory'
+import {
+  readNativeChatComposerDraft,
+  finishNativeChatComposerSubmission
+} from '../../drafts/native-chat-composer-draft-store'
 import { formatAgentTypeLabel } from '../../../../../../shared/agent-status/presentation/agent-type-label'
 import { serializeNativeChatAgentReferences } from '../pickers/native-chat-agent-reference-send'
 import {
@@ -85,7 +91,12 @@ export function useNativeChatPtyComposerSend(args: {
       const imagePaths =
         retry?.imagePaths ??
         (retry ? [] : args.imageAttachments.map((attachment) => attachment.path))
-      if ((text.trim() === '' && imagePaths.length === 0) || args.disabled) {
+      const submitted = readNativeChatComposerDraft(args.draftScopeKey)
+      const annotations = retry ? undefined : submitted.annotations
+      if (
+        (!annotations?.length && text.trim() === '' && imagePaths.length === 0) ||
+        args.disabled
+      ) {
         return false
       }
       // Why: keep option-command and prompt writes from interleaving on the PTY input line.
@@ -96,14 +107,14 @@ export function useNativeChatPtyComposerSend(args: {
       if (!target) {
         return false
       }
-      const classification = retry ? 'chat' : args.classifySend(text)
+      const kind = retry ? 'chat' : args.classifySend(text)
+      const classification = annotations?.length && kind === 'unknown-token' ? 'chat' : kind
       if (classification === 'command' && answerNativeChatCommandInComposer(args)) {
         return false
       }
       if (!admitNativeChatPastedText(args.draftScopeKey, text, args.setNotice)) {
         return false
       }
-      const submitted = readNativeChatComposerDraft(args.draftScopeKey)
       text = retry
         ? resolveNativeChatPastedText(args.draftScopeKey, text)
         : serializeNativeChatAgentReferences(text, submitted.document, submitted.pastedTextFiles)
@@ -114,6 +125,8 @@ export function useNativeChatPtyComposerSend(args: {
         !retry && nativeChatSendCarriesReply(classification, imagePaths.length)
           ? readNativeChatReplyTarget(args.draftScopeKey)
           : null
+      const carried = route === 'message' ? annotations : undefined
+      text = withInlineAnnotations(text, carried)
       if (reply) {
         text = withNativeChatReplyContext(text, reply, formatAgentTypeLabel(args.agent))
       }
@@ -128,11 +141,13 @@ export function useNativeChatPtyComposerSend(args: {
         return false
       }
       let pendingId: string | undefined
+      let rejected = false
       const sendOptions =
-        args.agent === 'claude' && classification === 'chat'
+        carried?.length || (args.agent === 'claude' && classification === 'chat')
           ? {
               ...launchSendOptions,
               onWriteRejected: () => {
+                rejected = true
                 if (pendingId) {
                   args.optimisticSendOutcome?.reject(pendingId)
                 }
@@ -206,6 +221,17 @@ export function useNativeChatPtyComposerSend(args: {
               restoreNativeChatReplyTarget(args.draftScopeKey, reply, takenAt)
             }
           })
+        }
+        if (carried?.length) {
+          const submission = captureNativeChatComposerSubmission(args.draftScopeKey)
+          takeSubmittedAnnotations(submission, carried)
+          void Promise.resolve(pendingHandle?.outcome).then((outcome) =>
+            finishNativeChatComposerSubmission(
+              args.draftScopeKey,
+              submission,
+              rejected || outcome === 'not-submitted'
+            )
+          )
         }
         args.setDraft('')
         args.setCaret(0)

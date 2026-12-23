@@ -1,0 +1,82 @@
+import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+import type { DraftSubmission } from '../drafts/native-chat-composer-draft-memory'
+import { useCallback, useSyncExternalStore } from 'react'
+import {
+  readNativeChatComposerDraft,
+  subscribeToNativeChatComposerDraft,
+  updateNativeChatComposerDraft
+} from '../drafts/native-chat-composer-draft-store'
+import type { AnnotationAnchor, InlineAnnotation } from './inline-annotation'
+
+const empty: readonly InlineAnnotation[] = []
+
+export function useInlineAnnotations(scopeKey: string): readonly InlineAnnotation[] {
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeToNativeChatComposerDraft(scopeKey, listener),
+    [scopeKey]
+  )
+  return useSyncExternalStore(
+    subscribe,
+    () => readNativeChatComposerDraft(scopeKey).annotations ?? empty
+  )
+}
+
+function changeAnnotations(
+  scopeKey: string,
+  change: (current: readonly InlineAnnotation[]) => readonly InlineAnnotation[]
+): void {
+  const annotations = change(readNativeChatComposerDraft(scopeKey).annotations ?? empty)
+  updateNativeChatComposerDraft(scopeKey, { annotations }, 'immediate', (draft) => ({
+    ...draft,
+    annotations: change(draft.annotations ?? empty)
+  }))
+}
+
+export function addInlineAnnotation(
+  scopeKey: string,
+  anchor: AnnotationAnchor,
+  comment: string
+): void {
+  if (!comment.trim() || !anchor.quote.trim()) {
+    return
+  }
+  const annotation = { ...anchor, id: createNonSecureContextUuid(), comment: comment.trim() }
+  changeAnnotations(scopeKey, (current) =>
+    current.some((item) => item.id === annotation.id) ? current : [...current, annotation]
+  )
+}
+
+export function editInlineAnnotation(scopeKey: string, id: string, comment: string): void {
+  if (comment.trim()) {
+    changeAnnotations(scopeKey, (current) =>
+      current.map((item) => (item.id === id ? { ...item, comment: comment.trim() } : item))
+    )
+  }
+}
+
+export function removeInlineAnnotation(scopeKey: string, id: string): void {
+  changeAnnotations(scopeKey, (current) => current.filter((item) => item.id !== id))
+}
+
+export function clearInlineAnnotations(scopeKey: string): void {
+  changeAnnotations(scopeKey, () => empty)
+}
+
+/** Only take unchanged comments; a refusal can then return exactly the ones this send removed. */
+export function takeSubmittedAnnotations(
+  submission: DraftSubmission,
+  sent: readonly InlineAnnotation[] | undefined
+): void {
+  const { scopeKey, draft } = submission
+  if (!draft?.annotations?.length) {
+    return
+  }
+  const current = readNativeChatComposerDraft(scopeKey).annotations ?? []
+  const comments = new Map(sent?.map((item) => [item.id, item.comment]))
+  const taken = current.filter((item) => comments.get(item.id) === item.comment)
+  submission.draft = { ...draft, annotations: taken }
+  if (taken.length) {
+    const annotations = current.filter((item) => comments.get(item.id) !== item.comment)
+    updateNativeChatComposerDraft(scopeKey, { annotations }, 'immediate')
+  }
+}

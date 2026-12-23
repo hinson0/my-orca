@@ -1,3 +1,5 @@
+import { takeSubmittedAnnotations } from '../../annotations/use-inline-annotations'
+import { withInlineAnnotations } from '../../annotations/inline-annotation'
 import { serializeNativeChatAgentReferences } from '../pickers/native-chat-agent-reference-send'
 import {
   readNativeChatReplyTarget,
@@ -152,10 +154,13 @@ export function useNativeChatStructuredComposerSend({
       // A reply is part of the message, quoted once here. Only a listed command (the chat's own or
       // the agent's, such as /review) and a picked mode skill go without it, keeping it for the next
       // message: words that merely start like one, such as a path or $HOME, are a message.
+      const command = hostCommand || classifySend(text) === 'command'
+      const annotations =
+        command || submittedText !== submitted.text ? undefined : submitted.annotations
       const quoted = addressNativeChatReply(structuredTransport, {
-        text,
+        text: withInlineAnnotations(text, annotations),
         target: pickedModeSkill ? null : readNativeChatReplyTarget(draftScopeKey),
-        command: hostCommand || classifySend(text) === 'command',
+        command,
         hasAttachments: attachments.length > 0,
         agent
       })
@@ -193,6 +198,7 @@ export function useNativeChatStructuredComposerSend({
           return
         }
         consumed = true
+        takeSubmittedAnnotations(submission, annotations)
         // Only the reply this send captured; a newer Reply picked meanwhile stays.
         // Custody only if this send really took its reply; one picked meanwhile stays the user's.
         if (settleNativeChatReplySend(draftScopeKey, reply?.id) && reply) {
@@ -230,15 +236,10 @@ export function useNativeChatStructuredComposerSend({
         clearSkillOrigin()
       }
       // A refused command returns only to an empty composer; a lone command typed since would be replaced.
-      const recoversDraft = () => {
-        const current = readNativeChatComposerDraft(draftScopeKey)
-        return (
-          consumed &&
-          (!hostCommand || (current.text.trim() === '' && (current.images?.length ?? 0) === 0))
-        )
-      }
-      // A refusal after the pending hand-off restores the draft; the reply it carried comes back with it.
-      const returnReply = () => {
+      const recover = () => {
+        const { text, images } = readNativeChatComposerDraft(draftScopeKey)
+        const restore = consumed && (!hostCommand || (!text.trim() && !images.length))
+        finishNativeChatComposerSubmission(draftScopeKey, submission, restore)
         if (reply && replyTakenAt !== undefined) {
           restoreNativeChatReplyTarget(draftScopeKey, reply, replyTakenAt)
         }
@@ -271,8 +272,7 @@ export function useNativeChatStructuredComposerSend({
             structuredTransport.onError(error, refusedWhile ? { refusedWhile } : undefined)
           }
           if (!accepted) {
-            finishNativeChatComposerSubmission(draftScopeKey, submission, recoversDraft())
-            returnReply()
+            recover()
             return false
           }
           transferred = true
@@ -285,8 +285,7 @@ export function useNativeChatStructuredComposerSend({
           return true
         })
         .catch((error) => {
-          finishNativeChatComposerSubmission(draftScopeKey, submission, recoversDraft())
-          returnReply()
+          recover()
           if (hostCommand && !isCurrent()) {
             return false
           }
