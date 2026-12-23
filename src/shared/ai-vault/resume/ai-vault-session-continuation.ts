@@ -68,7 +68,9 @@ function previewTranscript(session: AiVaultContinuationSession): string {
     .join('\n\n')
 }
 
-function vaultTranscriptPath(session: Pick<AiVaultSession, 'agent' | 'filePath'>): string | null {
+export function vaultTranscriptPath(
+  session: Pick<AiVaultSession, 'agent' | 'filePath'>
+): string | null {
   // These rows name an account-wide database; handing that path over would expose every conversation in it.
   if (
     isAiVaultDatabaseSession(session) ||

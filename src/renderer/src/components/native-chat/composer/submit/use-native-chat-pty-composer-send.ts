@@ -1,3 +1,4 @@
+import { preparePtySessionMentions } from './native-chat-pty-session-mentions'
 import { takeSubmittedAnnotations } from '../../annotations/use-inline-annotations'
 import { withInlineAnnotations } from '../../annotations/inline-annotation'
 import { captureNativeChatComposerSubmission } from '../../drafts/native-chat-composer-draft-memory'
@@ -142,10 +143,15 @@ export function useNativeChatPtyComposerSend(args: {
       }
       let pendingId: string | undefined
       let rejected = false
+      const prepareText =
+        route === 'message'
+          ? preparePtySessionMentions(text, args.terminalTabId, target.ptyId)
+          : undefined
       const sendOptions =
-        carried?.length || (args.agent === 'claude' && classification === 'chat')
+        prepareText || carried?.length || (args.agent === 'claude' && classification === 'chat')
           ? {
               ...launchSendOptions,
+              prepareText,
               onWriteRejected: () => {
                 rejected = true
                 if (pendingId && !carried?.length) {
@@ -166,7 +172,7 @@ export function useNativeChatPtyComposerSend(args: {
           args.agent === 'codex' && isSlashCommandDraft(text)
             ? sendNativeChatTypedCommand(target.ptyId, text, launchSendOptions)
             : sendNativeChatMessage(target.ptyId, text, sendOptions)
-      } else if (imagePaths.length > 0) {
+      } else if (imagePaths.length > 0 || prepareText) {
         pendingHandle = sendNativeChatMessageWithImageAttachments(
           args.agent,
           target.ptyId,

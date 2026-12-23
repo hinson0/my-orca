@@ -41,7 +41,7 @@ export type StructuredAgentSessionFirstMessage = {
   body: z.infer<typeof SendBody> &
     Pick<
       AgentJournalMessageItem,
-      'memorySource' | 'triggeredBy' | 'origin' | 'automationRun' | 'quoted'
+      'memorySource' | 'triggeredBy' | 'origin' | 'automationRun' | 'quoted' | 'typedBy'
     >
   selection?: Readonly<Record<string, string>>
 }

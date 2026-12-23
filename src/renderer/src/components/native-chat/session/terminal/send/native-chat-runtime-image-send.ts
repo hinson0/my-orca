@@ -36,31 +36,41 @@ export function sendNativeChatMessageWithImageAttachments(
   ptyId: string,
   text: string,
   imagePaths: readonly string[],
-  options?: NativeChatSendOptions
+  options?: NativeChatSendOptions & { prepareText?: () => Promise<string> }
 ): NativeChatSendHandle {
-  if (imagePaths.length === 0) {
+  const prepare = options?.prepareText
+  if (imagePaths.length === 0 && !prepare) {
     return sendNativeChatMessage(ptyId, text, options)
   }
   const trimmedText = text.trim()
-  if (options?.onWriteRejected) {
-    const writes: NativeChatObservedWrite[] = agentImagePasteWrites(
+  if (options && (options.onWriteRejected || prepare)) {
+    const images: NativeChatObservedWrite[] = agentImagePasteWrites(
       agent,
       imagePaths.map((path) => buildNativeChatImagePasteBytes(agentImagePastePath(agent, path))),
       trimmedText.length > 0
     ).map((data) => ({ data, delayBeforeMs: 0 }))
-    const mentions = typedImageMentions(agent, writes)
-    if (trimmedText) {
+    const mentions = typedImageMentions(agent, images)
+    const writesFor = (prompt: string) => {
+      const writes = [...images]
+      if (trimmedText) {
+        writes.push({
+          data: buildNativeChatPasteBytes(prompt),
+          delayBeforeMs: images.length ? NATIVE_CHAT_IMAGE_ATTACHMENT_SETTLE_MS : 0
+        })
+      }
       writes.push({
-        data: buildNativeChatPasteBytes(text),
-        delayBeforeMs: NATIVE_CHAT_IMAGE_ATTACHMENT_SETTLE_MS
+        data: NATIVE_CHAT_SUBMIT,
+        delayBeforeMs: NATIVE_CHAT_SUBMIT_DELAY_MS,
+        afterPasteOf: mentions + prompt
       })
+      return writes
     }
-    writes.push({
-      data: NATIVE_CHAT_SUBMIT,
-      delayBeforeMs: NATIVE_CHAT_SUBMIT_DELAY_MS,
-      afterPasteOf: mentions + text
-    })
-    return sendNativeChatObservedWrites(ptyId, writes, options)
+    return sendNativeChatObservedWrites(
+      ptyId,
+      writesFor(text),
+      options,
+      prepare ? async () => writesFor(await prepare()) : undefined
+    )
   }
   const durationMs =
     (trimmedText.length > 0
