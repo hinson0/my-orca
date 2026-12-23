@@ -19,8 +19,24 @@ _Avoid_: Long paste badge, file attachment
 The automatic removal of an empty **Auto-Expanded Code Block**'s surrounding fence lines when pasting triggers a **Pasted Text Chip**, leaving only the chip.
 
 **Selection Action Bar**:
-The floating two-action bar displayed beside selected text in a native chat transcript, offering both quoting into the current chat and **Draft-Seeded Fork** questioning.
+The floating two-action bar displayed beside selected text in a native chat transcript, offering both creating an **Inline Annotation** and **Draft-Seeded Fork** questioning.
 _Avoid_: Context menu, tooltip
+
+**Inline Annotation**:
+A comment attached to a specific quoted span within a native chat assistant reply, anchored by message identity and text offsets so it survives transcript virtualization and draft persistence until sent or deleted.
+_Avoid_: Raw quote, reply strip
+
+**Annotation Pin**:
+The numbered blue badge (`1`, `2`, `3`...) anchored beside a highlighted span in the transcript for an **Inline Annotation**, clickable to edit or delete it.
+_Avoid_: Marker, dot
+
+**Annotation Bubble**:
+The inline floating popover anchored above a highlighted span used to enter a required comment when creating an **Inline Annotation**, or to edit/delete an existing one.
+_Avoid_: Modal, toast
+
+**Annotation Card**:
+A compact card shown in the horizontal strip at the top of the composer for each pending **Inline Annotation**, displaying its comment and quoted excerpt and opening its **Annotation Bubble** when clicked.
+_Avoid_: Attachment chip, reply bar
 
 **Side Chat**:
 An independent forked conversation tab opened in a split pane beside its source conversation to explore a tangent without polluting the main thread.
