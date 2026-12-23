@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
+import { motionSafeScrollBehavior } from '@/hooks/theme/usePrefersReducedMotion'
 import { cn } from '@/lib/class-names'
 import { shouldFollowLiveThinking } from './live-thinking-scroll'
 import { NativeChatCodeBlock } from '../../markdown/code/NativeChatCodeBlock'
@@ -34,7 +35,10 @@ export function NativeChatReasoningBody({
 
     let followedTop: number | null = null
     const follow = () => {
-      viewport.scrollTop = viewport.scrollHeight
+      viewport.scrollTo({
+        top: viewport.scrollHeight,
+        behavior: motionSafeScrollBehavior('instant')
+      })
       followedTop = viewport.scrollTop
     }
     const onScroll = () => {
