@@ -7,7 +7,10 @@ import {
 import type { HTMLAttributes, RefObject } from 'react'
 import { linkedSelectionText } from '../../paste/native-chat-pasted-links'
 import { toLfPastedText } from '@/lib/clipboard/clipboard-line-endings'
-import type { MarkdownTextEdit } from '../../../../../../shared/native-chat/input/composer/native-chat-markdown-line-edits'
+import {
+  markdownCodeBody,
+  type MarkdownTextEdit
+} from '../../../../../../shared/native-chat/input/composer/native-chat-markdown-line-edits'
 import {
   matchMentionTrigger,
   mentionLead,
@@ -86,6 +89,10 @@ export type NativeChatPromptEditorProps = Omit<
   onSelect: (input: NativeChatComposerInput) => void
 }
 
+export function isNativeChatCodeSelection(input: NativeChatComposerInput | null): boolean {
+  return !!input && markdownCodeBody(input.value, input.selectionStart, input.selectionEnd) !== null
+}
+
 export function insertNativeChatPastedText(
   input: NativeChatComposerInput | null,
   text: string
@@ -98,7 +105,10 @@ export function insertNativeChatPastedText(
   const pasted = toLfPastedText(text)
   const { selectionStart, selectionEnd } = input
   const linked =
-    selectionStart !== null && selectionEnd !== null && selectionStart < selectionEnd
+    selectionStart !== null &&
+    selectionEnd !== null &&
+    selectionStart < selectionEnd &&
+    !isNativeChatCodeSelection(input)
       ? linkedSelectionText(input.value.slice(selectionStart, selectionEnd), pasted)
       : null
   input.insertText(linked ?? pasted)

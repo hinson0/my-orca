@@ -4,6 +4,7 @@ import {
 } from '../../../../../shared/native-chat/input/composer/agent-inline-image-types'
 import { isMacPlatform } from '../pane/routing/native-chat-shortcut'
 import {
+  clipboardEventImageFile,
   clipboardEventPromptText,
   textOnlyLabelsCopiedFiles
 } from '../../../../../shared/native-chat/input/composer/native-chat-clipboard-event'
@@ -80,15 +81,16 @@ export function clipboardEventCopiedFilePaths(event: ClipboardEventLike): string
   return copiesOnlyFiles(event.clipboardData?.getData('text/plain') ?? '', paths) ? paths : []
 }
 
-/** The event's prompt text, with any rich-text links kept as Markdown. */
-export function clipboardEventPastedText(
-  event: ClipboardEventLike,
-  attachingFile: boolean
-): string {
-  return withPastedLinks(
-    clipboardEventPromptText(event, attachingFile),
-    event.clipboardData?.getData('text/html')
-  )
+/** Files attach on their own. Only prose keeps rich-text links as Markdown. */
+export function clipboardEventPayload(event: ClipboardEventLike, plain: boolean) {
+  const copiedFilePaths = clipboardEventCopiedFilePaths(event)
+  const copiesFiles = copiedFilePaths.length > 0
+  const imageFile = copiesFiles ? null : clipboardEventImageFile(event)
+  const finderImage = copiesFiles && isMacPlatform() && clipboardEventImageFile(event) !== null
+  const source = copiesFiles ? '' : clipboardEventPromptText(event, imageFile !== null)
+  const text =
+    plain || !source ? source : withPastedLinks(source, event.clipboardData?.getData('text/html'))
+  return { copiedFilePaths, copiesFiles, imageFile, text, finderImage }
 }
 
 /** Separate copied-file labels from prompt text; reuse eventFilePaths when the event already resolved them. */
@@ -129,12 +131,13 @@ export async function readClipboardPasteText(
   maxBytes: number,
   {
     eventFilePaths,
+    plain = false,
     imageProbe = 'without-text'
-  }: { eventFilePaths?: string[]; imageProbe?: ClipboardPasteImageProbe } = {}
+  }: { eventFilePaths?: string[]; plain?: boolean; imageProbe?: ClipboardPasteImageProbe } = {}
 ): Promise<ClipboardPasteRead> {
   const read = await window.api.ui.readClipboardPasteContent({
     maxBytes,
-    linkHtml: true,
+    linkHtml: !plain,
     imageProbe,
     skipFilePaths: eventFilePaths !== undefined
   })
@@ -142,7 +145,7 @@ export async function readClipboardPasteText(
   const filePaths = eventFilePaths ?? read.filePaths
   if (!copiesOnlyFiles(text, filePaths)) {
     return {
-      text: withPastedLinks(text, read.linkHtml),
+      text: plain ? text : withPastedLinks(text, read.linkHtml),
       copiedFilePaths: [],
       hasImage,
       imageProbeError

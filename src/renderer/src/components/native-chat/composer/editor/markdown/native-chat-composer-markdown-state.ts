@@ -8,7 +8,10 @@ import {
 } from './native-chat-composer-markdown-syntax'
 import { promptTextIndex, type PromptTextIndex } from './native-chat-composer-text-index'
 import type { ComposerCodeHighlights } from './native-chat-composer-code-highlights'
-import { chunkDecorations, framedCodeLines } from './native-chat-composer-markdown-decorations'
+import {
+  chunkDecorations,
+  shouldHighlightCodeBlock
+} from './native-chat-composer-markdown-decorations'
 
 export type Styling = {
   enabled: boolean
@@ -81,13 +84,14 @@ export function applyStyling(
     return { ...EMPTY_STYLING, enabled, focused }
   }
   const { syntax, blocks, chunks } = readMarkdownSyntax(index.text, previous.blocks)
-  const framed = syntax.code.filter((block) => framedCodeLines(index, block) !== null)
-  highlights.keep(new Set(framed.map((block) => syntax.code.indexOf(block))))
-  // Each line style is a node decoration, and ProseMirror checks every one against the document
-  // on each keystroke; past the budget, only inline styling stays.
+  highlights.keep(
+    new Set(
+      syntax.code.flatMap((block, ordinal) => (shouldHighlightCodeBlock(block) ? [ordinal] : []))
+    )
+  )
+  // Over budget, keep only the fences as node decorations.
   const lineCount =
-    syntax.lines.length +
-    framed.reduce((sum, block) => sum + (framedCodeLines(index, block) ?? 0), 0)
+    syntax.lines.length + syntax.code.reduce((sum, block) => sum + block.close - block.open + 1, 0)
   const lineStyles = lineCount * state.doc.childCount <= LINE_STYLE_BUDGET
   const draw = (range: { from: number; to: number }) =>
     chunkDecorations(index, syntax, highlights, range, lineStyles)

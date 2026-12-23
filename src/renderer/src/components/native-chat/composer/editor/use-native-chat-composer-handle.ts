@@ -6,7 +6,10 @@ import { useNativeChatGeneratedImageAttach } from '../../paste/use-native-chat-g
 import type { UseNativeChatComposerPasteArgs } from '../../paste/native-chat-composer-paste-options'
 import { useNativeChatTypedInsertion } from './use-native-chat-typed-insertion'
 import { useNativeChatPastedTextFile } from '../../paste/use-native-chat-pasted-text-file'
-import type { NativeChatComposerInput } from './native-chat-composer-input'
+import {
+  isNativeChatCodeSelection,
+  type NativeChatComposerInput
+} from './native-chat-composer-input'
 import { glowNativeChatComposer } from '../../native-chat-composer-glow'
 import { stripNativeChatAddedText } from '../controls/native-chat-hidden-characters'
 
@@ -72,12 +75,17 @@ export function useNativeChatComposerHandle(
     setNotice: args.setNotice,
     longPasteThreshold: args.longPasteThreshold
   })
+  const pasteAsCode = useCallback(
+    () => isNativeChatCodeSelection(textareaRef.current),
+    [textareaRef]
+  )
   const {
     handlePaste: handlePasteEvent,
     pasteFromClipboard,
     ...pasteParts
   } = useNativeChatComposerPaste({
     ...pasteArgs,
+    pasteAsCode,
     insertTypedText: insertPastedTextOrFile
   })
   const editorInput = useCallback(() => textareaRef.current, [textareaRef])

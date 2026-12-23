@@ -1,6 +1,5 @@
 import { useLayoutEffect, useState } from 'react'
 import type { Editor } from '@tiptap/core'
-import { useSyntaxColorScheme } from '@/lib/syntax-highlighting/syntax-color-scheme'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   configureComposerMarkdown,
@@ -16,15 +15,18 @@ export function useNativeChatComposerMarkdown(editor: Editor | null): React.JSX.
     'settings',
     (settings) => settings?.nativeChatComposerMarkdown !== false
   )
-  const colorScheme = useSyntaxColorScheme()
   const [request, setRequest] = useState<ComposerCodeLanguageRequest | null>(null)
   // A request belongs to the editor it was opened in.
   useLayoutEffect(() => setRequest(null), [editor])
   useLayoutEffect(() => {
     if (editor && !isNativeChatComposerEditorDisposed(editor)) {
-      configureComposerMarkdown(editor, { enabled, colorScheme, onPickLanguage: setRequest })
+      configureComposerMarkdown(editor, {
+        enabled,
+        colorScheme: 'dark',
+        onPickLanguage: setRequest
+      })
     }
-  }, [editor, enabled, colorScheme])
+  }, [editor, enabled])
   return (
     <NativeChatCodeLanguagePicker
       request={request}

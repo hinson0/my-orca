@@ -83,6 +83,9 @@
   --color-chat-user-border: var(--chat-user-border);
   --color-chat-code-foreground: var(--chat-code-foreground);
   --color-chat-code-surface: var(--chat-code-surface);
+  --color-chat-fence-surface: var(--chat-fence-surface);
+  --color-chat-fence-text: var(--chat-fence-text);
+  --color-chat-fence-muted: var(--chat-fence-muted);
   --color-chat-code-border: var(--chat-code-border);
   --color-chat-inline-code-surface: var(--chat-inline-code-surface);
   --color-chat-inline-code-border: var(--chat-inline-code-border-color);
@@ -1226,6 +1229,9 @@ body[data-modal-overlay-open]
     --chat-code-block,
     color-mix(in srgb, var(--chat-source-foreground) var(--chat-code-mix), var(--chat-code-base))
   );
+  --chat-fence-surface: light-dark(var(--chat-source-foreground), var(--chat-code-surface));
+  --chat-fence-text: light-dark(var(--chat-canvas), var(--chat-code-foreground));
+  --chat-fence-muted: light-dark(var(--muted), var(--chat-foreground-faint));
   --chat-code-border: color-mix(in srgb, var(--chat-source-foreground) 7%, transparent);
   --chat-inline-code-surface: var(
     --chat-inline-code,

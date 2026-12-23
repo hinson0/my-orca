@@ -3,13 +3,16 @@ import { closeHistory, isHistoryTransaction } from '@tiptap/pm/history'
 import type { Transaction } from '@tiptap/pm/state'
 import { ReplaceStep } from '@tiptap/pm/transform'
 
-type ChangeKind = 'insert' | 'delete' | 'other'
+type ChangeKind = 'insert' | 'delete' | 'other' | 'fence'
 
 function changeKind(tr: Transaction): ChangeKind | null {
   if (!tr.docChanged) {
     return null
   }
   const event = tr.getMeta('uiEvent')
+  if (event === 'fence') {
+    return 'fence'
+  }
   if (event === 'paste' || event === 'drop' || event === 'cut') {
     return 'other'
   }
@@ -35,10 +38,10 @@ function changeKind(tr: Transaction): ChangeKind | null {
  *  undo on their own, while a run of one kind still groups by time as before. */
 export const NativeChatComposerUndoGroups = Extension.create<
   Record<string, never>,
-  { last: ChangeKind | null }
+  { last: ChangeKind | null; fenceTime: number }
 >({
   name: 'nativeChatComposerUndoGroups',
-  addStorage: () => ({ last: null }),
+  addStorage: () => ({ last: null, fenceTime: 0 }),
   dispatchTransaction({ transaction, next }) {
     if (isHistoryTransaction(transaction)) {
       this.storage.last = null
@@ -47,6 +50,13 @@ export const NativeChatComposerUndoGroups = Extension.create<
       if (kind) {
         if (this.storage.last && (kind !== this.storage.last || kind === 'other')) {
           closeHistory(transaction)
+        }
+        // The three opening keystrokes share an undo step even across the history timeout.
+        if (kind === 'fence') {
+          if (this.storage.last !== 'fence') {
+            this.storage.fenceTime = transaction.time
+          }
+          transaction.setTime(this.storage.fenceTime)
         }
         this.storage.last = kind
       }

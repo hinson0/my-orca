@@ -82,9 +82,14 @@ export function useNativeChatComposerKeyDown({
 }: UseNativeChatComposerKeyDownArgs): KeyboardEventHandler<HTMLElement> {
   // Read through a ref: the transcript changes on every streamed frame.
   const recallRef = useRef(recall)
+  const lastEnter = useRef<{ input: NativeChatComposerInput; text: string; caret: number } | null>(
+    null
+  )
   recallRef.current = recall
   return useCallback(
     (event) => {
+      const previous = lastEnter.current
+      lastEnter.current = null
       if (isComposing() || event.nativeEvent.isComposing || event.keyCode === 229) {
         // IME Enter commits composition; never pick a suggestion or submit a partial draft.
         if (event.key === 'Enter') {
@@ -155,11 +160,22 @@ export function useNativeChatComposerKeyDown({
       const recallingDown =
         event.key === 'ArrowDown' &&
         Boolean(recallRef.current && isNativeChatRecallActive(recallRef.current.position, draft))
+      const input = inputRef?.current
+      const consecutiveEnter =
+        event.key === 'Enter' &&
+        previous !== null &&
+        previous.input === input &&
+        previous.caret === input.selectionStart &&
+        previous.text === input.value
       if (
         autocomplete.mode === 'none' &&
         !recallingDown &&
-        applyMarkdownKey(event, inputRef?.current ?? null)
+        input &&
+        applyMarkdownKey(event, input, consecutiveEnter)
       ) {
+        if (event.key === 'Enter' && !event.shiftKey) {
+          lastEnter.current = { input, text: input.value, caret: input.selectionStart }
+        }
         event.preventDefault()
         return
       }
@@ -250,12 +266,17 @@ export function useNativeChatComposerKeyDown({
 
 function applyMarkdownKey(
   event: KeyboardEvent<HTMLElement>,
-  input: NativeChatComposerInput | null
+  input: NativeChatComposerInput,
+  consecutiveEnter: boolean
 ) {
   const { key, shiftKey } = event
   if (
-    (key !== 'Enter' && key !== 'Tab' && key !== 'ArrowDown' && key !== 'ArrowRight') ||
-    !input?.applyTextEdit ||
+    (key !== 'Backspace' &&
+      key !== 'Enter' &&
+      key !== 'Tab' &&
+      key !== 'ArrowDown' &&
+      key !== 'ArrowRight') ||
+    !input.applyTextEdit ||
     input.disabled
   ) {
     return false
@@ -263,6 +284,13 @@ function applyMarkdownKey(
   if (event.altKey || event.metaKey || event.ctrlKey) {
     return false
   }
-  const edit = markdownKeyEdit(input.value, input.selectionStart, input.selectionEnd, key, shiftKey)
+  const edit = markdownKeyEdit(
+    input.value,
+    input.selectionStart,
+    input.selectionEnd,
+    key,
+    shiftKey,
+    consecutiveEnter
+  )
   return edit !== null && input.applyTextEdit(edit)
 }

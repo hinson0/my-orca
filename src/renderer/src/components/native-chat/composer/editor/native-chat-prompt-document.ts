@@ -20,7 +20,10 @@ import { closeHistory } from '@tiptap/pm/history'
 import { Slice } from '@tiptap/pm/model'
 import { TextSelection } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
-import type { MarkdownTextEdit } from '../../../../../../shared/native-chat/input/composer/native-chat-markdown-line-edits'
+import {
+  markdownFenceUpgrade,
+  type MarkdownTextEdit
+} from '../../../../../../shared/native-chat/input/composer/native-chat-markdown-line-edits'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import type { AgentJournalSkillRef } from '../../../../../../shared/agent-session/journal/agent-session-journal-types'
 import { parseAgentSessionInteractionCommand } from '../../../../../../shared/agent-session/options/permissions/agent-session-interaction-mode'
@@ -234,7 +237,21 @@ function promptTextPositions(
 
 /** Puts prompt content in place of the selection as a paste, which undoes on its own. */
 export function pastePromptContent(view: EditorView, content: ProseMirrorNode): void {
-  const tr = view.state.tr.replaceSelection(new Slice(content.content, 1, 1))
+  const { doc, selection, tr } = view.state
+  const changes = markdownFenceUpgrade(
+    promptText(doc),
+    promptTextOffset(doc, selection.from),
+    promptTextOffset(doc, selection.to),
+    promptText(content)
+  )
+  for (const change of changes.toReversed()) {
+    tr.insertText(
+      change.text,
+      promptTextPosition(doc, change.from),
+      promptTextPosition(doc, change.to)
+    )
+  }
+  tr.replaceSelection(new Slice(content.content, 1, 1))
   view.dispatch(tr.scrollIntoView().setMeta('uiEvent', 'paste'))
 }
 

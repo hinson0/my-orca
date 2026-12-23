@@ -1,5 +1,6 @@
 import type { DiscoveredSkill } from '../../../skills/discovery/skills'
 import { formatNativeChatFileReference } from './agent-image-paste'
+import { markdownCodeBody } from './native-chat-markdown-line-edits'
 import { skillDirectoryName } from './native-chat-reported-skill'
 import type { NativeChatAgentProfile } from '../commands/native-chat-agent-profiles'
 import type {
@@ -107,6 +108,9 @@ export function deriveComposerAutocomplete(
           commandAvailable
         )
   const mention = matchMentionTrigger(before, mentionNameMatches)
+  if ((mention || midQuery !== undefined) && markdownCodeBody(draft, caret, caret)) {
+    return { mode: 'none' }
+  }
   if (mention) {
     // A new `/` or `$` token after a spaced name opens its own menu when this agent has one;
     // otherwise it stays part of the name (`@costs $` still finds "Costs $ team").

@@ -42,3 +42,23 @@ it('holds Markdown styling still across back-to-back IME compositions, then redr
   editor.destroy()
   element.remove()
 })
+
+it('undoes a typed fence with its closing line in one step, even across pauses', () => {
+  vi.useFakeTimers()
+  const editor = new Editor({ extensions: nativeChatPromptExtensions() })
+  configureComposerMarkdown(editor, { enabled: true, onPickLanguage: null })
+  const { view } = editor
+  for (const tick of '```') {
+    const { from, to } = view.state.selection
+    const insert = () => view.state.tr.insertText(tick, from, to)
+    if (!view.someProp('handleTextInput', (handle) => handle(view, from, to, tick, insert))) {
+      view.dispatch(insert())
+    }
+    vi.advanceTimersByTime(1000)
+  }
+  expect(editor.getText({ blockSeparator: '\n' })).toBe('```\n\n```')
+  expect(editor.state.selection.$from.index(0)).toBe(1)
+  editor.commands.undo()
+  expect(editor.getText()).toBe('')
+  editor.destroy()
+})

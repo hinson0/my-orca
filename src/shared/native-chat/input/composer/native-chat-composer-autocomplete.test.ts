@@ -1,3 +1,4 @@
+import { getNativeChatAgentProfile } from '../commands/native-chat-agent-profiles'
 import { describe, expect, it } from 'vitest'
 import {
   applyMentionSuggestion,
@@ -7,6 +8,15 @@ import {
 function autocompleteAtEnd(draft: string) {
   return deriveComposerAutocomplete(draft, draft.length, [])
 }
+
+it.each(['@staticmethod', '/', '$'])('treats %s as literal text only within a fence', (token) => {
+  const profile = getNativeChatAgentProfile('codex')
+  const fence = '````'
+  const text = [fence, token, fence, token].join('\n')
+  const at = (caret: number) => deriveComposerAutocomplete(text, caret, [], [], profile).mode
+  expect(at(text.indexOf(token) + token.length)).toBe('none')
+  expect(at(text.length)).toBe(token.startsWith('@') ? 'mention' : 'slash')
+})
 
 describe('mention trigger', () => {
   it.each(['帮我看看@ma', '了解，@ma', '見て@ma', '확인@ma', '𠀀@ma'])(

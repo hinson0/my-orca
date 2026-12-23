@@ -1,26 +1,30 @@
 import { describe, expect, it } from 'vitest'
 import {
   applyMarkdownTextEdit,
+  markdownFenceInput,
+  markdownFenceUpgrade,
   markdownKeyEdit,
   markdownReturnEdit,
   type MarkdownKey
 } from './native-chat-markdown-line-edits'
 
 // `«` and `»` mark a selection, `|` a caret; the result is written the same way, or null.
-const key = (name: MarkdownKey, shift: boolean) => (marked: string) => {
-  const caret = marked.indexOf('|')
-  const start = caret === -1 ? marked.indexOf('«') : caret
-  const end = caret === -1 ? marked.indexOf('»') - 1 : caret
-  const text = marked.replace(/[|«»]/g, '')
-  const edit = markdownKeyEdit(text, start, end, name, shift)
-  if (!edit) {
-    return null
+const key =
+  (name: MarkdownKey, shift: boolean, consecutiveEnter = false) =>
+  (marked: string) => {
+    const caret = marked.indexOf('|')
+    const start = caret === -1 ? marked.indexOf('«') : caret
+    const end = caret === -1 ? marked.indexOf('»') - 1 : caret
+    const text = marked.replace(/[|«»]/g, '')
+    const edit = markdownKeyEdit(text, start, end, name, shift, consecutiveEnter)
+    if (!edit) {
+      return null
+    }
+    const next = applyMarkdownTextEdit(text, edit)
+    const { start: from, end: to } = edit.selection
+    const marks = from === to ? ['|', ''] : ['«', '»']
+    return `${next.slice(0, from)}${marks[0]}${next.slice(from, to)}${marks[1]}${next.slice(to)}`
   }
-  const next = applyMarkdownTextEdit(text, edit)
-  const { start: from, end: to } = edit.selection
-  const marks = from === to ? ['|', ''] : ['«', '»']
-  return `${next.slice(0, from)}${marks[0]}${next.slice(from, to)}${marks[1]}${next.slice(to)}`
-}
 const enter = key('Enter', false)
 const lineBreak = key('Enter', true)
 const tab = key('Tab', false)
@@ -30,6 +34,22 @@ const arrowRight = key('ArrowRight', false)
 const shiftArrowDown = key('ArrowDown', true)
 
 describe('markdown line edits', () => {
+  it('opens only on a line of its own outside another fence', () => {
+    expect(markdownFenceInput('``', 2, '`')).toBe('expand')
+    expect(markdownFenceInput('`', 1, '`')).toBe('prefix')
+    expect(markdownFenceInput('``x', 2, '`')).toBeNull()
+    expect(markdownFenceInput('a``', 3, '`')).toBeNull()
+    expect(markdownFenceInput('```\n``\n```', 6, '`')).toBeNull()
+  })
+
+  it('widens only for runs in or joined by the paste', () => {
+    expect(markdownFenceUpgrade('```\na```b\n```', 4, 4, 'hello')).toEqual([])
+    expect(markdownFenceUpgrade('```\n``\n````', 6, 6, '``')).toEqual([
+      { from: 0, to: 3, text: '`````' },
+      { from: 7, to: 11, text: '`````' }
+    ])
+  })
+
   it('reads a phone Return as Shift+Enter, from either caret order', () => {
     expect(markdownReturnEdit('- a', '- a\n', 3)).toEqual({ text: '- a\n- ', caret: 6 })
     expect(markdownReturnEdit('- a', '- a\n', 4)).toEqual({ text: '- a\n- ', caret: 6 })
@@ -164,4 +184,14 @@ describe('markdown line edits', () => {
     expect(shiftTab('- ```js\n    code|')).toBe('- ```js\n  code|')
     expect(tab('«```\na»')).toBeNull()
   })
+})
+
+it('exits the final body line without deleting pasted newlines or trailing prose', () => {
+  const twice = key('Enter', false, true)
+  expect(arrowDown('```ts\nhe|llo\n```')).toBe('```ts\nhello\n```\n|')
+  expect(arrowDown('```\n|\ncode\n```')).toBeNull()
+  expect(twice('```ts\n  code\n  |\n```\nmore')).toBe('```ts\n  code\n```\n|more')
+  expect(twice('```\ncode\n\n|\n```')).toBe('```\ncode\n\n```\n|')
+  expect(key('Backspace', false)('a\n```ts\n|\n```\nb')).toBe('a\n|\nb')
+  expect(key('Backspace', false)('```\n|x\n```')).toBeNull()
 })

@@ -28,9 +28,11 @@ const LANGUAGE_ALIASES = new Map(
 
 type Range = { from: number; to: number }
 
-// Every line is its own paragraph, and ProseMirror places line decorations in time that grows
-// with lines times decorations; past this a block stays plain text.
-const MAX_FRAMED_CODE_LINES = 200
+const MAX_HIGHLIGHTED_CODE_LINES = 200
+
+export function shouldHighlightCodeBlock(block: CodeBlock): boolean {
+  return block.close - block.open - 1 <= MAX_HIGHLIGHTED_CODE_LINES
+}
 
 /** Everything drawn for the text in `range` with the caret away: styles, hidden markers, bullets,
  *  checkboxes, rules, code frames, coloring and language buttons. Ranges cover whole chunks, so a
@@ -88,21 +90,11 @@ export function chunkDecorations(
     })
   }
   syntax.code.forEach((block, ordinal) => {
-    if (
-      framedCodeLines(index, block) !== null &&
-      block.info.from >= range.from &&
-      block.info.from <= range.to
-    ) {
+    if (block.info.from >= range.from && block.info.from <= range.to) {
       decorations.push(...codeDecorations(index, block, ordinal, highlights, lineStyles))
     }
   })
   return decorations
-}
-
-/** How many lines a code block's frame spans, or null when it is too long to style. */
-export function framedCodeLines(_index: PromptTextIndex, block: CodeBlock): number | null {
-  const lines = block.close - block.open + 1
-  return lines <= MAX_FRAMED_CODE_LINES ? lines : null
 }
 
 function codeDecorations(
@@ -114,22 +106,23 @@ function codeDecorations(
 ): Decoration[] {
   const decorations: Decoration[] = []
   const last = block.close
-  for (let number = block.open; lineStyles && number <= last; number++) {
+  // Over the line budget, a CSS range fills the body between these two fence decorations.
+  for (let number = block.open; number <= last; number += lineStyles ? 1 : last - block.open) {
     const fence = number === block.open || number === block.close ? ' nc-md-code-fence' : ''
     const first = number === block.open ? ' nc-md-code-first' : ''
     const end = number === last ? ' nc-md-code-last' : ''
     const { from, to } = index.paragraph(number)
     decorations.push(Decoration.node(from, to, { class: `nc-md-code-line${fence}${first}${end}` }))
   }
-  // The button is placed in its fence line's frame, so without frames it stays out.
-  if (lineStyles) {
-    decorations.push(
-      Decoration.widget(index.paragraph(block.open).to - 1, () => languageButton(block), {
-        side: 1,
-        ignoreSelection: true,
-        key: `language:${block.language}`
-      })
-    )
+  decorations.push(
+    Decoration.widget(index.paragraph(block.open).to - 1, () => languageButton(block), {
+      side: 1,
+      ignoreSelection: true,
+      key: `language:${block.language}`
+    })
+  )
+  if (!shouldHighlightCodeBlock(block)) {
+    return decorations
   }
   const language = LANGUAGE_ALIASES.get(block.language) ?? block.language
   const code = index.text.slice(block.body.from, block.body.to)
@@ -193,6 +186,14 @@ export function revealDecorations(
     if (touches(mark)) {
       reveal(mark.from, mark.from + mark.open)
       reveal(mark.to - mark.close, mark.to)
+    }
+  }
+  for (const block of syntax.code) {
+    if (block.open >= fromLine && block.open <= toLine) {
+      revealLine(block.open)
+    }
+    if (block.close >= fromLine && block.close <= toLine) {
+      revealLine(block.close)
     }
   }
   for (const line of syntax.lines) {

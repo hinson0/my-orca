@@ -5,16 +5,13 @@ import { useNativeChatPasteLifetime } from './use-native-chat-paste-lifetime'
 import { assertClipboardTextWithinLimit } from '../../../../../shared/clipboard/clipboard-text'
 import { setNativeChatPasteFailure } from '../composer/controls/native-chat-composer-notice'
 import { NATIVE_CHAT_CONTEXT_PASTE_MAX_BYTES } from './native-chat-context-paste-limit'
-import { isMacPlatform } from '../pane/routing/native-chat-shortcut'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import {
-  clipboardEventCopiedFilePaths,
-  clipboardEventPastedText,
+  clipboardEventPayload,
   clipboardPasteHasImage,
   readClipboardPasteText,
   type ClipboardEventLike
 } from './native-chat-clipboard-payload'
-import { clipboardEventImageFile } from '../../../../../shared/native-chat/input/composer/native-chat-clipboard-event'
 import {
   nativeChatLocalAttachmentUnsupportedNotice,
   nativeChatWorktreeNotReadyNotice
@@ -62,9 +59,10 @@ export function useNativeChatComposerPaste({
   revealPendingImageAttachment,
   dropPendingImageAttachment,
   insertTypedText,
+  pasteAsCode,
   setCaret,
   setNotice
-}: UseNativeChatComposerPasteArgs) {
+}: UseNativeChatComposerPasteArgs & { pasteAsCode?: () => boolean }) {
   const {
     lifetime,
     startImageChip,
@@ -105,11 +103,11 @@ export function useNativeChatComposerPaste({
       if (event.defaultPrevented) {
         return
       }
-      // Copied files attach themselves, never a picture or label pasted beside them.
-      const copiedFilePaths = clipboardEventCopiedFilePaths(event)
-      const copiesFiles = copiedFilePaths.length > 0
-      const imageFile = copiesFiles ? null : clipboardEventImageFile(event)
-      const text = copiesFiles ? '' : clipboardEventPastedText(event, imageFile !== null)
+      const plain = pasteAsCode?.() ?? false
+      const { copiedFilePaths, copiesFiles, imageFile, text, finderImage } = clipboardEventPayload(
+        event,
+        plain
+      )
       if (!copiesFiles && !imageFile && !text) {
         return
       }
@@ -119,10 +117,7 @@ export function useNativeChatComposerPaste({
         return
       }
       setNotice(null)
-      const macOwner =
-        copiesFiles && isMacPlatform() && clipboardEventImageFile(event)
-          ? resolveAttachmentOwner()
-          : null
+      const macOwner = finderImage ? resolveAttachmentOwner() : null
       // Finder events may hide file names; reserve chips before native clipboard reads so all outcomes settle the same operations across removals/unmounts.
       if (macOwner && ownerAcceptsClipboardImage(macOwner)) {
         const chips = startClipboardCandidateChips(macOwner, copiedFilePaths)
@@ -132,6 +127,7 @@ export function useNativeChatComposerPaste({
         }
         const continueFiles = captureCopiedFiles({ focus: false })
         void readClipboardPasteText(NATIVE_CHAT_CONTEXT_PASTE_MAX_BYTES, {
+          plain,
           eventFilePaths: copiedFilePaths
         }).then(
           (read) => {
@@ -223,6 +219,7 @@ export function useNativeChatComposerPaste({
       caret,
       dropImagePaste,
       insertTypedText,
+      pasteAsCode,
       showPasteUnavailable,
       resolveAttachmentOwner,
       startImageChip,
@@ -248,6 +245,7 @@ export function useNativeChatComposerPaste({
       const probeBesideText =
         (ownerAcceptsClipboardImage(owner) || owner.kind === 'not-ready') && !isWebClientLocation()
       const read = await readClipboardPasteText(NATIVE_CHAT_CONTEXT_PASTE_MAX_BYTES, {
+        plain: pasteAsCode?.() ?? false,
         imageProbe: probeBesideText ? 'always' : 'without-text'
       }).catch((error) => {
         if (canPaste()) {
@@ -302,6 +300,7 @@ export function useNativeChatComposerPaste({
     attachCopiedFiles,
     captureExternalPaths,
     insertCapturedText,
+    pasteAsCode,
     canComplete,
     canPaste,
     startClipboardImageChip,

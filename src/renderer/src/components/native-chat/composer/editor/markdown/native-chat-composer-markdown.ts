@@ -1,11 +1,13 @@
 import { Extension, type Editor } from '@tiptap/core'
-import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import { DecorationSet, type EditorView } from '@tiptap/pm/view'
 import {
   readElementColorScheme,
   subscribeDocumentColorScheme,
   type SyntaxColorScheme
 } from '@/lib/syntax-highlighting/syntax-color-scheme'
+import { markdownFenceInput } from '../../../../../../../shared/native-chat/input/composer/native-chat-markdown-line-edits'
+import { promptText, promptTextOffset } from '../native-chat-prompt-document'
 import { createComposerCodeHighlights } from './native-chat-composer-code-highlights'
 import { revealDecorations } from './native-chat-composer-markdown-decorations'
 import {
@@ -127,6 +129,7 @@ export const NativeChatComposerMarkdown = Extension.create({
         },
         view: (editorView) => {
           view = editorView
+          const bodyRules = editorView.dom.ownerDocument.createElement('style')
           refreshByEditor.set(editor, scheduleRefresh)
           const resolveScheme = (): SyntaxColorScheme =>
             settings()?.colorScheme ?? readElementColorScheme(editorView.dom)
@@ -143,8 +146,15 @@ export const NativeChatComposerMarkdown = Extension.create({
           scheduleRefresh()
           return {
             // A composer switching drafts swaps in fresh plugin state, unstyled and unfocused.
-            update: (current) => {
+            update: (current, previous) => {
               const styling = stylingKey.getState(current.state)
+              const prior = stylingKey.getState(previous)
+              if (
+                styling?.syntax !== prior?.syntax ||
+                bodyRules.ownerDocument !== current.dom.ownerDocument
+              ) {
+                syncCodeBodyRules(bodyRules, current.dom.ownerDocument, editor.instanceId, styling)
+              }
               if (
                 styling &&
                 (styling.enabled !== (settings()?.enabled === true) ||
@@ -160,6 +170,7 @@ export const NativeChatComposerMarkdown = Extension.create({
               }
             },
             destroy: () => {
+              bodyRules.remove()
               refreshByEditor.delete(editor)
               unsubscribeDocumentScheme()
               view = null
@@ -168,7 +179,31 @@ export const NativeChatComposerMarkdown = Extension.create({
           }
         },
         props: {
+          attributes: { 'data-nc-md-editor': editor.instanceId },
           decorations: (state) => stylingKey.getState(state)?.styles,
+          handleTextInput(target, from, to, text, insert) {
+            if (from !== to || !text.startsWith('`') || target.composing || !settings()?.enabled) {
+              return false
+            }
+            const { doc } = target.state
+            const action = markdownFenceInput(promptText(doc), promptTextOffset(doc, from), text)
+            if (!action) {
+              return false
+            }
+            const tr = insert()
+            if (tr.getMeta('composition') !== undefined) {
+              return false
+            }
+            if (action === 'expand') {
+              const end = from + text.length
+              tr.split(end)
+                .split(end + 2)
+                .insertText('```', end + 4)
+              tr.setSelection(TextSelection.create(tr.doc, end + 2))
+            }
+            target.dispatch(tr.setMeta('uiEvent', 'fence').scrollIntoView())
+            return true
+          },
           handleDOMEvents: {
             focus: (target) => setFocused(target, true),
             blur: (target) => setFocused(target, false),
@@ -216,6 +251,37 @@ export const NativeChatComposerMarkdown = Extension.create({
     ]
   }
 })
+
+// A range per block avoids ProseMirror's quadratic cost for thousands of paragraph decorations.
+function syncCodeBodyRules(
+  style: HTMLStyleElement,
+  doc: Document,
+  id: string,
+  styling?: Styling
+): void {
+  if (styling?.lineStyles !== false || !styling.syntax?.code.length) {
+    style.remove()
+    return
+  }
+  const selectors = styling.syntax.code.map(
+    ({ open, close }) =>
+      `[data-nc-md-editor="${id}"] > p:nth-of-type(n+${open + 2}):nth-of-type(-n+${close})`
+  )
+  const css = `${selectors.join(',')} {
+    border-inline: 1px solid var(--chat-code-border);
+    background: var(--chat-fence-surface);
+    padding-inline: calc(3 * var(--spacing));
+    color: var(--chat-fence-text);
+    font-family: var(--font-mono);
+    font-size: var(--text-chat-code);
+  }`
+  if (css !== style.textContent) {
+    style.textContent = css
+  }
+  if (style.ownerDocument !== doc || !style.isConnected) {
+    doc.head.appendChild(style)
+  }
+}
 
 function handleStylingClick(
   view: EditorView,

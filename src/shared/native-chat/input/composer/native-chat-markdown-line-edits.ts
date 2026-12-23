@@ -32,6 +32,82 @@ function codeBlockAt(text: string, offset: number): FencedBlock | null {
   return null
 }
 
+/** Only an otherwise empty, top-level line can start a paired fence. */
+export function markdownFenceInput(
+  text: string,
+  caret: number,
+  typed: string
+): 'prefix' | 'expand' | null {
+  const line = lineAt(text, caret)
+  const marker = line.text + typed
+  if (caret !== line.end || !/^`{1,3}$/.test(marker) || codeBlockAt(text, caret)) {
+    return null
+  }
+  return marker.length === 3 ? 'expand' : 'prefix'
+}
+
+/** Only a selection entirely between two matched fence lines is a code-body edit. */
+export function markdownCodeBody(text: string, start: number, end: number) {
+  for (const { line, block, closes } of fencedLines(text)) {
+    if (line.start > end && closes && block && start > block.open.end) {
+      return { ...block, close: line }
+    }
+    if (line.start > start && (!block || block.open.end >= start)) {
+      break
+    }
+  }
+  return null
+}
+
+export function emptyMarkdownFence(text: string, start: number, end: number) {
+  const block = markdownCodeBody(text, start, end)
+  if (!block || !block.open.text.startsWith('```') || block.close.start !== block.open.end + 2) {
+    return null
+  }
+  return { from: block.open.start, to: block.close.end }
+}
+
+export function markdownFenceUpgrade(
+  text: string,
+  start: number,
+  end: number,
+  paste: string
+): MarkdownTextChange[] {
+  if (!paste.includes('`')) {
+    return []
+  }
+  const block = markdownCodeBody(text, start, end)
+  if (!block || !block.fence.marker.startsWith('`')) {
+    return []
+  }
+  const { open, close, fence } = block
+  // Include both joins: a paste can complete a run already started at the caret.
+  let left = start
+  let right = end
+  while (text[left - 1] === '`') {
+    left--
+  }
+  while (text[right] === '`') {
+    right++
+  }
+  const body = text.slice(left, start) + paste + text.slice(end, right)
+  let width = fence.marker.length
+  for (const [run] of body.matchAll(/`{3,}/g)) {
+    width = Math.max(width, run.length + 1)
+  }
+  if (width === fence.marker.length) {
+    return []
+  }
+  return [open, close].map((line) => {
+    const from = line.start + line.text.indexOf(fence.marker)
+    let to = from + fence.marker.length
+    while (text[to] === '`') {
+      to++
+    }
+    return { from, to, text: '`'.repeat(width) }
+  })
+}
+
 /** A new line that keeps the indent, or two blank lines ending an unclosed block close its fence. */
 function codeLineBreak(text: string, start: number, end: number, block: FencedBlock) {
   const line = lineAt(text, start)
@@ -91,7 +167,28 @@ function indentCode(
   }
 }
 
-export type MarkdownKey = 'Enter' | 'Tab' | 'ArrowDown' | 'ArrowRight'
+export type MarkdownKey = 'Backspace' | 'Enter' | 'Tab' | 'ArrowDown' | 'ArrowRight'
+
+function exitCodeBody(text: string, caret: number, doubleEnter: boolean): MarkdownTextEdit | null {
+  const line = lineAt(text, caret)
+  const block = markdownCodeBody(text, caret, caret)
+  if (!block || block.close.start !== line.end + 1) {
+    return null
+  }
+  const changes: MarkdownTextChange[] = []
+  if (doubleEnter) {
+    // Remove only the line break and auto-indent the first Enter just inserted.
+    if (line.start === block.open.end + 1 || line.text.trim() || caret !== line.end) {
+      return null
+    }
+    changes.push({ from: line.start - 1, to: caret, text: '' })
+  }
+  if (block.close.end === text.length) {
+    changes.push({ from: text.length, to: text.length, text: '\n' })
+  }
+  const below = mapOffset(changes, block.close.start) + block.close.text.length + 1
+  return { changes, selection: { start: below, end: below } }
+}
 
 /** Moves below a closing fence at the end of the draft, since its line sits inside the code frame. */
 function exitTrailingCodeBlock(
@@ -130,8 +227,28 @@ export function markdownKeyEdit(
   start: number,
   end: number,
   key: MarkdownKey,
-  shift: boolean
+  shift: boolean,
+  consecutiveEnter = false
 ): MarkdownTextEdit | null {
+  if (key === 'Backspace') {
+    const shell =
+      !shift &&
+      start === end &&
+      lineAt(text, start).text === '' &&
+      emptyMarkdownFence(text, start, end)
+    return shell
+      ? {
+          changes: [{ ...shell, text: '' }],
+          selection: { start: shell.from, end: shell.from }
+        }
+      : null
+  }
+  if (!shift && start === end && (key === 'ArrowDown' || (key === 'Enter' && consecutiveEnter))) {
+    const exit = exitCodeBody(text, start, key === 'Enter')
+    if (exit) {
+      return exit
+    }
+  }
   if (key === 'ArrowDown' || key === 'ArrowRight') {
     return exitTrailingCodeBlock(text, start, end, key, shift)
   }

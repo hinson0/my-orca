@@ -8,6 +8,7 @@ import { readNativeChatDraftSnapshot } from '../../drafts/native-chat-draft-view
 import { insertAgentReferences } from './native-chat-agent-reference'
 import { isNativeChatComposerEditorDisposed } from './native-chat-composer-editor-owner'
 import { attachmentOrder } from './native-chat-prompt-text-position'
+import { emptyMarkdownFence } from '../../../../../../shared/native-chat/input/composer/native-chat-markdown-line-edits'
 import { imageReferenceInsertion } from '../../../../../../shared/native-chat/attachments/native-chat-image-reference'
 import type { AttachmentInsertion, NativeChatComposerInput } from './native-chat-composer-input'
 import { focusMountedNativeChatEditor, mountedEditorView } from './native-chat-mounted-editor-view'
@@ -260,11 +261,19 @@ export function createNativeChatPromptInput({
     }),
     stagePastedText: whenLive((token) => {
       const pill = { type: NativeChatFileReference.name, attrs: { token } }
-      editor.view.dispatch(closeHistory(editor.state.tr))
-      editor.view.dispatch(
-        editor.state.tr.replaceSelectionWith(editor.schema.nodeFromJSON(pill), false)
-      )
-      editor.view.dispatch(closeHistory(editor.state.tr))
+      const { doc, tr } = editor.state
+      const shell = emptyMarkdownFence(input.value, input.selectionStart, input.selectionEnd)
+      if (shell) {
+        tr.setSelection(
+          TextSelection.create(
+            tr.doc,
+            promptTextPosition(doc, shell.from),
+            promptTextPosition(doc, shell.to)
+          )
+        )
+      }
+      tr.replaceSelectionWith(editor.schema.nodeFromJSON(pill), false)
+      editor.view.dispatch(closeHistory(tr.setMeta('uiEvent', 'paste')).setTime(0))
     }),
     insertFileReferences: whenLive((paths) => {
       editor.commands.insertContentAt(
