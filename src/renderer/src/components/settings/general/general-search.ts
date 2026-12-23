@@ -1,3 +1,5 @@
+import { getMigrationSearchEntry } from './official-migration-search'
+import { getOfficialMigrationApi } from '@/app-shell/official-migration'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { getGeneralConfirmationSearchEntries } from './general-confirmations-search'
 import { getGeneralSubPageTitle } from './general-sub-pages'
@@ -229,6 +231,7 @@ export function getGeneralPaneSearchEntries(
   options: GeneralPaneSearchOptions = {}
 ): SettingsSearchEntry[] {
   return [
+    ...(getOfficialMigrationApi() ? [getMigrationSearchEntry()] : []),
     ...getGeneralWorkspaceSearchEntries(),
     ...(isWebClientLocation() || options.includeDefaultWorktreeHost === false
       ? []

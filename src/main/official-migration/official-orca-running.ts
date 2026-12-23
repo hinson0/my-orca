@@ -1,6 +1,5 @@
 import { readFileSync, readlinkSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { runProcessSync } from '@orca/process-host'
 import { getRuntimeMetadataPath } from '../../shared/remote-runtime/bootstrap/runtime-bootstrap'
 import {
   hasErrorCode,
@@ -81,7 +80,7 @@ function hasLiveSingleton(source: string): boolean {
   return false
 }
 
-export function isOfficialOrcaRunning(source: string): boolean {
+export function hasOfficialOrcaLock(source: string): boolean {
   if (
     hasLiveOwner(join(source, ORCAD_LOCK_FILE_NAME)) ||
     hasLiveOwner(getRuntimeMetadataPath(source))
@@ -89,19 +88,5 @@ export function isOfficialOrcaRunning(source: string): boolean {
     return true
   }
   // Both distributions ship the same executable name on Windows and Linux.
-  if (process.platform !== 'win32' && hasLiveSingleton(source)) {
-    return true
-  }
-  if (process.platform !== 'darwin') {
-    return false
-  }
-  const result = runProcessSync({
-    program: '/usr/bin/lsappinfo',
-    args: ['find', '-bundleid', 'com.stablyai.orca'],
-    timeoutMs: 1_000
-  })
-  if (result.code !== 0) {
-    throw new Error('Could not check whether official Orca is running')
-  }
-  return result.stdout.trim().length > 0
+  return process.platform !== 'win32' && hasLiveSingleton(source)
 }

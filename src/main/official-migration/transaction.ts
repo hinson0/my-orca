@@ -17,6 +17,7 @@ import {
   syncDirectoryDurablySync,
   writeFileDurableSync
 } from '../filesystem/durable-file-write'
+import { PENDING_FILE } from './protocol'
 import { allowedFile } from './files'
 
 const modulesSchema = z
@@ -115,7 +116,7 @@ export function newBackupId() {
 
 export function transactions(target: string) {
   const backups = join(target, 'migration-backups')
-  const pending = join(target, 'migration-pending.json')
+  const pending = join(target, PENDING_FILE)
   function paths(id: string) {
     const root = join(backups, idSchema.parse(id))
     directory(backups)

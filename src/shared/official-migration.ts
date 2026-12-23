@@ -20,3 +20,12 @@ export type MigrationStatus = {
   latestBackup: MigrationBackup | null
   receipt: MigrationReceipt | null
 }
+
+export type MigrationStartResult = 'running' | 'restarting'
+export type OfficialMigrationApi = {
+  status(): Promise<MigrationStatus>
+  status(mode: 'receipt'): Promise<MigrationReceipt | null>
+  migrate(modules: MigrationModule[]): Promise<MigrationStartResult>
+  restore(): Promise<MigrationStartResult>
+  clearReceipt(): Promise<void>
+}

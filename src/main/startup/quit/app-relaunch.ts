@@ -36,6 +36,7 @@ export type AppRelaunchReason =
   | 'admin-restart'
   | 'gpu-fallback'
   | 'installed-bundle-replaced'
+  | 'official-migration'
   | 'profile-switch'
   | 'profile-transfer'
   | 'renderer-request'

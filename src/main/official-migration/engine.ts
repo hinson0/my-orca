@@ -7,6 +7,7 @@ import type {
 } from '../../shared/official-migration'
 import { acquireProfileStateMaintenance } from '../persistence/profile-state/access/profile-state-access'
 import { syncDirectoryDurablySync } from '../filesystem/durable-file-write'
+import { OfficialOrcaRunningError, RECEIPT_FILE } from './protocol'
 import { stageFiles } from './files'
 import {
   directory,
@@ -21,16 +22,12 @@ import {
 
 export type MigrationRoots = { source: string; target: string; shared: string }
 
-export class OfficialOrcaRunningError extends Error {
-  constructor() {
-    super('Official Orca is running. Quit Orca and try again.')
-  }
-}
+export { OfficialOrcaRunningError } from './protocol'
 
 export function createMigration(roots: MigrationRoots & { running: () => boolean }) {
   const { target, source, shared, running } = roots
   const tx = transactions(target)
-  const receipt = join(target, 'migration-receipt.json')
+  const receipt = join(target, RECEIPT_FILE)
   function checkRoots() {
     const destination = realpathSync(target).toLowerCase() + sep
     for (const root of [source, shared]) {
@@ -137,7 +134,11 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
       console.warn('[migration] Could not prune previous backups', error)
     }
   }
+  function readReceipt(): MigrationReceipt | null {
+    return existsSync(receipt) ? receiptSchema.parse(readJson(receipt)) : null
+  }
   return {
+    readReceipt,
     status(): MigrationStatus {
       const detected = directory(source)
       const latest = tx.latest()
@@ -146,7 +147,7 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
         detected,
         running: detected && running(),
         latestBackup: latest ? { createdAt: latest.createdAt, modules: latest.modules } : null,
-        receipt: existsSync(receipt) ? receiptSchema.parse(readJson(receipt)) : null
+        receipt: readReceipt()
       }
     },
     queueMigration(modules: MigrationModule[]) {
