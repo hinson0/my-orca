@@ -40,6 +40,10 @@ function directoryExists(path: string): boolean {
 
 export const indexFile = 'orca-profile-index.json'
 
+function hasConflictingProfileIds(profiles: OrcaProfileSummary[]): boolean {
+  return new Set(profiles.map((profile) => profile.id.toLowerCase())).size !== profiles.length
+}
+
 function readIndex(source: string) {
   const path = join(source, indexFile)
   const entry = lstatSync(path, { throwIfNoEntry: false })
@@ -56,7 +60,7 @@ function readIndex(source: string) {
     raw.schemaVersion !== ORCA_PROFILE_INDEX_SCHEMA_VERSION ||
     index.activeProfileId !== raw.activeProfileId ||
     index.profiles.length !== raw.profiles.length ||
-    new Set(index.profiles.map((p) => p.id.toLowerCase())).size !== index.profiles.length
+    hasConflictingProfileIds(index.profiles)
   ) {
     throw new Error('Invalid Orca profile index')
   }
@@ -135,7 +139,8 @@ function stageIndex(
 ) {
   const { stage, target, modules, restore, restoreFiles } = options
   const workspaces = modules.includes('workspacesAndSettings') && (restore || !!incoming)
-  if (restore ? !restoreFiles?.includes(indexFile) : !workspaces && !files.length) {
+  const includeIndex = restore ? restoreFiles?.includes(indexFile) : workspaces || files.length > 0
+  if (!includeIndex) {
     return false
   }
   const current = readIndex(target)
@@ -150,9 +155,9 @@ function stageIndex(
           id,
           name: id
         })))
-  const original = new Set(candidates.map((p) => p.id))
+  const candidateIds = new Set(candidates.map((p) => p.id))
   const retained = [...existing.values()].filter(({ id }) => {
-    if (original.has(id)) {
+    if (candidateIds.has(id)) {
       return !workspaces
     }
     return !restore || !ids.includes(id) || staged.has(id)
@@ -173,7 +178,7 @@ function stageIndex(
   }
   const profiles = workspaces ? [...imported, ...retained] : [...retained, ...imported]
   if (profiles.length) {
-    if (new Set(profiles.map((p) => p.id.toLowerCase())).size !== profiles.length) {
+    if (hasConflictingProfileIds(profiles)) {
       throw new Error('Conflicting Orca profile IDs')
     }
     const preferred = workspaces

@@ -34,9 +34,7 @@ async function hasFile(name: string): Promise<boolean> {
   }
 }
 
-function run<Request extends MigrationRequest>(
-  request: Request
-): Promise<ReturnType<ReturnType<typeof createMigration>[Request['method']]>> {
+function run<Request extends MigrationRequest>(request: Request) {
   type Value = ReturnType<ReturnType<typeof createMigration>[Request['method']]>
   return new Promise<Value>((resolve, reject) => {
     const entry = resolveWorkerThreadEntryPath(
