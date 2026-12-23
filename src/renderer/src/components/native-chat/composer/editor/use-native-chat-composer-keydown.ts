@@ -284,6 +284,9 @@ function applyMarkdownKey(
   if (event.altKey || event.metaKey || event.ctrlKey) {
     return false
   }
+  if (key === 'ArrowDown' && input.isCaretAtParagraphEnd && !input.isCaretAtParagraphEnd()) {
+    return false
+  }
   const edit = markdownKeyEdit(
     input.value,
     input.selectionStart,

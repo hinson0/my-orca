@@ -75,7 +75,7 @@ export type NativeChatForkOutcome = {
 }
 
 /** Opens the fork in a new chat tab and says, once, why it didn't; the source chat is never touched.
- *  A side question stays the caller's until it goes out, so no composer gets a copy. */
+ *  A side question stays the caller's until it goes out; a side draft seeds the fork's composer instead of sending. */
 export async function launchNativeChatFork(
   request: NativeChatForkRequest & { side?: NativeChatSideChatRequest }
 ): Promise<NativeChatForkOutcome> {

@@ -1,4 +1,10 @@
 // @vitest-environment happy-dom
+import { moveNativeChatComposerDraft } from '../drafts/native-chat-composer-draft-move'
+import {
+  snapshotNativeChatComposerDraftJournal,
+  replayNativeChatComposerDraftJournal
+} from '../drafts/native-chat-composer-draft-journal'
+import type { StoredNativeChatComposerDraft } from '../drafts/native-chat-composer-draft-storage'
 import { rebasePaneDraft } from '../drafts/native-chat-pane-draft-rebase'
 import { afterEach, expect, it } from 'vitest'
 import { hydrateNativeChatComposerDrafts } from '../drafts/native-chat-composer-draft-load'
@@ -60,4 +66,28 @@ it('rebases an annotation edit and deletion over a concurrent addition without a
     rebasePaneDraft(base, { ...base, annotations: [updated] }, { ...base, annotations: [a, b, c] })
       ?.annotations
   ).toEqual([updated, c])
+})
+
+it('moves pure-annotation drafts across scopes and replays valid journaled annotations', async () => {
+  addInlineAnnotation('src-scope', anchor, 'carry over')
+  moveNativeChatComposerDraft('src-scope', 'dst-scope')
+  expect(readNativeChatComposerDraft('src-scope').annotations).toBeUndefined()
+  expect(readNativeChatComposerDraft('dst-scope').annotations?.[0].comment).toBe('carry over')
+
+  const valid = { ...anchor, id: 'ok', comment: 'restored' }
+  const bad = { ...anchor, id: 'bad', startOffset: 0, endOffset: 99, comment: 'broken' }
+  localStorage.setItem(
+    'orca:nativeChatComposerDraftJournal:v1',
+    JSON.stringify([
+      {
+        scopeKey: 'journal-scope',
+        at: 100,
+        run: 'previous-run',
+        addition: { text: '', images: [], annotations: [valid, bad] }
+      }
+    ])
+  )
+  const drafts = new Map<string, StoredNativeChatComposerDraft | null>()
+  replayNativeChatComposerDraftJournal(drafts, snapshotNativeChatComposerDraftJournal())
+  expect(drafts.get('journal-scope')?.annotations).toEqual([valid])
 })

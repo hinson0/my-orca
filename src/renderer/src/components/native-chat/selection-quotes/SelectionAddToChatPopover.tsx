@@ -15,12 +15,24 @@ type QuoteRequest = QuotableSelection & {
   anchor: { getBoundingClientRect: () => DOMRect; contextElement?: Element }
 }
 
-export type QuotableSelection = {
-  text: string
-  range: Range
-  /** Undefined uses onAdd, a function replaces it, null hides Add (and the bar without Side Chat). */
-  addAction?: (() => void) | null
+export type QuotableSelectionRange = {
+  readonly text: string
+  readonly range: Range
 }
+
+export type SelectionAddAction =
+  | { readonly kind: 'default' }
+  | { readonly kind: 'custom'; readonly run: () => void }
+  | { readonly kind: 'hidden' }
+
+export type QuotableSelection = QuotableSelectionRange & {
+  /** Defaults to `onAdd`; `custom` replaces it and `hidden` omits Add (hiding the bar without Side Chat). */
+  readonly addAction?: SelectionAddAction
+}
+
+export type SelectionSideChatAction =
+  | { readonly enabled: true; readonly onAsk: (selection: QuotableSelectionRange) => void }
+  | { readonly enabled: false; readonly disabledReason: string }
 
 /** Offers the actions available for a settled selection. */
 export function SelectionAddToChatPopover({
@@ -38,10 +50,7 @@ export function SelectionAddToChatPopover({
   onSelectionSettled?: (root: HTMLElement) => void
   /** `button` is where the offer was clicked, for a surface that opens a menu from it. */
   onAdd: (text: string, button: DOMRect) => void
-  sideChat?: {
-    disabledReason: string | null
-    onAsk: (selection: QuotableSelection) => void
-  }
+  sideChat?: SelectionSideChatAction
 }): React.JSX.Element {
   const t = useTranslate()
   const hasSideChat = Boolean(sideChat)
@@ -95,7 +104,7 @@ export function SelectionAddToChatPopover({
       window.clearTimeout(timer)
       timer = window.setTimeout(() => {
         const quotable = readLatestQuotable(root)
-        if (!quotable || (quotable.addAction === null && !hasSideChat)) {
+        if (!quotable || (quotable.addAction?.kind === 'hidden' && !hasSideChat)) {
           show(null)
           return
         }
@@ -177,7 +186,7 @@ export function SelectionAddToChatPopover({
           data-focus-behavior="page"
         >
           <div className={sideChat ? 'flex items-center gap-0.5 p-0.5' : 'p-0.5'}>
-            {request.addAction !== null && (
+            {request.addAction?.kind !== 'hidden' && (
               <Button
                 variant="ghost"
                 className={sideChat ? 'rounded-full' : undefined}
@@ -185,8 +194,8 @@ export function SelectionAddToChatPopover({
                 onClick={(event) => {
                   // Taken or not (the composer may have locked since), the offer is spent.
                   setRequest(null)
-                  if (request.addAction) {
-                    request.addAction()
+                  if (request.addAction?.kind === 'custom') {
+                    request.addAction.run()
                   } else {
                     onAdd(request.text, event.currentTarget.getBoundingClientRect())
                   }
@@ -200,19 +209,21 @@ export function SelectionAddToChatPopover({
             )}
             {sideChat && (
               <>
-                {request.addAction !== null && <span aria-hidden className="h-4 w-px bg-border" />}
+                {request.addAction?.kind !== 'hidden' && (
+                  <span aria-hidden className="h-4 w-px bg-border" />
+                )}
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
                       variant="ghost"
                       size="xs"
                       className="rounded-full aria-disabled:cursor-default aria-disabled:hover:bg-transparent"
-                      aria-disabled={sideChat.disabledReason !== null}
-                      aria-description={sideChat.disabledReason ?? undefined}
+                      aria-disabled={!sideChat.enabled}
+                      aria-description={sideChat.enabled ? undefined : sideChat.disabledReason}
                       onClick={() => {
-                        if (sideChat.disabledReason === null) {
+                        if (sideChat.enabled) {
                           setRequest(null)
-                          sideChat.onAsk(request)
+                          sideChat.onAsk({ text: request.text, range: request.range })
                         }
                       }}
                     >
@@ -220,7 +231,7 @@ export function SelectionAddToChatPopover({
                       {t('components.native-chat.sideChat.ask', 'Ask in side chat')}
                     </Button>
                   </TooltipTrigger>
-                  {sideChat.disabledReason && (
+                  {!sideChat.enabled && (
                     <TooltipContent side="top" sideOffset={4}>
                       {sideChat.disabledReason}
                     </TooltipContent>

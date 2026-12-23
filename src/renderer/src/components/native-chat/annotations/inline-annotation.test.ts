@@ -53,3 +53,46 @@ it('never lets a line break put quoted text in the comment', () => {
     ])
   ).toBe('1.\n> one\n> two\n> three\n> four\n> five\ncheck\n\nbody')
 })
+
+it('filters invalid stored annotations, deduplicates by id (last wins), and trims fields', () => {
+  expect(parseInlineAnnotations('not-an-array')).toEqual([])
+  expect(
+    parseInlineAnnotations([
+      null,
+      { id: ' ', messageId: 'm', quote: 'a', startOffset: 0, endOffset: 1, comment: 'c' },
+      { id: '1', messageId: ' ', quote: 'a', startOffset: 0, endOffset: 1, comment: 'c' },
+      { id: '2', messageId: 'm', quote: ' ', startOffset: 0, endOffset: 1, comment: 'c' },
+      { id: '3', messageId: 'm', quote: 'a', startOffset: 0, endOffset: 1, comment: '  ' },
+      { id: '4', messageId: 'm', quote: 'a', startOffset: -1, endOffset: 0, comment: 'c' },
+      { id: '5', messageId: 'm', quote: 'ab', startOffset: 0.5, endOffset: 2.5, comment: 'c' },
+      { id: '6', messageId: 'm', quote: 'ab', startOffset: 0, endOffset: 1, comment: 'c' },
+      {
+        id: 'dup',
+        messageId: ' m ',
+        quote: 'ab',
+        startOffset: 0,
+        endOffset: 2,
+        comment: ' first '
+      },
+      {
+        id: ' dup ',
+        messageId: ' m ',
+        quote: 'a\nb',
+        anchorText: 'ab',
+        startOffset: 0,
+        endOffset: 2,
+        comment: ' second '
+      }
+    ])
+  ).toEqual([
+    {
+      id: 'dup',
+      messageId: 'm',
+      quote: 'a\nb',
+      anchorText: 'ab',
+      startOffset: 0,
+      endOffset: 2,
+      comment: 'second'
+    }
+  ])
+})

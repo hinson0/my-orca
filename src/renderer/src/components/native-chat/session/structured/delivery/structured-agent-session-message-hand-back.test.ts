@@ -4,6 +4,12 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { FILE_REFERENCE_NODE } from '../../../composer/editor/native-chat-prompt-document-text'
 import { readNativeChatComposerDraft } from '../../../drafts/native-chat-composer-draft-store'
 import { clearNativeChatComposerDraftsForTests } from '../../../drafts/native-chat-draft-reset'
+import {
+  clearNativeChatReplyTarget,
+  createNativeChatReplyTarget,
+  readNativeChatReplyTarget,
+  setNativeChatReplyTarget
+} from '../../../composer/reply/native-chat-reply-target'
 import { returnMessageToComposer } from './structured-agent-session-message-hand-back'
 
 function collectFileChips(node: JSONContent | undefined): { path?: string; token?: string }[] {
@@ -81,5 +87,66 @@ describe('returnMessageToComposer file chip restoration', () => {
       { type: 'text', text: '`@/tmp/inline.pdf` ' },
       { type: FILE_REFERENCE_NODE, attrs: { token: '@/tmp/inline.pdf', path: '/tmp/inline.pdf' } }
     ])
+  })
+
+  it('preserves annotations while marking expired images and keeping a displaced reply quote', () => {
+    const scope = 'agent-session:hand-back-annotated'
+    const newerReply = createNativeChatReplyTarget({
+      messageId: 'm-new',
+      author: 'agent',
+      text: 'new reply'
+    })
+    setNativeChatReplyTarget(scope, newerReply)
+    const note = {
+      id: 'n1',
+      messageId: 'm1',
+      quote: 'hello',
+      startOffset: 0,
+      endOffset: 5,
+      comment: 'fix'
+    }
+    expect(
+      returnMessageToComposer(
+        scope,
+        'msg-annotated',
+        [
+          {
+            type: 'text',
+            text: '> Replying to the earlier message from Codex:\n> old reply\n\nbody'
+          },
+          {
+            type: 'image-ref',
+            path: '/tmp/agent-session-attachments/11111111-1111-4111-8111-111111111111/shot.png'
+          }
+        ],
+        undefined,
+        new Set(['11111111-1111-4111-8111-111111111111']),
+        undefined,
+        0,
+        undefined,
+        {
+          text: 'body',
+          images: [
+            {
+              id: 'img-1',
+              path: '/tmp/agent-session-attachments/11111111-1111-4111-8111-111111111111/shot.png'
+            }
+          ],
+          annotations: [note],
+          document: { type: 'doc', content: [{ type: 'paragraph' }] }
+        }
+      )
+    ).toBe(true)
+
+    const draft = readNativeChatComposerDraft(scope)
+    expect(draft.annotations).toEqual([note])
+    expect(draft.text).toBe('> Replying to the earlier message from Codex:\n> old reply\n\nbody')
+    expect(draft.document?.content?.[0]?.content?.[0]).toEqual({
+      type: 'text',
+      text: '> Replying to the earlier message from Codex:'
+    })
+    expect(draft.images[0]?.unavailableName).toBe('shot.png')
+    expect(readNativeChatReplyTarget(scope)?.id).toBe(newerReply.id)
+    clearNativeChatReplyTarget(scope, newerReply.id)
   })
 })

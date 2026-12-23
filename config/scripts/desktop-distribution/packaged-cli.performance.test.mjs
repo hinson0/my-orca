@@ -74,10 +74,16 @@ describe.skipIf(process.platform === 'win32').each(['darwin', 'linux'])(
         install(custom, 'my-profile')
         const otherCli = join(foreign, 'orca')
         writeFileSync(otherCli, '#!/bin/sh\necho foreign-cli\n', { mode: 0o755 })
+        const foreignSub = join(foreign, 'sub')
+        install(foreignSub, 'foreign-sub-runtime')
+        const sibling = join(config, 'Orca-custom')
+        install(sibling, 'sibling-runtime')
         expect(
           run({ ORCA_USER_DATA_PATH: foreign, ORCA_CLI_COMMAND: otherCli }).stdout.trim()
         ).toBe('electron')
         expect(run({ ORCA_USER_DATA_PATH: foreign }).stdout.trim()).toBe('electron')
+        expect(run({ ORCA_USER_DATA_PATH: foreignSub }).stdout.trim()).toBe('electron')
+        expect(run({ ORCA_USER_DATA_PATH: sibling }).stdout.trim()).toBe('sibling-runtime')
         expect(run({ ORCA_CLI_COMMAND: launcher }).stdout.trim()).toBe('my-profile')
       }
     )

@@ -3,8 +3,17 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { createDomTextSearchHighlights } from '@/lib/text-search/dom-text-search-highlights'
 import { resolveAnnotationRange, indexAnnotationText } from './inline-annotation'
-import { ANNOTATION_SOURCE, useAnnotationEditor, annotationPinRanges } from './AnnotationProvider'
+import {
+  ANNOTATION_SOURCE,
+  deleteAnnotationPinRange,
+  registerAnnotationPinRange,
+  useAnnotationEditor,
+  type AnnotationPinItem
+} from './AnnotationProvider'
 import './annotation-pins.css'
+
+const pinAnchor = (item: AnnotationPinItem) =>
+  item.kind === 'saved' ? item.annotation : item.anchor
 
 const highlights = createDomTextSearchHighlights({
   match: 'native-chat-annotation',
@@ -53,31 +62,39 @@ export function AnnotationPins({ messageId }: { messageId: string }): React.JSX.
     const resolved = new Map<HTMLElement, Range>()
     const layout = (): void => {
       const bounds = row.getBoundingClientRect()
-      const positions: DOMRect[] = []
-      const measurements = Array.from(resolved, ([pin, range]) => {
+      const visible: { pin: HTMLElement; line: DOMRect }[] = []
+      // Unhide before measuring so pins waking from display:none have real dimensions.
+      for (const [pin, range] of resolved) {
         const line = range.getClientRects()[0]
-        return { pin, slot: line && placePin(bounds, line, pin, positions) }
-      })
-      for (const { pin, slot } of measurements) {
-        pin.hidden = !slot
-        if (slot) {
-          pin.style.left = `${slot.x}px`
-          pin.style.top = `${slot.y}px`
+        pin.hidden = !line
+        if (line) {
+          visible.push({ pin, line })
         }
+      }
+      const positions: DOMRect[] = []
+      for (const { pin, line } of visible) {
+        const slot = placePin(bounds, line, pin, positions)
+        pin.style.left = `${slot.x}px`
+        pin.style.top = `${slot.y}px`
       }
     }
     const rebuild = (): void => {
       const index = indexAnnotationText(body)
       resolved.clear()
       for (const pin of container.querySelectorAll<HTMLElement>('[data-annotation-pin]')) {
-        const note = annotations[Number(pin.dataset.annotationPin) - 1]
-        const range = resolveAnnotationRange(body, messageId, note, index)
+        const item = annotations[Number(pin.dataset.annotationPin) - 1]
+        if (!item) {
+          pin.hidden = true
+          deleteAnnotationPinRange(pin)
+          continue
+        }
+        const range = resolveAnnotationRange(body, messageId, pinAnchor(item), index)
         pin.hidden = !range
         if (range) {
           resolved.set(pin, range)
-          annotationPinRanges.set(pin, range)
+          registerAnnotationPinRange(pin, range)
         } else {
-          annotationPinRanges.delete(pin)
+          deleteAnnotationPinRange(pin)
         }
       }
       highlights.setMatches(instance, [...resolved.values()])
@@ -103,7 +120,7 @@ export function AnnotationPins({ messageId }: { messageId: string }): React.JSX.
       highlights.clear(instance)
     }
   }, [annotations, messageId])
-  if (!editor || !annotations?.some((item) => item.messageId === messageId)) {
+  if (!editor || !annotations?.some((item) => pinAnchor(item).messageId === messageId)) {
     return null
   }
   return (
@@ -113,28 +130,29 @@ export function AnnotationPins({ messageId }: { messageId: string }): React.JSX.
       data-native-chat-find-skip=""
       className="pointer-events-none absolute inset-0 select-none"
     >
-      {annotations.map(
-        (note, index) =>
-          note.messageId === messageId && (
-            <Button
-              key={note.id ?? ''}
-              type="button"
-              variant="media-note"
-              size="icon-xs"
-              className="pointer-events-auto absolute z-10 h-4 min-w-4 w-auto rounded-full px-1 text-3xs font-semibold tabular-nums shadow-xs focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={t(
-                'components.native-chat.annotation.edit',
-                'Edit annotation {{number}}',
-                { number: index + 1 }
-              )}
-              data-annotation-pin={index + 1}
-              data-annotation-id={note.id ?? ''}
-              onClick={() => note.id && editor.openPin(note.id)}
-            >
-              {index + 1}
-            </Button>
-          )
-      )}
+      {annotations.map((item, index) => {
+        if (pinAnchor(item).messageId !== messageId) {
+          return null
+        }
+        return (
+          <Button
+            key={item.kind === 'saved' ? item.annotation.id : 'draft'}
+            type="button"
+            variant="media-note"
+            size="icon-xs"
+            className="pointer-events-auto absolute z-10 h-4 min-w-4 w-auto rounded-full px-1 text-3xs font-semibold tabular-nums shadow-xs focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={t('components.native-chat.annotation.edit', 'Edit annotation {{number}}', {
+              number: index + 1
+            })}
+            data-annotation-pin={index + 1}
+            data-annotation-id={item.kind === 'saved' ? item.annotation.id : undefined}
+            data-annotation-draft={item.kind === 'draft' ? '' : undefined}
+            onClick={() => item.kind === 'saved' && editor.openPin(item.annotation.id)}
+          >
+            {index + 1}
+          </Button>
+        )
+      })}
     </div>
   )
 }

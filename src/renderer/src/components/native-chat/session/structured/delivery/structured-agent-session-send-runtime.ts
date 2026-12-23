@@ -1,4 +1,3 @@
-import type { NativeChatComposerDraft } from '../../../drafts/native-chat-composer-draft-storage'
 import type { AgentJournalCursor } from '../../../../../../../shared/agent-session/journal/agent-session-journal-identity'
 import type { AgentJournalSubmission } from '../../../../../../../shared/agent-session/journal/agent-session-journal-types'
 import {
@@ -12,7 +11,10 @@ import type { RuntimeClientTarget } from '../../../../../../../shared/remote-run
 import { agentSessionWriteNoticeText } from '../../../messages/notices/agent-session-write-notice-text'
 import { getStructuredAgentSessionReadOwner } from '../read/structured-agent-session-read-owner'
 import { nativeChatRewindOutcomeUnknownCopy } from '../../../messages/actions/native-chat-rewind-outcome-unknown-copy'
-import { handBackStructuredAgentSessionMessage } from './structured-agent-session-message-hand-back'
+import {
+  handBackStructuredAgentSessionMessage,
+  type AnnotatedComposerHandBackDraft
+} from './structured-agent-session-message-hand-back'
 import {
   findStructuredAgentSessionPendingSend,
   getStructuredAgentSessionPendingSends,
@@ -149,7 +151,7 @@ export function finish(
 export function returnPendingDraft(
   entry: StructuredAgentSessionPendingSend,
   expiredUploadIds?: ReadonlySet<string>,
-  draft?: NativeChatComposerDraft
+  draft?: AnnotatedComposerHandBackDraft
 ): boolean {
   try {
     handBackStructuredAgentSessionMessage(

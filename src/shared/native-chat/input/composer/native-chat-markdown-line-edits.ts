@@ -218,10 +218,11 @@ function exitTrailingCodeBlock(
   return null
 }
 
-/** Enter in a fenced code block adds a line instead of sending; Shift+Enter (a phone's Return) also
- *  continues a list. Tab and Shift+Tab indent a code block's selected lines or nest the list item at
- *  the caret. ArrowDown/ArrowRight on a trailing closing fence steps below the block. Null leaves
- *  the key's default: send, a plain newline, cursor move, or focus moving. */
+/** Backspace unwraps an empty fenced code block. Enter in a fenced code block adds a line instead
+ *  of sending (or exits on consecutive Enter from the last body line); Shift+Enter also continues a
+ *  list. Tab and Shift+Tab indent a code block's selected lines or nest the list item at the caret.
+ *  ArrowDown on a block's last body line or ArrowDown/ArrowRight on a trailing closing fence steps
+ *  below the block. Null leaves the key's default: send, a plain newline, cursor move, or focus. */
 export function markdownKeyEdit(
   text: string,
   start: number,

@@ -1,3 +1,4 @@
+import { toAnnotatedHandBackDraft } from '../../session/structured/delivery/structured-agent-session-message-hand-back'
 import { takeSubmittedAnnotations } from '../../annotations/use-inline-annotations'
 import { withInlineAnnotations } from '../../annotations/inline-annotation'
 import { serializeNativeChatAgentReferences } from '../pickers/native-chat-agent-reference-send'
@@ -243,7 +244,6 @@ export function useNativeChatStructuredComposerSend({
           restoreNativeChatReplyTarget(draftScopeKey, reply, replyTakenAt)
         }
       }
-      const targetSelection = structuredTransport.harnessSwitch?.targetSelection
       if (interactionPrefix) {
         pendingModeScopeRef.current = draftScopeKey
       }
@@ -254,9 +254,9 @@ export function useNativeChatStructuredComposerSend({
         promptSkillRefs(submission.draft?.document),
         {
           ...intent,
-          ...(annotations?.length && { annotatedDraft: submitted }),
+          annotatedDraft: toAnnotatedHandBackDraft(submitted, annotations),
           ...(interactionPrefix ? { interactionModeCommand: interactionPrefix.token } : {}),
-          ...(targetSelection ? { targetSelection } : {}),
+          targetSelection: structuredTransport.harnessSwitch?.targetSelection,
           ...(stagedInput && {
             prepareAttachments: (input, _, controls) =>
               stagedInput.prepare(input, structuredTransport, controls),

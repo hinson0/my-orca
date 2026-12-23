@@ -15,7 +15,7 @@ const USAGE = `Usage: pnpm update:my-orca [options]
 Sync MyOrca with upstream stablyai/orca, rebuild locally, and replace ${INSTALL_PATH}.
 
 Options:
-  --ref <ref>       Upstream ref or release tag to sync onto (default: ${DEFAULT_REF})
+  --ref <ref>       Upstream branch ref (upstream/<branch>) or release tag to sync onto (default: ${DEFAULT_REF})
   --merge           Use git merge instead of git rebase
   --no-sync         Skip git fetch, rebase/merge, and pnpm install
   --no-build        Skip pnpm run build:mac
@@ -39,6 +39,14 @@ function fail(message) {
   process.exit(1)
 }
 
+function parseRefValue(raw) {
+  const value = raw?.trim() ?? ''
+  if (!value || value.startsWith('-') || /\s/.test(value)) {
+    fail(`Invalid value for --ref: '${raw ?? ''}'. Example: --ref v1.4.330`)
+  }
+  return value
+}
+
 function parseArgs(rawArgs) {
   const args = rawArgs[0] === '--' ? rawArgs.slice(1) : rawArgs
   const options = {
@@ -57,18 +65,10 @@ function parseArgs(rawArgs) {
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i]
     if (arg === '--ref') {
-      const value = args[i + 1]
-      if (!value || value.startsWith('-')) {
-        fail('Missing value for --ref. Example: --ref v1.4.330')
-      }
-      options.ref = value
+      options.ref = parseRefValue(args[i + 1])
       i += 1
     } else if (arg.startsWith('--ref=')) {
-      const value = arg.slice('--ref='.length).trim()
-      if (!value) {
-        fail('Missing value for --ref. Example: --ref v1.4.330')
-      }
-      options.ref = value
+      options.ref = parseRefValue(arg.slice('--ref='.length))
     } else if (arg === '--merge') {
       options.merge = true
     } else if (arg === '--no-sync') {
@@ -92,6 +92,10 @@ function parseArgs(rawArgs) {
     }
   }
 
+  if (options.noSync && options.push) {
+    fail('--no-sync cannot be combined with --push. Remove one of the flags.')
+  }
+
   return options
 }
 
@@ -113,9 +117,32 @@ function capture(cmd, args) {
   return spawnSync(cmd, args, { encoding: 'utf8' })
 }
 
+function formatSpawnError(result) {
+  return result.error?.message || result.stderr?.trim() || `exit ${result.status}`
+}
+
 function getLockfileBlob() {
   const result = capture('git', ['rev-parse', '--verify', 'HEAD:pnpm-lock.yaml'])
-  return result.status === 0 ? result.stdout.trim() : ''
+  if (result.error || result.status !== 0) {
+    console.warn(
+      `[update:my-orca] Warning: could not read HEAD:pnpm-lock.yaml (${formatSpawnError(result)}).`
+    )
+    return null
+  }
+  return result.stdout.trim()
+}
+
+function hasGitConflictState() {
+  const gitDirResult = capture('git', ['rev-parse', '--git-dir'])
+  if (gitDirResult.error || gitDirResult.status !== 0) {
+    return false
+  }
+  const gitDir = resolve(gitDirResult.stdout.trim())
+  return (
+    existsSync(resolve(gitDir, 'rebase-merge')) ||
+    existsSync(resolve(gitDir, 'rebase-apply')) ||
+    existsSync(resolve(gitDir, 'MERGE_HEAD'))
+  )
 }
 
 function sleepMs(ms) {
@@ -124,7 +151,13 @@ function sleepMs(ms) {
 
 function isAppRunning() {
   const result = capture('pgrep', ['-f', `${INSTALL_PATH}/Contents/MacOS/`])
-  return result.status === 0
+  if (result.status === 0) {
+    return true
+  }
+  if (!result.error && result.status === 1) {
+    return false
+  }
+  fail(`Failed to check whether MyOrca is running: ${formatSpawnError(result)}`)
 }
 
 function resolveBuiltAppPath() {
@@ -141,7 +174,13 @@ function getInstalledVersion() {
     `${INSTALL_PATH}/Contents/Info.plist`,
     'CFBundleShortVersionString'
   ])
-  return result.status === 0 ? result.stdout.trim() : ''
+  if (result.error || result.status !== 0) {
+    console.warn(
+      `[update:my-orca] Warning: could not read installed version (${formatSpawnError(result)}).`
+    )
+    return ''
+  }
+  return result.stdout.trim()
 }
 
 function fetchUpstream(ref, dryRun) {
@@ -177,19 +216,22 @@ function syncUpstream(options, currentBranch) {
   } else {
     console.log(`[update:my-orca] $ git ${syncVerb} ${options.ref}`)
     const syncResult = spawnSync('git', [syncVerb, options.ref], { stdio: 'inherit' })
-    if (syncResult.status !== 0) {
-      const continueCmd = options.merge ? 'git merge --continue' : 'git rebase --continue'
-      const abortCmd = options.merge ? 'git merge --abort' : 'git rebase --abort'
-      fail(
-        `git ${syncVerb} ${options.ref} stopped (likely conflicts).\n` +
-          `Resolve conflicts and run '${continueCmd}', then finish with 'pnpm update:my-orca -- --no-sync'.\n` +
-          `Or abort with '${abortCmd}'.`
-      )
+    if (syncResult.error || syncResult.status !== 0) {
+      if (hasGitConflictState()) {
+        const continueCmd = options.merge ? 'git merge --continue' : 'git rebase --continue'
+        const abortCmd = options.merge ? 'git merge --abort' : 'git rebase --abort'
+        fail(
+          `git ${syncVerb} ${options.ref} stopped due to conflicts.\n` +
+            `Resolve conflicts and run '${continueCmd}', then run 'pnpm install' (if lockfile changed) and finish with 'pnpm update:my-orca -- --no-sync'.\n` +
+            `Or abort with '${abortCmd}'.`
+        )
+      }
+      fail(`git ${syncVerb} ${options.ref} failed (${formatSpawnError(syncResult)}).`)
     }
 
     const lockAfter = getLockfileBlob()
-    if (lockAfter !== lockBefore) {
-      console.log('[update:my-orca] pnpm-lock.yaml changed; installing dependencies...')
+    if (lockBefore === null || lockAfter === null || lockAfter !== lockBefore) {
+      console.log('[update:my-orca] pnpm-lock.yaml changed or unknown; installing dependencies...')
       runInherited('pnpm', ['install'], false)
     } else {
       console.log('[update:my-orca] pnpm-lock.yaml unchanged; skipping pnpm install.')
@@ -215,7 +257,12 @@ function quitRunningApp(dryRun) {
   }
 
   console.log('[update:my-orca] Requesting MyOrca to quit gracefully...')
-  capture('osascript', ['-e', `tell application id "${APP_BUNDLE_ID}" to quit`])
+  const quitResult = capture('osascript', ['-e', `tell application id "${APP_BUNDLE_ID}" to quit`])
+  if (quitResult.error || quitResult.status !== 0) {
+    fail(
+      `Failed to request MyOrca to quit via osascript (${formatSpawnError(quitResult)}). Please quit it manually and rerun with --no-sync --no-build.`
+    )
+  }
   const deadline = Date.now() + QUIT_TIMEOUT_MS
   while (Date.now() < deadline) {
     if (!isAppRunning()) {
@@ -236,21 +283,42 @@ function replaceAppBundle(builtAppPath) {
   rmSync(stagingPath, { recursive: true, force: true })
   rmSync(backupPath, { recursive: true, force: true })
 
+  let movedExisting = false
   try {
     runInherited('ditto', [builtAppPath, stagingPath], false)
     if (hadExisting) {
       renameSync(INSTALL_PATH, backupPath)
+      movedExisting = true
     }
     renameSync(stagingPath, INSTALL_PATH)
-    if (hadExisting) {
-      rmSync(backupPath, { recursive: true, force: true })
-    }
   } catch (error) {
-    rmSync(stagingPath, { recursive: true, force: true })
-    if (hadExisting && existsSync(backupPath) && !existsSync(INSTALL_PATH)) {
-      renameSync(backupPath, INSTALL_PATH)
+    if (movedExisting && existsSync(backupPath) && !existsSync(INSTALL_PATH)) {
+      try {
+        renameSync(backupPath, INSTALL_PATH)
+      } catch (rollbackError) {
+        console.error(
+          `[update:my-orca] CRITICAL: failed to restore ${INSTALL_PATH} from backup at ${backupPath}: ${rollbackError.message}`
+        )
+      }
+    }
+    try {
+      rmSync(stagingPath, { recursive: true, force: true })
+    } catch (cleanupError) {
+      console.warn(
+        `[update:my-orca] Warning: failed to remove staging bundle at ${stagingPath}: ${cleanupError.message}`
+      )
     }
     throw error
+  }
+
+  if (movedExisting) {
+    try {
+      rmSync(backupPath, { recursive: true, force: true })
+    } catch (cleanupError) {
+      console.warn(
+        `[update:my-orca] Warning: installed successfully, but failed to remove backup at ${backupPath}: ${cleanupError.message}`
+      )
+    }
   }
 }
 

@@ -17,9 +17,13 @@ import {
   type InlineAnnotation
 } from './inline-annotation'
 import { useInlineAnnotations } from './use-inline-annotations'
-import { AnnotationBubble } from './AnnotationBubble'
+import { AnnotationBubble, type AnnotationBubbleMode } from './AnnotationBubble'
 
 export const ANNOTATION_SOURCE = '[data-native-chat-quote-source][data-native-chat-find-entry]'
+
+export type AnnotationPinItem =
+  | { readonly kind: 'saved'; readonly annotation: InlineAnnotation }
+  | { readonly kind: 'draft'; readonly anchor: AnnotationAnchor }
 
 export function readAnnotationAnchor(range: Range): AnnotationAnchor | null {
   const body =
@@ -30,7 +34,7 @@ export function readAnnotationAnchor(range: Range): AnnotationAnchor | null {
 
 type Editor = {
   scopeKey: string
-  pins: readonly (AnnotationAnchor & { id?: string })[]
+  pins: readonly AnnotationPinItem[]
   create: (anchor: AnnotationAnchor) => void
   openCard: (id: string, card: HTMLElement) => void
   openPin: (id: string) => void
@@ -42,8 +46,23 @@ export function useAnnotationEditor(): Editor | null {
   return useContext(EditorContext)
 }
 
-type Request = { anchor: AnnotationAnchor } | { id: string; card?: HTMLElement }
-export const annotationPinRanges = new WeakMap<HTMLElement, Range>()
+type Request =
+  | { readonly kind: 'create'; readonly anchor: AnnotationAnchor }
+  | { readonly kind: 'edit'; readonly id: string; readonly card?: HTMLElement }
+
+type AnnotationBubbleTarget =
+  | { readonly kind: 'create'; readonly anchor: AnnotationAnchor }
+  | { readonly kind: 'edit'; readonly annotation: InlineAnnotation }
+
+const annotationPinRanges = new WeakMap<HTMLElement, Range>()
+
+export function registerAnnotationPinRange(pin: HTMLElement, range: Range): void {
+  annotationPinRanges.set(pin, range)
+}
+
+export function deleteAnnotationPinRange(pin: HTMLElement): void {
+  annotationPinRanges.delete(pin)
+}
 
 function revealPin(pin: HTMLElement): void {
   const range = annotationPinRanges.get(pin)
@@ -75,31 +94,43 @@ export function AnnotationProvider({
   const [request, setRequest] = useState<Request | null>(null)
   const close = useCallback(() => setRequest(null), [])
   useLayoutEffect(close, [close, scopeKey, isVisible])
-  const editor = useMemo<Editor>(
-    () => ({
+  const editor = useMemo<Editor>(() => {
+    const savedPins: AnnotationPinItem[] = saved.map((annotation) => ({
+      kind: 'saved',
+      annotation
+    }))
+    return {
       scopeKey,
-      pins: request && 'anchor' in request ? [...saved, request.anchor] : saved,
+      pins:
+        request?.kind === 'create'
+          ? [...savedPins, { kind: 'draft', anchor: request.anchor }]
+          : savedPins,
       create: (anchor) => {
         rootRef.current?.ownerDocument.getSelection()?.removeAllRanges()
-        setRequest({ anchor })
+        setRequest({ kind: 'create', anchor })
       },
-      openPin: (id) => setRequest({ id }),
-      openCard: (id, card) => setRequest({ id, card })
-    }),
-    [scopeKey, saved, request, rootRef]
-  )
-  const selected =
-    request && ('anchor' in request ? request.anchor : saved.find((item) => item.id === request.id))
+      openPin: (id) => setRequest({ kind: 'edit', id }),
+      openCard: (id, card) => setRequest({ kind: 'edit', id, card })
+    }
+  }, [scopeKey, saved, request, rootRef])
+  const editedAnnotation =
+    request?.kind === 'edit' ? saved.find((item) => item.id === request.id) : undefined
+  const targetBubble: AnnotationBubbleTarget | undefined =
+    request?.kind === 'create'
+      ? { kind: 'create', anchor: request.anchor }
+      : editedAnnotation
+        ? { kind: 'edit', annotation: editedAnnotation }
+        : undefined
   return (
     <EditorContext value={editor}>
       {children}
-      {isVisible && selected && request && (
+      {isVisible && targetBubble && request && (
         <RevealAnnotation
-          key={'id' in request ? request.id : ''}
+          key={request.kind === 'edit' ? request.id : 'draft'}
           rootRef={rootRef}
           scopeKey={scopeKey}
-          annotation={selected}
-          card={'card' in request ? request.card : undefined}
+          bubble={targetBubble}
+          card={request.kind === 'edit' ? request.card : undefined}
           close={close}
         />
       )}
@@ -110,27 +141,29 @@ export function AnnotationProvider({
 function RevealAnnotation({
   rootRef,
   scopeKey,
-  annotation,
+  bubble,
   card,
   close
 }: {
   rootRef: RefObject<HTMLElement | null>
   scopeKey: string
-  annotation: InlineAnnotation | AnnotationAnchor
+  bubble: AnnotationBubbleTarget
   card?: HTMLElement
   close: () => void
 }): React.JSX.Element | null {
   const [target, setTarget] = useState<HTMLElement | null>(null)
-  const { messageId } = annotation
-  const id = 'id' in annotation ? annotation.id : ''
+  const messageId = bubble.kind === 'create' ? bubble.anchor.messageId : bubble.annotation.messageId
+  const selector =
+    bubble.kind === 'create'
+      ? '[data-annotation-draft]:not([hidden])'
+      : `[data-annotation-id="${CSS.escape(bubble.annotation.id)}"]:not([hidden])`
   useLayoutEffect(() => {
     const root = rootRef.current
     if (!root) {
       close()
       return
     }
-    const findPin = () =>
-      root.querySelector<HTMLElement>(`[data-annotation-id="${CSS.escape(id)}"]:not([hidden])`)
+    const findPin = () => root.querySelector<HTMLElement>(selector)
     let active = true
     let frame = 0
     let remaining = 60
@@ -172,7 +205,7 @@ function RevealAnnotation({
       active = false
       cancelAnimationFrame(frame)
     }
-  }, [rootRef, card, id, messageId, close])
+  }, [rootRef, card, selector, messageId, close])
 
   useLayoutEffect(() => {
     if (!target) {
@@ -191,13 +224,12 @@ function RevealAnnotation({
     observer.observe(target)
     return () => observer.disconnect()
   }, [target, card, close])
-  return target ? (
-    <AnnotationBubble
-      scopeKey={scopeKey}
-      annotation={annotation}
-      target={target}
-      fallback={target === card}
-      close={close}
-    />
-  ) : null
+  if (!target) {
+    return null
+  }
+  const mode: AnnotationBubbleMode =
+    bubble.kind === 'create'
+      ? bubble
+      : { kind: 'edit', annotation: bubble.annotation, fallback: target === card }
+  return <AnnotationBubble scopeKey={scopeKey} mode={mode} target={target} close={close} />
 }

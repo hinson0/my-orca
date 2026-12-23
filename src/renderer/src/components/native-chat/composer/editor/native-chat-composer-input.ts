@@ -68,6 +68,8 @@ export type NativeChatComposerInput = Pick<
   applyTextEdit?: (edit: MarkdownTextEdit) => boolean
   /** True only for collapsed carets at the first/last visual line, including wraps. */
   isCaretOnVisualEdge?: (edge: 'start' | 'end') => boolean
+  /** True when the caret sits on the last visual line of its paragraph (covers soft wraps). */
+  isCaretAtParagraphEnd?: () => boolean
 }
 
 export type NativeChatPromptEditorProps = Omit<

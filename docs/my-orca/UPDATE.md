@@ -44,7 +44,11 @@ pnpm update:my-orca -- --dry-run
    git rebase --continue
    ```
    （如果想放弃本次同步，执行 `git rebase --abort`）
-3. 补跑构建与安装：
+3. 如本次同步变更了 `pnpm-lock.yaml`，先补跑依赖安装：
+   ```bash
+   pnpm install
+   ```
+4. 补跑构建与安装：
    ```bash
    pnpm update:my-orca -- --no-sync
    ```
@@ -57,7 +61,7 @@ pnpm update:my-orca -- --dry-run
 
 ### 为什么不能用应用内自动更新？
 
-`MyOrca` 在构建层面刻意禁用了官方更新源（详见 [ADR-0003: Isolated MyOrca App Identity](./adr/0003-my-orca-isolated-identity.md)），否则直接装官方 Release 会覆盖成不含定制功能的版本，而且 macOS 的 Squirrel.Mac 热更新需要付费 Apple 开发者证书签名和公证。
+`MyOrca` 通过运行时开关 `IS_OFFICIAL_ORCA_DISTRIBUTION = false` 禁用了官方在线更新源（打包配置仍保留 `publish` 字段，身份隔离决策见 [ADR-0003: Isolated MyOrca App Identity](./adr/0003-my-orca-isolated-identity.md)），否则直接装官方 Release 会覆盖成不含定制功能的版本，而且 macOS 的 Squirrel.Mac 热更新需要付费 Apple 开发者证书签名和公证。
 
 ### 覆盖安装会不会丢数据？
 

@@ -10,6 +10,7 @@ import {
   type ChatAttachmentSpan
 } from '../../../../../../../shared/native-chat/attachments/native-chat-text-attachment-references'
 import type { AgentJournalMessageItem } from '../../../../../../../shared/agent-session/journal/agent-session-journal-types'
+import type { InlineAnnotation } from '../../../annotations/inline-annotation'
 import type {
   NativeChatComposerDraft,
   NativeChatComposerDraftImage,
@@ -26,6 +27,30 @@ import {
   promptTextContent,
   seedPromptSkillReferences
 } from '../../../composer/editor/native-chat-prompt-document-text'
+
+export type AnnotatedComposerHandBackDraft = Pick<
+  NativeChatComposerDraft,
+  'text' | 'document' | 'skillOrigin' | 'pastedTextFiles' | 'images'
+> & {
+  readonly annotations: readonly [InlineAnnotation, ...InlineAnnotation[]]
+}
+
+export function toAnnotatedHandBackDraft(
+  draft: NativeChatComposerDraft,
+  annotations: readonly InlineAnnotation[] | undefined
+): AnnotatedComposerHandBackDraft | undefined {
+  if (!annotations?.length) {
+    return undefined
+  }
+  return {
+    text: draft.text,
+    ...(draft.document !== undefined ? { document: draft.document } : {}),
+    ...(draft.skillOrigin !== undefined ? { skillOrigin: draft.skillOrigin } : {}),
+    ...(draft.pastedTextFiles !== undefined ? { pastedTextFiles: draft.pastedTextFiles } : {}),
+    images: draft.images,
+    annotations: [annotations[0], ...annotations.slice(1)]
+  }
+}
 
 function seedPromptFileReferences(
   document: JSONContent,
@@ -109,7 +134,7 @@ export function returnMessageToComposer(
   replyCustody?: number | null,
   /** For a chat whose tab may be gone, so its workspace's removal still finds the draft. */
   owner?: NativeChatComposerDraftOwner,
-  annotatedDraft?: NativeChatComposerDraft
+  annotatedDraft?: AnnotatedComposerHandBackDraft
 ): boolean {
   // Its `[Image #k]` markers become chips for its k-th image, by the ids its images get below.
   const imageIds = blocks.flatMap((block, index) =>
@@ -195,7 +220,7 @@ export function handBackStructuredAgentSessionMessage(
   imageConnectionIds?: readonly (string | null)[],
   expiredUploadIds?: ReadonlySet<string>,
   replyCustody?: number | null,
-  annotatedDraft?: NativeChatComposerDraft
+  annotatedDraft?: AnnotatedComposerHandBackDraft
 ): boolean {
   return returnMessageToComposer(
     structuredAgentSessionDraftScopeKey(sessionId),

@@ -39,10 +39,10 @@ export function announceNativeChatMessagesChanged(from: Element | null): void {
     ?.closest('[data-native-chat-root]')
     ?.dispatchEvent(new Event(NATIVE_CHAT_MESSAGES_CHANGED_EVENT))
 }
-/** The message a live reply answers. */
+/** The message a reply or persistent anchor wants revealed. */
 export type NativeChatRevealMessage = {
   messageId: string
-  /** For persistent anchors, page through history before waiting for the row to mount. */
+  /** For persistent anchors, page through history before waiting for the row to mount; caller owns landing focus/highlight. */
   onHistorySettled?: (landed: boolean) => void
 }
 type RevealMessageDetail = {

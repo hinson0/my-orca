@@ -22,6 +22,7 @@ export function useNativeChatComposerMarkdown(editor: Editor | null): React.JSX.
     if (editor && !isNativeChatComposerEditorDisposed(editor)) {
       configureComposerMarkdown(editor, {
         enabled,
+        // Composer code fences stay dark in both themes (--chat-fence-surface).
         colorScheme: 'dark',
         onPickLanguage: setRequest
       })

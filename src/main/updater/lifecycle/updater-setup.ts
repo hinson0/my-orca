@@ -1,8 +1,9 @@
 import { app } from 'electron'
 import type { BrowserWindow } from 'electron'
-import type { ReleaseBuild, ReleaseChannel } from '../../../shared/updater/release-channel'
+import type { ReleaseChannel } from '../../../shared/updater/release-channel'
 import type { AutomaticUpdateMode } from '../../../shared/updater/automatic-update-mode'
 import { updaterCodedMessage } from '../../../shared/updater/updater-failure-copy'
+import { UpdaterCodedError } from './updater-coded-error'
 import type { ReleaseBuildListOptions } from '../releases/updater-release-build-cache'
 import {
   managesUpdates,
@@ -145,11 +146,10 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     return super.showLinuxPackage()
   }
 
-  async listAvailableReleaseBuilds(
-    channel: ReleaseChannel,
-    options?: ReleaseBuildListOptions
-  ): Promise<ReleaseBuild[]> {
-    return this.releaseFeedEnabled ? super.listAvailableReleaseBuilds(channel, options) : []
+  async listAvailableReleaseBuilds(channel: ReleaseChannel, options?: ReleaseBuildListOptions) {
+    return this.releaseFeedEnabled
+      ? super.listAvailableReleaseBuilds(channel, options)
+      : Promise.reject(new UpdaterCodedError('releaseFeedDisabled'))
   }
 
   dismissNudge(): void {

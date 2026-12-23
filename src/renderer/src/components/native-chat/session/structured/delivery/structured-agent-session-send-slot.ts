@@ -1,4 +1,4 @@
-import type { NativeChatComposerDraft } from '../../../drafts/native-chat-composer-draft-storage'
+import type { AnnotatedComposerHandBackDraft } from './structured-agent-session-message-hand-back'
 import type { AgentJournalCursor } from '../../../../../../../shared/agent-session/journal/agent-session-journal-identity'
 import type {
   AgentJournalSkillRef,
@@ -65,7 +65,7 @@ export type StructuredAgentSessionSendInput = {
    *  reply under, or null if it took none. Its reply strip returns only while nothing has decided
    *  the chat's reply since; otherwise the words keep their quote. */
   replyCustody?: () => number | null
-  annotatedDraft?: NativeChatComposerDraft
+  annotatedDraft?: AnnotatedComposerHandBackDraft
   /** Initial upload wait state when the send queues behind staged uploads. */
   uploadState?: 'uploading' | 'failed'
   now?: number

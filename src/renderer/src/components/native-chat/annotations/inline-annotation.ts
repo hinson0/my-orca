@@ -8,15 +8,71 @@ import {
 } from '../../../../../shared/native-chat/input/quotes/selection-dom-visibility'
 
 export type AnnotationAnchor = {
-  messageId: string
-  startOffset: number
-  endOffset: number
-  quote: string
+  readonly messageId: string
+  readonly startOffset: number
+  readonly endOffset: number
+  readonly quote: string
   /** Text nodes alone omit the visible separators between blocks and cells. */
-  anchorText?: string
+  readonly anchorText?: string
 }
 
-export type InlineAnnotation = AnnotationAnchor & { id: string; comment: string }
+export type InlineAnnotation = AnnotationAnchor & {
+  readonly id: string
+  readonly comment: string
+}
+
+function isValidAnchorFields(value: Record<string, unknown>): value is {
+  messageId: string
+  quote: string
+  anchorText: string
+  startOffset: number
+  endOffset: number
+} {
+  const { messageId, quote, startOffset, endOffset } = value
+  const anchorText = value.anchorText === undefined ? quote : value.anchorText
+  return (
+    typeof messageId === 'string' &&
+    messageId.trim().length > 0 &&
+    typeof quote === 'string' &&
+    quote.trim().length > 0 &&
+    typeof anchorText === 'string' &&
+    anchorText.length > 0 &&
+    Number.isSafeInteger(startOffset) &&
+    (startOffset as number) >= 0 &&
+    Number.isSafeInteger(endOffset) &&
+    endOffset === (startOffset as number) + anchorText.length
+  )
+}
+
+export function isValidAnnotationAnchor(value: unknown): value is AnnotationAnchor {
+  return (
+    !!value && typeof value === 'object' && isValidAnchorFields(value as Record<string, unknown>)
+  )
+}
+
+export function sameInlineAnnotations(
+  left: readonly InlineAnnotation[] | undefined,
+  right: readonly InlineAnnotation[] | undefined
+): boolean {
+  if (left === right) {
+    return true
+  }
+  const a = left ?? []
+  const b = right ?? []
+  if (a.length !== b.length) {
+    return false
+  }
+  return a.every(
+    (item, index) =>
+      item.id === b[index].id &&
+      item.messageId === b[index].messageId &&
+      item.startOffset === b[index].startOffset &&
+      item.endOffset === b[index].endOffset &&
+      item.quote === b[index].quote &&
+      item.anchorText === b[index].anchorText &&
+      item.comment === b[index].comment
+  )
+}
 
 const ignored =
   '[data-native-chat-secret], [data-annotation-ignore], button, [aria-hidden=true], .sr-only, .select-none, svg'
@@ -104,34 +160,28 @@ export function parseInlineAnnotations(value: unknown): InlineAnnotation[] {
     return []
   }
   const annotations = new Map<string, InlineAnnotation>()
-  for (const item of value) {
-    if (!item || typeof item !== 'object') {
+  for (const raw of value) {
+    if (!raw || typeof raw !== 'object') {
       continue
     }
-    const { id, messageId, quote, anchorText = quote, startOffset, endOffset, comment } = item
+    const item = raw as Record<string, unknown>
+    const { id, comment } = item
     if (
       typeof id === 'string' &&
-      id &&
-      typeof messageId === 'string' &&
-      messageId &&
-      typeof quote === 'string' &&
-      quote.trim() &&
+      id.trim().length > 0 &&
       typeof comment === 'string' &&
-      comment.trim() &&
-      Number.isSafeInteger(startOffset) &&
-      startOffset >= 0 &&
-      Number.isSafeInteger(endOffset) &&
-      typeof anchorText === 'string' &&
-      anchorText.length > 0 &&
-      endOffset === startOffset + anchorText.length
+      comment.trim().length > 0 &&
+      isValidAnchorFields(item)
     ) {
-      annotations.set(id, {
-        id,
-        messageId,
-        quote,
-        ...(anchorText !== quote && { anchorText }),
-        startOffset,
-        endOffset,
+      const normalizedId = id.trim()
+      const anchorText = item.anchorText === undefined ? item.quote : (item.anchorText as string)
+      annotations.set(normalizedId, {
+        id: normalizedId,
+        messageId: item.messageId.trim(),
+        quote: item.quote,
+        ...(anchorText !== item.quote && { anchorText }),
+        startOffset: item.startOffset,
+        endOffset: item.endOffset,
         comment: comment.trim()
       })
     }

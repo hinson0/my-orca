@@ -14,7 +14,12 @@ import type { NativeChatSendHandle } from '../session/terminal/send/native-chat-
 import { useNativeChatPtyComposerSend } from '../composer/submit/use-native-chat-pty-composer-send'
 import { takeStructuredAgentSessionSendSlot } from '../session/structured/delivery/structured-agent-session-send-slot'
 import { handBackRefused } from '../session/structured/delivery/structured-agent-session-send-runtime'
-import { addInlineAnnotation } from './use-inline-annotations'
+import { captureNativeChatComposerSubmission } from '../drafts/native-chat-composer-draft-memory'
+import {
+  addInlineAnnotation,
+  editInlineAnnotation,
+  takeSubmittedAnnotations
+} from './use-inline-annotations'
 
 afterEach(() => {
   cleanup()
@@ -221,4 +226,63 @@ it('does not restore the draft after a lost Enter acknowledgment', async () => {
   terminal.mockResolvedValueOnce(true).mockRejectedValueOnce(new Error('lost reply'))
   await send()
   expect(readNativeChatComposerDraft(scope).annotations).toBeUndefined()
+})
+
+it('keeps annotations out of slash commands and preserves concurrent edits across rejection', async () => {
+  await hydrateNativeChatComposerDrafts()
+  const scope = 'agent-session:command-check'
+  const anchor = { messageId: 'm1', quote: 'keep', startOffset: 0, endOffset: 4 }
+  addInlineAnnotation(scope, anchor, 'original')
+  const firstId = readNativeChatComposerDraft(scope).annotations![0].id
+  const sent: string[] = []
+  const admission = Promise.withResolvers<boolean>()
+  const transport: NativeChatStructuredComposerTransport = {
+    runtime: 'local',
+    sessionId: scope,
+    runtimeEnvironmentId: null,
+    optionSnapshot: [],
+    optionsSurface: {
+      getSnapshot: () => [],
+      setOption: vi.fn(),
+      invokeAction: vi.fn(),
+      subscribe: () => () => {}
+    },
+    capturePresentation: () => () => true,
+    onError: vi.fn(),
+    dispatchCommand: async () => ({ handled: false, accepted: false, error: null }),
+    send(text) {
+      sent.push(text)
+      return text === '/review' ? true : admission.promise
+    }
+  }
+  const { result } = renderHook(() => {
+    const { setDraft } = useNativeChatDraft(scope, () => false)
+    const send = useNativeChatStructuredComposerSend({
+      agent: 'codex',
+      draftScopeKey: scope,
+      imageAttachments: [],
+      structuredTransport: transport,
+      isComposing: () => false,
+      classifySend: (value) => (value.startsWith('/') ? 'command' : 'chat'),
+      setDraft,
+      setCaret: () => {},
+      clearSkillOrigin: () => {}
+    })
+    return { send, setDraft }
+  })
+
+  await act(async () => {
+    expect(await result.current.send('/review')).toBe(true)
+  })
+  expect(sent).toEqual(['/review'])
+  expect(readNativeChatComposerDraft(scope).annotations?.[0].comment).toBe('original')
+
+  const originalSnapshot = readNativeChatComposerDraft(scope).annotations!
+  const submission = captureNativeChatComposerSubmission(scope)
+  editInlineAnnotation(scope, firstId, 'edited while pending')
+  takeSubmittedAnnotations(submission, originalSnapshot)
+  expect(submission.draft?.annotations).toEqual([])
+  expect(readNativeChatComposerDraft(scope).annotations).toEqual([
+    expect.objectContaining({ id: firstId, comment: 'edited while pending' })
+  ])
 })

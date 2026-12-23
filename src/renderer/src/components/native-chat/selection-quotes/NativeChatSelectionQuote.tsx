@@ -11,7 +11,10 @@ import {
   selectedTextEdges
 } from '../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
 import { readNativeChatTranscriptSelection } from './native-chat-transcript-selection'
-import { SelectionAddToChatPopover } from './SelectionAddToChatPopover'
+import {
+  SelectionAddToChatPopover,
+  type SelectionSideChatAction
+} from './SelectionAddToChatPopover'
 
 function copyTranscriptSelectionOnSelect(root: HTMLElement): void {
   if (!useAppStore.getState().settings?.terminalClipboardOnSelect) {
@@ -63,6 +66,25 @@ export function NativeChatSelectionQuote({
       : sideChat?.working
         ? t('components.native-chat.sideChat.replyRunning', 'Available when this reply finishes.')
         : chat.notReadyReason
+  let sideChatAction: SelectionSideChatAction | undefined
+  if (sideChat) {
+    sideChatAction =
+      disabledReason !== null || !fork || !chat
+        ? { enabled: false, disabledReason: disabledReason ?? '' }
+        : {
+            enabled: true,
+            onAsk: ({ text, range }) => {
+              const selected = selectedTextEdges(range)
+                ?.first.parentElement?.closest('[data-native-chat-fork-item-id]')
+                ?.getAttribute('data-native-chat-fork-item-id')
+              const throughItemId =
+                selected && fork.forkableItemIds.has(selected) ? selected : chat.finishedForkItemId
+              if (throughItemId) {
+                void fork.request(throughItemId, { draft: formatNativeChatQuote(text) })
+              }
+            }
+          }
+  }
 
   return (
     <SelectionAddToChatPopover
@@ -80,30 +102,19 @@ export function NativeChatSelectionQuote({
         return {
           ...selection,
           addAction: anchor
-            ? () => {
-                if (composerRef.current?.acceptsText()) {
-                  editor.create(anchor)
+            ? {
+                kind: 'custom',
+                run: () => {
+                  if (composerRef.current?.acceptsText()) {
+                    editor.create(anchor)
+                  }
                 }
               }
-            : null
+            : { kind: 'hidden' }
         }
       }}
       onSelectionSettled={copyTranscriptSelectionOnSelect}
-      sideChat={
-        sideChat && {
-          disabledReason,
-          onAsk: ({ text, range }) => {
-            const selected = selectedTextEdges(range)
-              ?.first.parentElement?.closest('[data-native-chat-fork-item-id]')
-              ?.getAttribute('data-native-chat-fork-item-id')
-            const throughItemId =
-              selected && fork?.forkableItemIds.has(selected) ? selected : chat?.finishedForkItemId
-            if (throughItemId) {
-              void fork?.request(throughItemId, { draft: formatNativeChatQuote(text) })
-            }
-          }
-        }
-      }
+      sideChat={sideChatAction}
       onAdd={(text) => composerRef.current?.appendText(formatNativeChatQuote(text))}
     />
   )

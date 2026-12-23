@@ -12,22 +12,25 @@ import {
   removeInlineAnnotation
 } from './use-inline-annotations'
 
+export type AnnotationBubbleMode =
+  | { readonly kind: 'create'; readonly anchor: AnnotationAnchor }
+  | { readonly kind: 'edit'; readonly annotation: InlineAnnotation; readonly fallback: boolean }
+
 export function AnnotationBubble({
   scopeKey,
-  annotation,
+  mode,
   target,
-  fallback,
   close
 }: {
   scopeKey: string
-  annotation: InlineAnnotation | AnnotationAnchor
+  mode: AnnotationBubbleMode
   target: HTMLElement
-  fallback: boolean
   close: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const editing = 'id' in annotation
-  const [comment, setComment] = useState(editing ? annotation.comment : '')
+  const editing = mode.kind === 'edit'
+  const fallback = mode.kind === 'edit' && mode.fallback
+  const [comment, setComment] = useState(mode.kind === 'edit' ? mode.annotation.comment : '')
   const save = t('components.native-chat.annotation.save', 'Save')
   const remove = t('components.native-chat.annotation.delete', 'Delete annotation')
   const prompt = t('components.native-chat.annotation.prompt', 'Add a comment…')
@@ -35,10 +38,10 @@ export function AnnotationBubble({
     if (!comment.trim()) {
       return
     }
-    if (editing) {
-      editInlineAnnotation(scopeKey, annotation.id, comment)
+    if (mode.kind === 'edit') {
+      editInlineAnnotation(scopeKey, mode.annotation.id, comment)
     } else {
-      addInlineAnnotation(scopeKey, annotation, comment)
+      addInlineAnnotation(scopeKey, mode.anchor, comment)
     }
     close()
   }
@@ -76,6 +79,9 @@ export function AnnotationBubble({
             value={comment}
             onChange={(event) => setComment(event.target.value)}
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing || event.keyCode === 229) {
+                return
+              }
               if (event.key === 'Enter' && !event.shiftKey) {
                 event.preventDefault()
                 event.stopPropagation()
@@ -83,7 +89,7 @@ export function AnnotationBubble({
               }
             }}
           />
-          {editing ? (
+          {mode.kind === 'edit' ? (
             <div className="flex items-center gap-1">
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -95,7 +101,7 @@ export function AnnotationBubble({
                     aria-label={remove}
                     data-annotation-delete=""
                     onClick={() => {
-                      removeInlineAnnotation(scopeKey, annotation.id)
+                      removeInlineAnnotation(scopeKey, mode.annotation.id)
                       close()
                     }}
                   >

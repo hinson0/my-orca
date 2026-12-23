@@ -1,4 +1,5 @@
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+import { setNativeChatComposerSubmissionDraft } from '../drafts/native-chat-composer-draft-submission'
 import type { DraftSubmission } from '../drafts/native-chat-composer-draft-memory'
 import { useCallback, useSyncExternalStore } from 'react'
 import {
@@ -6,7 +7,11 @@ import {
   subscribeToNativeChatComposerDraft,
   updateNativeChatComposerDraft
 } from '../drafts/native-chat-composer-draft-store'
-import type { AnnotationAnchor, InlineAnnotation } from './inline-annotation'
+import {
+  isValidAnnotationAnchor,
+  type AnnotationAnchor,
+  type InlineAnnotation
+} from './inline-annotation'
 
 const empty: readonly InlineAnnotation[] = []
 
@@ -38,10 +43,15 @@ export function addInlineAnnotation(
   rawComment: string
 ): void {
   const comment = rawComment.trim()
-  if (!comment || !anchor.quote.trim()) {
+  if (!comment || !isValidAnnotationAnchor(anchor)) {
     return
   }
-  const annotation = { ...anchor, id: createNonSecureContextUuid(), comment }
+  const annotation: InlineAnnotation = {
+    ...anchor,
+    messageId: anchor.messageId.trim(),
+    id: createNonSecureContextUuid(),
+    comment
+  }
   changeAnnotations(scopeKey, (current) =>
     current.some((item) => item.id === annotation.id) ? current : [...current, annotation]
   )
@@ -76,7 +86,7 @@ export function takeSubmittedAnnotations(
   const current = readNativeChatComposerDraft(scopeKey).annotations ?? []
   const comments = new Map(sent?.map((item) => [item.id, item.comment]))
   const taken = current.filter((item) => comments.get(item.id) === item.comment)
-  submission.draft = { ...draft, annotations: taken }
+  setNativeChatComposerSubmissionDraft(submission, { ...draft, annotations: taken })
   if (taken.length) {
     const annotations = current.filter((item) => comments.get(item.id) !== item.comment)
     updateNativeChatComposerDraft(scopeKey, { annotations }, 'immediate')

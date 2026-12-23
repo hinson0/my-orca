@@ -1,5 +1,6 @@
 import type { JSONContent } from '@tiptap/react'
 import { nativeChatPastedTextToken } from '../paste/native-chat-pasted-text-reference'
+import { sameInlineAnnotations } from '../annotations/inline-annotation'
 import { textLeftAfterSubmission } from '../../../../../shared/native-chat/input/drafts/submitted-draft-text'
 import {
   promptTextContent,
@@ -186,7 +187,7 @@ export function rebasePaneDraft(
   const latest = stored ?? EMPTY
   if (
     sameText(base, latest) &&
-    JSON.stringify(base.annotations) === JSON.stringify(latest.annotations) &&
+    sameInlineAnnotations(base.annotations, latest.annotations) &&
     samePastedTextFiles(base.pastedTextFiles, latest.pastedTextFiles) &&
     sameNativeChatComposerDraftImages(base.images, latest.images) &&
     JSON.stringify(base.targetSelection) === JSON.stringify(latest.targetSelection)
