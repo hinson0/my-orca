@@ -62,6 +62,7 @@ type Reference = SessionMention & { offset?: number }
 type EchoOffset =
   | number
   | (Pick<SessionMention, 'title' | 'workspace' | 'agent' | 'sessionId'> & { offset: number })
+type ReferenceGroup = { mention: Reference; row?: AiVaultSession; offsets: EchoOffset[] }
 
 function echoOffset(
   first: SessionMention,
@@ -80,10 +81,7 @@ async function references(mentions: Reference[], vault?: SessionMentionVault) {
     vault && mentions.some((m) => m.executionHostId === 'local')
       ? await withTimeout(vault.list(), 3000, [])
       : []
-  const unique = new Map<
-    string,
-    { mention: Reference; row?: AiVaultSession; offsets: EchoOffset[] }
-  >()
+  const unique = new Map<string, ReferenceGroup>()
   for (const mention of mentions) {
     const agents = aiVaultHistoryAgents(mention.agent)
     const matches =
@@ -98,7 +96,7 @@ async function references(mentions: Reference[], vault?: SessionMentionVault) {
         : []
     const row = matches.length === 1 ? matches[0] : undefined
     const key = sessionMentionKey(row ?? mention)
-    const group = unique.get(key) ?? { mention, row, offsets: [] as EchoOffset[] }
+    const group: ReferenceGroup = unique.get(key) ?? { mention, row, offsets: [] }
     if (mention.offset !== undefined) {
       group.offsets.push(echoOffset(group.mention, { ...mention, offset: mention.offset }))
     }

@@ -1,4 +1,4 @@
-import { useVirtualizer } from '@tanstack/react-virtual'
+import { useWindowedVirtualizer } from '@/lib/list-interaction/use-windowed-command-virtualizer'
 import type { LucideIcon } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { SessionTime } from '@/components/right-sidebar/ai-vault/session-list/ai-vault-session-time'
@@ -35,9 +35,9 @@ export function NativeChatMentionOptionList({
     observer.observe(header)
     return () => observer.disconnect()
   }, [])
-  const virtual = useVirtualizer({
+  const { virtualizer, virtualItems, totalSize } = useWindowedVirtualizer({
     count: keys.length,
-    getScrollElement: () => rows.current?.parentElement ?? null,
+    getScrollElement: () => rows.current?.closest<HTMLDivElement>('[role="listbox"]') ?? null,
     estimateSize: () => 48,
     scrollMargin: headerHeight,
     scrollPaddingStart: headerHeight,
@@ -45,12 +45,12 @@ export function NativeChatMentionOptionList({
   })
   useLayoutEffect(() => {
     if (selectedIndex >= 0) {
-      virtual.scrollToIndex(selectedIndex, { align: 'auto' })
+      virtualizer.scrollToIndex(selectedIndex, { align: 'auto' })
     }
-  }, [virtual, keys, selectedIndex, headerHeight])
+  }, [virtualizer, keys, selectedIndex, headerHeight])
   return (
-    <div ref={rows} className="relative" style={{ height: virtual.getTotalSize() }}>
-      {virtual.getVirtualItems().map(({ index, start }) => {
+    <div ref={rows} className="relative" style={{ height: totalSize }}>
+      {virtualItems.map(({ index, start }) => {
         const key = keys[index]
         const option = options?.get(key)
         if (!option) {
@@ -59,7 +59,7 @@ export function NativeChatMentionOptionList({
         return (
           <div
             key={key}
-            ref={virtual.measureElement}
+            ref={virtualizer.measureElement}
             data-index={index}
             className="absolute inset-x-0 top-0"
             style={{ transform: `translateY(${start - headerHeight}px)` }}
