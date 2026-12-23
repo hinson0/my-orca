@@ -23739,6 +23739,9 @@
       "splitRight": "오른쪽으로 분할",
       "splitDown": "아래로 분할",
       "sideChat": {
+        "addSelection": "채팅에 추가",
+        "ask": "사이드 채팅에서 질문",
+        "unsupported": "이 채팅은 분기를 지원하지 않습니다.",
         "description": "이 채팅 옆의 포크에서 사이드 질문하기",
         "argumentHint": "<질문>",
         "pill": "사이드 채팅",

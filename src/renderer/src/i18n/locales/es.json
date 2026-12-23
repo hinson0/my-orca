@@ -24029,6 +24029,9 @@
       "splitRight": "Dividir a la derecha",
       "splitDown": "Dividir hacia abajo",
       "sideChat": {
+        "addSelection": "Añadir al chat",
+        "ask": "Preguntar en el chat lateral",
+        "unsupported": "Este chat no admite bifurcaciones.",
         "description": "Haz una pregunta aparte en una rama junto a este chat",
         "argumentHint": "<pregunta>",
         "pill": "Chat lateral",

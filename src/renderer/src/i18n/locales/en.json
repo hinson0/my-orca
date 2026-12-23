@@ -25026,6 +25026,9 @@
       "splitRight": "Split Right",
       "splitDown": "Split Down",
       "sideChat": {
+        "addSelection": "Add to chat",
+        "ask": "Ask in side chat",
+        "unsupported": "This chat does not support forks.",
         "description": "Ask a side question in a fork beside this chat",
         "argumentHint": "<question>",
         "pill": "Side chat",

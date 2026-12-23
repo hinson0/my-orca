@@ -23805,6 +23805,9 @@
         "hidden": "Orca 将不再显示 CI 结果行"
       },
       "sideChat": {
+        "addSelection": "添加到对话",
+        "ask": "在侧边聊天中提问",
+        "unsupported": "当前对话不支持分叉",
         "description": "在此聊天旁的分支中顺便提个问题",
         "argumentHint": "<问题>",
         "pill": "支线聊天",

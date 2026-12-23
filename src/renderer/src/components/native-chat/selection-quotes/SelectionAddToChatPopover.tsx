@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react'
-import { Quote } from 'lucide-react'
+import { PanelRightOpen, Quote } from 'lucide-react'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { addViewportSizeChangeListener } from '@/lib/window-activity/viewport-size-change-listener'
@@ -10,8 +11,7 @@ import { isSameSelection, readSelectionEnds } from './selection-ends'
 // Why: shown at once, a double-click's action would sit under the pointer and take the third click.
 const DOUBLE_CLICK_SETTLE_MS = 500
 
-type QuoteRequest = {
-  text: string
+type QuoteRequest = QuotableSelection & {
   anchor: { getBoundingClientRect: () => DOMRect; contextElement?: Element }
 }
 
@@ -23,7 +23,8 @@ export function SelectionAddToChatPopover({
   enabled,
   readQuotable,
   onSelectionSettled,
-  onAdd
+  onAdd,
+  sideChat
 }: {
   rootRef: RefObject<HTMLElement | null>
   enabled: boolean
@@ -32,6 +33,10 @@ export function SelectionAddToChatPopover({
   onSelectionSettled?: (root: HTMLElement) => void
   /** `button` is where the offer was clicked, for a surface that opens a menu from it. */
   onAdd: (text: string, button: DOMRect) => void
+  sideChat?: {
+    disabledReason: string | null
+    onAsk: (selection: QuotableSelection) => void
+  }
 }): React.JSX.Element {
   const t = useTranslate()
   const [request, setRequest] = useState<QuoteRequest | null>(null)
@@ -95,6 +100,7 @@ export function SelectionAddToChatPopover({
         const dy = (point?.y ?? end.top) - held.top
         show({
           text,
+          range,
           anchor: {
             getBoundingClientRect: () => {
               const now = range.getBoundingClientRect()
@@ -150,6 +156,7 @@ export function SelectionAddToChatPopover({
       {request ? (
         <PopoverContent
           ref={contentRef}
+          className={sideChat ? 'rounded-full' : undefined}
           align="start"
           side="top"
           sideOffset={6}
@@ -162,9 +169,10 @@ export function SelectionAddToChatPopover({
           // Never takes focus itself, so it must not keep the composer from taking it.
           data-focus-behavior="page"
         >
-          <div className="p-0.5">
+          <div className={sideChat ? 'flex items-center gap-0.5 p-0.5' : 'p-0.5'}>
             <Button
               variant="ghost"
+              className={sideChat ? 'rounded-full' : undefined}
               size="xs"
               onClick={(event) => {
                 // Taken or not (the composer may have locked since), the offer is spent.
@@ -173,8 +181,40 @@ export function SelectionAddToChatPopover({
               }}
             >
               <Quote />
-              {t('components.native-chat.addSelectionToChat', 'Add to chat')}
+              {sideChat
+                ? t('components.native-chat.sideChat.addSelection', 'Add to chat')
+                : t('components.native-chat.addSelectionToChat', 'Add to chat')}
             </Button>
+            {sideChat && (
+              <>
+                <span aria-hidden className="h-4 w-px bg-border" />
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      className="rounded-full aria-disabled:cursor-default aria-disabled:hover:bg-transparent"
+                      aria-disabled={sideChat.disabledReason !== null}
+                      aria-description={sideChat.disabledReason ?? undefined}
+                      onClick={() => {
+                        if (sideChat.disabledReason === null) {
+                          setRequest(null)
+                          sideChat.onAsk(request)
+                        }
+                      }}
+                    >
+                      <PanelRightOpen />
+                      {t('components.native-chat.sideChat.ask', 'Ask in side chat')}
+                    </Button>
+                  </TooltipTrigger>
+                  {sideChat.disabledReason && (
+                    <TooltipContent side="top" sideOffset={4}>
+                      {sideChat.disabledReason}
+                    </TooltipContent>
+                  )}
+                </Tooltip>
+              </>
+            )}
           </div>
         </PopoverContent>
       ) : null}

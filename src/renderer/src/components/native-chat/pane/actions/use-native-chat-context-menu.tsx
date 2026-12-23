@@ -34,7 +34,10 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { isEditableTarget } from '@/lib/text-input/focus/editable-target'
 import { findEditablePrimarySelectionPasteTarget } from '@/lib/clipboard/primary-selection/primary-selection-paste'
 import { NativeChatCopyOrcaSessionIdMenuItem } from './NativeChatCopyOrcaSessionIdMenuItem'
-import { NativeChatSelectionQuote } from '../../selection-quotes/NativeChatSelectionQuote'
+import {
+  NativeChatSelectionQuote,
+  type NativeChatSelectionSideChat
+} from '../../selection-quotes/NativeChatSelectionQuote'
 import { NativeChatPaneMenuItems } from './NativeChatPaneMenuItems'
 import { NativeChatStructuredPaneMenuItems } from './NativeChatStructuredPaneMenuItems'
 import type { NativeChatComposerHandle } from '../../composer/native-chat-composer-types'
@@ -71,6 +74,7 @@ export type UseNativeChatContextMenuArgs = {
   rootRef: RefObject<HTMLElement | null>
   composerRef: RefObject<NativeChatComposerHandle | null>
   enabled?: boolean
+  selectionSideChat?: NativeChatSelectionSideChat
   /** Bridge-only escape hatch; structured sessions have no terminal view. */
   onSwitchToTerminal?: () => void
   /** Hand off a standalone structured chat; terminal panes supply their own action. */
@@ -144,6 +148,7 @@ export function useNativeChatContextMenu({
   rootRef,
   composerRef,
   enabled = true,
+  selectionSideChat,
   onSwitchToTerminal,
   onHandOff,
   handOffDisabled,
@@ -254,6 +259,7 @@ export function useNativeChatContextMenu({
           rootRef={rootRef}
           composerRef={composerRef}
           enabled={enabled && !(state.open && hasItems)}
+          sideChat={selectionSideChat}
         />
         {/* Portal to body so viewport-relative clientX/clientY coordinates are unaffected by container-type:size on NativeChatSurface. */}
         {createPortal(

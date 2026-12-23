@@ -23847,6 +23847,9 @@
         "send": "送信"
       },
       "sideChat": {
+        "addSelection": "チャットに追加",
+        "ask": "サイドチャットで質問",
+        "unsupported": "このチャットは分岐に対応していません。",
         "description": "このチャットの横に分岐して、別の質問をする",
         "argumentHint": "<質問>",
         "pill": "サイドチャット",

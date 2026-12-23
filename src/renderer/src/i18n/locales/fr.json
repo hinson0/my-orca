@@ -24685,6 +24685,9 @@
       "splitRight": "Diviser à droite",
       "splitDown": "Diviser vers le bas",
       "sideChat": {
+        "addSelection": "Ajouter au chat",
+        "ask": "Demander dans un chat annexe",
+        "unsupported": "Ce chat ne prend pas en charge les bifurcations.",
         "description": "Poser une question annexe dans une branche à côté de ce chat",
         "argumentHint": "<question>",
         "pill": "Chat annexe",

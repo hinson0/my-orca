@@ -24764,6 +24764,9 @@
       "splitRight": "Rechts teilen",
       "splitDown": "Unten teilen",
       "sideChat": {
+        "addSelection": "Zum Chat hinzufügen",
+        "ask": "Im Nebenchat fragen",
+        "unsupported": "Dieser Chat unterstützt keine Verzweigungen.",
         "description": "In einer Abzweigung neben diesem Chat eine Nebenfrage stellen",
         "argumentHint": "<Frage>",
         "pill": "Nebenchat",

@@ -1,5 +1,6 @@
 import { useAppStore } from '@/store'
 import type { AppState } from '@/store/types'
+import { findLayoutSiblingOnSplitSide } from '../../../../../../shared/workspace-layout/tab-groups/pane-column-split-drop-no-op'
 import { findSiblingGroupId } from '../../../../../../shared/workspace-layout/tab-groups/tab-group-layout-tree'
 import { findStructuredLaunchTab } from '@/lib/agent-session/launch/structured-agent-session-launch-surface'
 import { afterPendingTab } from '@/runtime/workspace-layout/intents/layout-owner-pending-tabs'
@@ -18,19 +19,20 @@ const SIDE_CHAT_WATCH_MS = 60_000
 type SideChat = { sessionId: string; executionHostId: ExecutionHostId }
 type SelectionState = Pick<AppState, 'activeGroupIdByWorktree' | 'groupsByWorktree'>
 
-/** One `/btw` request's claim on the screen, from Send until its side chat is placed. */
+/** One request's claim on the screen, from the click until its side chat is placed. */
 export type NativeChatSideChatPlacement = {
   /** The side chat to place once its tab is drawn; undefined when there is nothing to place. */
   settle: (chat: SideChat | undefined) => void
 }
 
-/** Starts at Send: any other selection in the workspace, or leaving it, retires the claim for good,
+/** Starts at the click: any other selection in the workspace, or leaving it, retires the claim for good,
  *  and the side chat then stays in the background. Once drawn, it is moved beside its source as
  *  dragging it there would, then selected and focused where the move lands; a refused move leaves it
  *  selected where Fork puts it. The claim holds until then, however long main takes to draw the move. */
 export function beginNativeChatSideChatPlacement(
   worktreeId: string,
-  sourceTabId: string
+  sourceTabId: string,
+  mode: 'draft' | 'question' = 'question'
 ): NativeChatSideChatPlacement {
   const initial = useAppStore.getState()
   const before = selectionOf(initial, worktreeId, undefined, undefined)
@@ -66,7 +68,7 @@ export function beginNativeChatSideChatPlacement(
     }
     state.activateTab(tabId, { worktreeId })
     // Typing goes to the side chat once its composer shows.
-    requestNativeChatComposerFocus(tabId)
+    requestNativeChatComposerFocus(tabId, { revealDraft: mode === 'draft' })
   }
   const completion: TabDropCompletion = {
     refused: finish,
@@ -104,7 +106,11 @@ export function beginNativeChatSideChatPlacement(
   }
   const moveBeside = (tabId: string, sourceGroupId: string): 'owner' | 'moved' | false => {
     const layout = useAppStore.getState().layoutByWorktree[worktreeId]
-    const sibling = layout ? findSiblingGroupId(layout, sourceGroupId) : null
+    const sibling =
+      layout &&
+      (mode === 'draft'
+        ? findLayoutSiblingOnSplitSide(layout, sourceGroupId, 'right')
+        : findSiblingGroupId(layout, sourceGroupId))
     return sibling
       ? moveTabToGroup({ worktreeId, unifiedTabId: tabId, groupId: sibling }, undefined, completion)
       : moveTabToNewPaneColumn({

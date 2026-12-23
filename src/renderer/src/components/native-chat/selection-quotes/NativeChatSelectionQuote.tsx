@@ -1,10 +1,13 @@
 import type { RefObject } from 'react'
+import { useTranslate } from '@/i18n/use-translate'
+import type { NativeChatPaneForks } from '../messages/actions/use-native-chat-fork'
 import { copySelectedTextFromUserInput } from '@/lib/clipboard/copy-selected-text-from-user-input'
 import { useAppStore } from '../../../store/index'
 import type { NativeChatComposerHandle } from '../composer/native-chat-composer-types'
 import {
   formatNativeChatQuote,
-  readNativeChatQuotableSelection
+  readNativeChatQuotableSelection,
+  selectedTextEdges
 } from '../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
 import { readNativeChatTranscriptSelection } from './native-chat-transcript-selection'
 import { SelectionAddToChatPopover } from './SelectionAddToChatPopover'
@@ -33,15 +36,32 @@ export function composerQuoteTarget(
   }
 }
 
+export type NativeChatSelectionSideChat = {
+  working: boolean
+  forks?: NativeChatPaneForks
+}
+
 export function NativeChatSelectionQuote({
   rootRef,
   composerRef,
-  enabled
+  enabled,
+  sideChat
 }: {
   rootRef: RefObject<HTMLElement | null>
   composerRef: RefObject<NativeChatQuoteTarget | null>
   enabled: boolean
+  sideChat?: NativeChatSelectionSideChat
 }): React.JSX.Element {
+  const t = useTranslate()
+  const fork = sideChat?.forks?.fork
+  const chat = sideChat?.forks?.sideChat
+  const disabledReason =
+    !fork || !chat
+      ? t('components.native-chat.sideChat.unsupported', 'This chat does not support forks.')
+      : sideChat?.working
+        ? t('components.native-chat.sideChat.replyRunning', 'Available when this reply finishes.')
+        : chat.notReadyReason
+
   return (
     <SelectionAddToChatPopover
       rootRef={rootRef}
@@ -50,6 +70,21 @@ export function NativeChatSelectionQuote({
         composerRef.current?.acceptsText() ? readNativeChatQuotableSelection(root) : null
       }
       onSelectionSettled={copyTranscriptSelectionOnSelect}
+      sideChat={
+        sideChat && {
+          disabledReason,
+          onAsk: ({ text, range }) => {
+            const selected = selectedTextEdges(range)
+              ?.first.parentElement?.closest('[data-native-chat-fork-item-id]')
+              ?.getAttribute('data-native-chat-fork-item-id')
+            const throughItemId =
+              selected && fork?.forkableItemIds.has(selected) ? selected : chat?.finishedForkItemId
+            if (throughItemId) {
+              void fork?.request(throughItemId, { draft: formatNativeChatQuote(text) })
+            }
+          }
+        }
+      }
       onAdd={(text) => composerRef.current?.appendText(formatNativeChatQuote(text))}
     />
   )

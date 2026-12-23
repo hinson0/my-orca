@@ -164,6 +164,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     hidePendingSwitchNotice: hidePreWorkSwitchUi
   })
   const install = useNativeChatInstallSlot(activeProps, installLayout, sessionActive, harnessSwitch)
+  const forks = useNativeChatPaneFork(activeProps, controller, ownerWorktreeId)
   const surface = useNativeChatSurface({
     tabId: props.tabId,
     sessionId: props.sessionId,
@@ -176,7 +177,8 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     composerReady: composerShown && install.unavailableHint === undefined,
     surfaceReady: !composerShown || install.unavailableHint !== undefined,
     conversationShown: viewState.kind === 'ready',
-    ...paneCommands
+    ...paneCommands,
+    menu: { ...paneCommands.menu, selectionSideChat: { forks, working: controller.isWorking } }
   })
   const hostFind = useStructuredNativeChatHostFind(
     props.target,
@@ -184,7 +186,6 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     controller,
     surface.find.isOpen
   )
-  const forks = useNativeChatPaneFork(activeProps, controller, ownerWorktreeId)
   const transport = useNativeChatStructuredComposerTransport({
     props: activeProps,
     controller,

@@ -25988,6 +25988,9 @@
       "splitRight": "Dividir à direita",
       "splitDown": "Dividir para baixo",
       "sideChat": {
+        "addSelection": "Adicionar ao chat",
+        "ask": "Perguntar no chat paralelo",
+        "unsupported": "Este chat não permite ramificações.",
         "description": "Fazer uma pergunta paralela em uma ramificação ao lado deste chat",
         "argumentHint": "<pergunta>",
         "pill": "Chat paralelo",

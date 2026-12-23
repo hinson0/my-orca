@@ -24780,6 +24780,9 @@
         "hidden": "Orca artık CI sonuç satırlarını göstermeyecek"
       },
       "sideChat": {
+        "addSelection": "Sohbete ekle",
+        "ask": "Yan sohbette sor",
+        "unsupported": "Bu sohbet dallanmayı desteklemiyor.",
         "description": "Bu sohbetin yanındaki bir çatalda yan soru sor",
         "argumentHint": "<soru>",
         "pill": "Yan sohbet",

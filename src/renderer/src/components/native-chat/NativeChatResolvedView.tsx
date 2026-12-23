@@ -276,7 +276,11 @@ export function NativeChatResolvedView({
     composerReady,
     surfaceReady: shownPromptCard !== null,
     conversationShown: isConversation,
-    menu: { onSwitchToTerminal, actions: contextMenuActions },
+    menu: {
+      onSwitchToTerminal,
+      actions: contextMenuActions,
+      selectionSideChat: { working: isWorking }
+    },
     onSplit,
     // The terminal under this chat must not take a right-click meant for the chat's menu.
     onPointerDownCapture: (event) => {

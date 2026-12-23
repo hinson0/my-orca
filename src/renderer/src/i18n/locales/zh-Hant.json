@@ -24811,6 +24811,9 @@
       "splitRight": "向右分割",
       "splitDown": "向下分割",
       "sideChat": {
+        "addSelection": "新增到聊天",
+        "ask": "在側邊聊天中提問",
+        "unsupported": "目前的對話不支援分支",
         "description": "在此聊天旁的分支中提出旁支問題",
         "argumentHint": "<問題>",
         "pill": "旁支聊天",

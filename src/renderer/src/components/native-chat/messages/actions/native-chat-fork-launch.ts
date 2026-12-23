@@ -60,8 +60,10 @@ function executionHostIdFor(target: RuntimeClientTarget): ExecutionHostId {
     : toRuntimeExecutionHostId(target.environmentId)
 }
 
-/** A side chat (`/btw`) opens beside its source; its question, if any, is the fork's first message. */
-export type NativeChatSideChatRequest = { question?: string }
+/** Only an explicit /btw question may be sent. Selections remain editable drafts. */
+export type NativeChatSideChatRequest =
+  | { question?: string; draft?: never }
+  | { draft: string; question?: never }
 
 /** Whether a side question reached the fork; `unconfirmed` may have. */
 export type NativeChatSideQuestionDelivery = 'sent' | 'failed' | 'unconfirmed'
@@ -77,7 +79,7 @@ export type NativeChatForkOutcome = {
 export async function launchNativeChatFork(
   request: NativeChatForkRequest & { side?: NativeChatSideChatRequest }
 ): Promise<NativeChatForkOutcome> {
-  const question = request.side?.question
+  const { question, draft } = request.side ?? {}
   let launch: ReturnType<typeof startStructuredAgentLaunch>
   try {
     launch = startStructuredAgentLaunch(request.worktreeId, request.agent, {
@@ -88,7 +90,11 @@ export async function launchNativeChatFork(
       // A side chat is selected once it sits beside its source.
       activate: request.side === undefined,
       surfaceAddress: request.surfaceAddress,
-      ...(question ? { prompt: question, promptKeptByCaller: true as const } : {})
+      ...(draft !== undefined
+        ? { prompt: draft, promptDelivery: 'draft' as const }
+        : question
+          ? { prompt: question, promptKeptByCaller: true as const }
+          : {})
     })
   } catch (error) {
     reportNativeChatForkFailure(request.agent, error, false)
