@@ -6,6 +6,8 @@ import {
 } from '../../markdown/native-chat-reply-reveals'
 import type { NativeChatTranscriptRowContext } from '../rows/NativeChatTranscriptRow'
 import { useId } from 'react'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { nativeChatShowsLiveThinking } from '../../../../../../shared/native-chat/settings/native-chat-appearance-settings'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { translate } from '@/i18n/i18n'
@@ -191,11 +193,12 @@ export function NativeChatTurnActivityLine({
             ? t('components.native-chat.status.compacting', 'Compacting context…')
             : statusLabel(resolved.key, t)
   const { reasoning } = line
-  // The finished row reads this key too, so a block opened here lands open once it ends.
+  // Only a manual choice carries over to the finished row.
   const disclosureKey = reasoning
     ? nativeChatReasoningDisclosureKey(reasoning.message.id)
     : undefined
-  const disclosure = useNativeChatDisclosure(disclosureKey, false)
+  const showLiveThinking = useAppStoreKey('settings', nativeChatShowsLiveThinking)
+  const disclosure = useNativeChatDisclosure(disclosureKey, showLiveThinking)
   const open = reasoning !== null && disclosure.open
   const labelId = useId()
   // The body unmounts when collapsed; this line outlives it, so its reveal resumes on reopening.
@@ -268,7 +271,7 @@ export function NativeChatTurnActivityLine({
                 <NativeChatReasoningBody
                   rowKey={disclosureKey}
                   markdown={reasoning.markdown}
-                  streaming
+                  live
                   savedRevision={reasoning.message.journalRevision}
                 />
               </NativeChatSaveFallbackContext.Provider>

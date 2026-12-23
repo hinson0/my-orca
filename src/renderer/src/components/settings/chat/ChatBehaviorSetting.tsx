@@ -16,6 +16,7 @@ import { nativeChatQueueFollowUps } from '../../../../../shared/native-chat/inpu
 import {
   nativeChatMarksNewMessages,
   nativeChatScrollsToLatestOnSend,
+  nativeChatShowsLiveThinking,
   nativeChatShowsPromptSuggestions
 } from '../../../../../shared/native-chat/settings/native-chat-appearance-settings'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
@@ -46,6 +47,7 @@ export function ChatBehaviorSetting({
   const t = useTranslate()
   const typedPermissions = useChatSettingsOwnPermissions()
   const query = useAppStoreKey('settingsSearchQuery')
+  const showLiveThinking = useAppStoreKey('settings', nativeChatShowsLiveThinking)
   // A host without the capability ignores the preference; the choice would do nothing.
   const hostQueuesMessages = useStructuredAgentSessionHostQueuesMessages(STRUCTURED_CHAT_HOST)
   const hostContinuesUsageLimits =
@@ -69,6 +71,7 @@ export function ChatBehaviorSetting({
     entries.claudeArtifactTool,
     ...(hostQueuesMessages ? [entries.queueFollowUps] : []),
     entries.scrollToLatestOnSend,
+    entries.showLiveThinking,
     entries.markNewMessages,
     entries.linkPreviews,
     entries.composerSpellcheck,
@@ -244,6 +247,20 @@ export function ChatBehaviorSetting({
           checked={scrollToLatestOnSend}
           ariaLabel={entries.scrollToLatestOnSend.title}
           onChange={() => updateSettings({ nativeChatScrollToLatestOnSend: !scrollToLatestOnSend })}
+        />
+      </SearchableSetting>
+      <SearchableSetting
+        {...entries.showLiveThinking}
+        id={entries.showLiveThinking.targetSectionId}
+        forceVisible={forceVisible}
+        className="max-w-none"
+      >
+        <SettingsSwitchRow
+          label={entries.showLiveThinking.title}
+          description={entries.showLiveThinking.description}
+          checked={showLiveThinking}
+          ariaLabel={entries.showLiveThinking.title}
+          onChange={() => updateSettings({ nativeChatShowLiveThinking: !showLiveThinking })}
         />
       </SearchableSetting>
       <SearchableSetting

@@ -115,6 +115,23 @@ export const getChatBehaviorEntriesByKey = createLocalizedCatalog(() => ({
       )
     ]
   },
+  showLiveThinking: {
+    targetSectionId: 'chat-show-live-thinking',
+    title: translate('components.settings.nativeChat.showLiveThinkingTitle', 'Show live thinking'),
+    description: translate(
+      'components.settings.nativeChat.showLiveThinkingCopy',
+      'Expand thinking as it arrives and collapse it when the agent moves on.'
+    ),
+    keywords: [
+      ...translateSearchKeyword(
+        'components.settings.nativeChat.showLiveThinkingSearch',
+        'reasoning',
+        {
+          aliases: ['thinking', '思考', '推理']
+        }
+      )
+    ]
+  },
   markNewMessages: {
     targetSectionId: 'chat-mark-new-messages',
     title: translate('components.settings.nativeChat.markNewMessagesTitle', 'Mark new messages'),

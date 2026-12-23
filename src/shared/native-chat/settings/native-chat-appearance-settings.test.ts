@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  nativeChatShowsLiveThinking,
   normalizeNativeChatAppearanceSettings,
   resetNativeChatAppearanceSettings,
   resolveNativeChatAppearanceSettings
@@ -40,4 +41,10 @@ describe('native chat appearance lineHeight persistence', () => {
       futureSetting: 'keep'
     })
   })
+})
+
+it('shows live thinking unless explicitly disabled', () => {
+  expect(nativeChatShowsLiveThinking(undefined)).toBe(true)
+  expect(nativeChatShowsLiveThinking({})).toBe(true)
+  expect(nativeChatShowsLiveThinking({ nativeChatShowLiveThinking: false })).toBe(false)
 })
