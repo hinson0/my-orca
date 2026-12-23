@@ -15,6 +15,7 @@ import {
 import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import {
   installStructuredAgentSessionUploadTeardown,
+  returnPendingDraft,
   type StructuredAgentSessionSendOutcome,
   type StructuredAgentSessionSendSettlement,
   type StructuredAgentSessionSent
@@ -125,7 +126,7 @@ export function takeStructuredAgentSessionSendSlot(
   if (structuredAgentSessionSendsHeld(input.sessionId)) {
     return null
   }
-  const attachments = input.attachments ?? []
+  const { annotatedDraft, attachments = [] } = input
   const entry: StructuredAgentSessionPendingSend = {
     clientMessageId: createStructuredAgentSessionOperationId(createBrowserUuid),
     sessionId: input.sessionId,
@@ -141,7 +142,9 @@ export function takeStructuredAgentSessionSendSlot(
       ? { usageLimitContinuationOfTurnItemId: input.usageLimitContinuationOfTurnItemId }
       : {}),
     ...(input.callerKeepsText ? { callerKeepsText: true as const } : {}),
-    ...(input.annotatedDraft && { annotatedDraft: input.annotatedDraft }),
+    ...(annotatedDraft && {
+      returnDraft: (pending, expired) => returnPendingDraft(pending, expired, annotatedDraft)
+    }),
     ...(input.replyCustody ? { replyCustody: input.replyCustody } : {}),
     ...(input.sentWhileStopping ? { sentWhileStopping: true as const } : {}),
     ...(attachments.some((attachment) => attachment.connectionId)

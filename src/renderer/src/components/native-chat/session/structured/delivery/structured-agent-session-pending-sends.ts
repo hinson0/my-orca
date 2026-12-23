@@ -1,4 +1,3 @@
-import type { NativeChatComposerDraft } from '../../../drafts/native-chat-composer-draft-storage'
 import type {
   structuredAgentSessionSendBody,
   StructuredAgentSessionTargetSelection
@@ -46,7 +45,11 @@ export type StructuredAgentSessionPendingSend = {
    *  reply under, or null if it took none. Its reply strip returns only while nothing has decided
    *  the chat's reply since; otherwise the words keep their quote. */
   replyCustody?: () => number | null
-  annotatedDraft?: NativeChatComposerDraft
+  /** A rich draft stays with its renderer, which restores it from the latest prepared send. */
+  returnDraft?: (
+    pending: StructuredAgentSessionPendingSend,
+    expiredUploadIds?: ReadonlySet<string>
+  ) => boolean
 }
 
 type SessionSends = {

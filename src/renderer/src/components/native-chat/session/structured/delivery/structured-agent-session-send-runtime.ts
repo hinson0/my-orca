@@ -1,3 +1,4 @@
+import type { NativeChatComposerDraft } from '../../../drafts/native-chat-composer-draft-storage'
 import type { AgentJournalCursor } from '../../../../../../../shared/agent-session/journal/agent-session-journal-identity'
 import type { AgentJournalSubmission } from '../../../../../../../shared/agent-session/journal/agent-session-journal-types'
 import {
@@ -145,9 +146,10 @@ export function finish(
   updateStructuredAgentSessionPendingSend(entry.sessionId, entry.clientMessageId, keep ?? null)
 }
 
-function returnToComposer(
+export function returnPendingDraft(
   entry: StructuredAgentSessionPendingSend,
-  expiredUploadIds?: ReadonlySet<string>
+  expiredUploadIds?: ReadonlySet<string>,
+  draft?: NativeChatComposerDraft
 ): boolean {
   try {
     handBackStructuredAgentSessionMessage(
@@ -157,7 +159,7 @@ function returnToComposer(
       entry.imageConnectionIds,
       expiredUploadIds,
       entry.replyCustody?.(),
-      entry.annotatedDraft
+      draft
     )
     return true
   } catch (error) {
@@ -175,10 +177,8 @@ export function handBack(
     if (entry.callerKeepsText) {
       return
     }
-    const parts: readonly AgentSessionWriteNoticePart[] | null = returnToComposer(
-      entry,
-      expiredUploadIds
-    )
+    const restore = entry.returnDraft ?? returnPendingDraft
+    const parts: readonly AgentSessionWriteNoticePart[] | null = restore(entry, expiredUploadIds)
       ? notice
       : [...(notice ?? []), 'messageNotSaved']
     if (parts?.length) {
