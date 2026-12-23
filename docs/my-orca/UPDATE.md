@@ -27,10 +27,13 @@ pnpm update:my-orca -- --dry-run
 其他可选参数：
 
 - `--merge`：改用 `git merge` 而不是 `git rebase`
-- `--no-build`：跳过 `pnpm run build:mac`，直接安装已有 `dist/mac-*/MyOrca.app`
+- `--package`：改跑完整 `pnpm run build:mac`（同时产出 `.dmg` / `.zip` 发行包）；默认只打本机 `.app` 目录包（`--mac dir`）以加快安装
+- `--no-build`：跳过构建，直接安装已有 `dist/mac-*/MyOrca.app`
 - `--no-install`：只同步和打包，不替换 `/Applications/MyOrca.app`
 - `--allow-branch`：允许在非 `main` 分支执行同步
 - `--help`：查看完整参数说明
+
+> 签名兜底：未显式设置 `CSC_LINK`、`CSC_NAME` 或 `CSC_IDENTITY_AUTO_DISCOVERY` 时，脚本默认注入 `CSC_IDENTITY_AUTO_DISCOVERY=false` 使用本地临时签名，避免钥匙串自签名证书触发苹果时间戳服务器超时。需要正式签名时显式传入上述环境变量即可。
 
 > 提示：脚本会自动剥离 pnpm 传入的前导 `--`，`pnpm update:my-orca --dry-run` 和 `pnpm update:my-orca -- --dry-run` 都能正常用。
 

@@ -21,8 +21,16 @@ function makeRepo(branch = 'main') {
   return dir
 }
 
-function runScript(cwd, args) {
-  return spawnSync(process.execPath, [SCRIPT, ...args], { cwd, encoding: 'utf8' })
+function runScript(cwd, args, envOverrides = {}) {
+  const env = { ...process.env }
+  for (const [key, value] of Object.entries(envOverrides)) {
+    if (value === undefined) {
+      delete env[key]
+    } else {
+      env[key] = value
+    }
+  }
+  return spawnSync(process.execPath, [SCRIPT, ...args], { cwd, encoding: 'utf8', env })
 }
 
 test('rejects invalid flags, --ref injection, and conflicting --no-sync --push', () => {
@@ -78,6 +86,52 @@ test('dry-run distinguishes rebase --force-with-lease vs merge push without muta
     assert.equal(mergeRun.status, 0, mergeRun.stderr)
     assert.match(mergeRun.stdout, /git push origin main/)
     assert.doesNotMatch(mergeRun.stdout, /--force-with-lease/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('defaults to dir-only local build with CSC_IDENTITY_AUTO_DISCOVERY=false fallback', () => {
+  const dir = makeRepo('main')
+  const clearedEnv = {
+    CSC_IDENTITY_AUTO_DISCOVERY: undefined,
+    CSC_LINK: undefined,
+    CSC_NAME: undefined
+  }
+  try {
+    const fastRun = runScript(dir, ['--dry-run', '--no-sync', '--no-install'], clearedEnv)
+    assert.equal(fastRun.status, 0, fastRun.stderr)
+    assert.match(fastRun.stdout, /pnpm run build:desktop/)
+    assert.match(fastRun.stdout, /pnpm run build:native --single-arch/)
+    assert.match(fastRun.stdout, /pnpm run ensure:electron-runtime/)
+    assert.match(
+      fastRun.stdout,
+      new RegExp(
+        `CSC_IDENTITY_AUTO_DISCOVERY=false pnpm exec electron-builder --config config/electron-builder\\.config\\.cjs --mac dir --${process.arch}`
+      )
+    )
+    assert.doesNotMatch(fastRun.stdout, /pnpm run build:mac/)
+
+    for (const override of [
+      { CSC_LINK: 'file:///tmp/cert.p12' },
+      { CSC_NAME: 'Developer ID Application: Test' },
+      { CSC_IDENTITY_AUTO_DISCOVERY: 'true' }
+    ]) {
+      const signedRun = runScript(dir, ['--dry-run', '--no-sync', '--no-install'], {
+        ...clearedEnv,
+        ...override
+      })
+      assert.equal(signedRun.status, 0, signedRun.stderr)
+      assert.doesNotMatch(signedRun.stdout, /CSC_IDENTITY_AUTO_DISCOVERY=false/)
+    }
+
+    const pkgRun = runScript(
+      dir,
+      ['--dry-run', '--no-sync', '--no-install', '--package'],
+      clearedEnv
+    )
+    assert.equal(pkgRun.status, 0, pkgRun.stderr)
+    assert.match(pkgRun.stdout, /CSC_IDENTITY_AUTO_DISCOVERY=false pnpm run build:mac/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

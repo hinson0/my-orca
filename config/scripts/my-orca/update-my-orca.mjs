@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, renameSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { getLocalBuildIdentity } from '../desktop-distribution/macos/build-mac-local.mjs'
 
 const DEFAULT_BRANCH = 'main'
 const DEFAULT_REF = 'upstream/main'
@@ -18,7 +19,8 @@ Options:
   --ref <ref>       Upstream branch ref (upstream/<branch>) or release tag to sync onto (default: ${DEFAULT_REF})
   --merge           Use git merge instead of git rebase
   --no-sync         Skip git fetch, rebase/merge, and pnpm install
-  --no-build        Skip pnpm run build:mac
+  --no-build        Skip building MyOrca.app
+  --package         Run full pnpm run build:mac (also generates .dmg/.zip artifacts)
   --no-install      Skip replacing ${INSTALL_PATH}
   --push            Push current branch to origin after syncing (--force-with-lease for rebase)
   --open            Launch ${INSTALL_PATH} after installing
@@ -54,6 +56,7 @@ function parseArgs(rawArgs) {
     merge: false,
     noSync: false,
     noBuild: false,
+    package: false,
     noInstall: false,
     push: false,
     open: false,
@@ -75,6 +78,8 @@ function parseArgs(rawArgs) {
       options.noSync = true
     } else if (arg === '--no-build') {
       options.noBuild = true
+    } else if (arg === '--package') {
+      options.package = true
     } else if (arg === '--no-install') {
       options.noInstall = true
     } else if (arg === '--push') {
@@ -103,14 +108,64 @@ function formatCmd(cmd, args) {
   return [cmd, ...args].map((part) => (/\s/.test(part) ? JSON.stringify(part) : part)).join(' ')
 }
 
-function runInherited(cmd, args, dryRun) {
-  const rendered = formatCmd(cmd, args)
+function resolveBuildEnv(baseEnv = process.env) {
+  if (
+    baseEnv.CSC_IDENTITY_AUTO_DISCOVERY !== undefined ||
+    baseEnv.CSC_LINK?.trim() ||
+    baseEnv.CSC_NAME?.trim()
+  ) {
+    return { env: baseEnv, disabledAutoDiscovery: false }
+  }
+  return {
+    env: { ...baseEnv, CSC_IDENTITY_AUTO_DISCOVERY: 'false' },
+    disabledAutoDiscovery: true
+  }
+}
+
+function runInherited(cmd, args, dryRun, { env, envPrefix } = {}) {
+  const rendered = envPrefix ? `${envPrefix} ${formatCmd(cmd, args)}` : formatCmd(cmd, args)
   if (dryRun) {
     console.log(`[dry-run] ${rendered}`)
     return
   }
   console.log(`[update:my-orca] $ ${rendered}`)
-  execFileSync(cmd, args, { stdio: 'inherit' })
+  execFileSync(cmd, args, { stdio: 'inherit', ...(env ? { env } : {}) })
+}
+
+function buildApp(options) {
+  const { env, disabledAutoDiscovery } = resolveBuildEnv()
+  const envPrefix = disabledAutoDiscovery ? 'CSC_IDENTITY_AUTO_DISCOVERY=false' : undefined
+  if (options.package) {
+    runInherited('pnpm', ['run', 'build:mac'], options.dryRun, { env, envPrefix })
+    return
+  }
+  runInherited('pnpm', ['run', 'build:desktop'], options.dryRun)
+  runInherited('pnpm', ['run', 'build:native', '--single-arch'], options.dryRun)
+  runInherited('pnpm', ['run', 'ensure:electron-runtime'], options.dryRun)
+  const builderArgs = [
+    'exec',
+    'electron-builder',
+    '--config',
+    'config/electron-builder.config.cjs',
+    '--mac',
+    'dir',
+    `--${process.arch}`
+  ]
+  if (options.dryRun) {
+    runInherited('pnpm', builderArgs, true, { envPrefix })
+    return
+  }
+  const identity = getLocalBuildIdentity()
+  const version = env.ORCA_LOCAL_BUILD_VERSION?.trim() || identity.version
+  console.log(`[update:my-orca] local update version ${version}`)
+  runInherited('pnpm', builderArgs, false, {
+    env: {
+      ...env,
+      ORCA_BUILD_COMMIT: env.ORCA_BUILD_COMMIT?.trim() || identity.commit,
+      ORCA_LOCAL_BUILD_VERSION: version
+    },
+    envPrefix
+  })
 }
 
 function capture(cmd, args) {
@@ -398,7 +453,7 @@ function main() {
   }
 
   if (!options.noBuild) {
-    runInherited('pnpm', ['run', 'build:mac'], options.dryRun)
+    buildApp(options)
   }
 
   if (!options.noInstall) {
