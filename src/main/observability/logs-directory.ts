@@ -1,5 +1,5 @@
+import { getPlatformUserDataPath } from '../../shared/app-lifecycle/identity/product-user-data-path'
 import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
-import { homedir, platform } from 'node:os'
 import { join } from 'node:path'
 
 // Use the environment port for plain Node hosts. Keep userData/logs on macOS
@@ -8,14 +8,7 @@ function getUserDataDir(): string {
   if (hasAppEnvironment()) {
     return getAppEnvironment().getPath('userData')
   }
-  const home = homedir()
-  if (platform() === 'darwin') {
-    return join(home, 'Library', 'Application Support', 'Orca')
-  }
-  if (platform() === 'win32') {
-    return join(process.env.APPDATA?.trim() || home, 'Orca')
-  }
-  return join(home, '.config', 'Orca')
+  return getPlatformUserDataPath()
 }
 
 export function getLogsDirectory(): string {

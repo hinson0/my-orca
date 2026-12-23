@@ -9782,7 +9782,7 @@
           "installFailureConflictRemedy": "{{value0}} が不要になった場合は削除してから、再度登録してください。",
           "71e5d9feae": "ファイルマネージャーで表示",
           "installDescription": {
-            "darwin": "`orca` を /usr/local/bin に登録します。",
+            "darwin": "`{{command}}` を /usr/local/bin に登録します。",
             "linux": "`orca-ide` を ~/.local/bin に登録します。",
             "unsupported": "CLI 登録はこのプラットフォームではまだ利用できません。",
             "win32": "`orca` をユーザーの PATH に登録します。"
@@ -29181,6 +29181,7 @@
       "rateLimitedInMinutes_other": "GitHub のレート制限に達しました。約 {{count}} 分後にもう一度お試しください。",
       "rateLimitedInMinutesSignedOut_one": "GitHub のレート制限に達しました。約 {{count}} 分後にもう一度お試しいただくか、`gh auth login` を実行してアカウントの上位レート制限を使用できるようにしてください。",
       "rateLimitedInMinutesSignedOut_other": "GitHub のレート制限に達しました。約 {{count}} 分後にもう一度試すか、`gh auth login` を実行して Orca がアカウントのより高い上限を利用できるようにしてください。",
+      "releaseFeedDisabled": "このビルドではオンラインでの更新確認が無効になっています。",
       "teamUpdatePolicy": "Orca のアップデートはチームによって管理されています。",
       "restartToInstallFailedMac": "アップデートをインストールするための再起動ができませんでした。Orca を終了して開き直し、もう一度お試しください。",
       "installerStartFailed": "アップデートインストーラーを起動できませんでした。Orca は開いたままです。",

@@ -1,25 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# A login shell can put this launcher ahead of the session's own CLI on PATH; run the one the
-# session names. ORCA_CLI_HANDOFF marks the hop so the named CLI never hands back.
-function real_file() {
-	local source=$1 dir
-	while [ -h "$source" ]; do
-		dir="$(cd -P "$(dirname "$source")" >/dev/null 2>&1 && pwd)"
-		source="$(readlink "$source")"
-		[[ $source != /* ]] && source="$dir/$source"
-	done
-	echo "$(cd -P "$(dirname "$source")" >/dev/null 2>&1 && pwd)/$(basename "$source")"
-}
-SESSION_CLI="${ORCA_CLI_COMMAND:-}"
-if [[ $SESSION_CLI == /* ]] && [ "${ORCA_CLI_HANDOFF:-}" != "$SESSION_CLI" ] &&
-	[ -f "$SESSION_CLI" ] && [ -x "$SESSION_CLI" ] &&
-	[ "$(real_file "$SESSION_CLI")" != "$(real_file "${BASH_SOURCE[0]}")" ]; then
-	export ORCA_CLI_HANDOFF="$SESSION_CLI"
-	exec "$SESSION_CLI" "$@"
+# A terminal from a different app may pin both its CLI and its profile.
+if [[ -n ${ORCA_CLI_COMMAND:-} && ! ${ORCA_CLI_COMMAND:-} -ef ${BASH_SOURCE[0]} ]]; then
+	unset ORCA_CLI_COMMAND ORCA_CLI_BIN_DIR ORCA_USER_DATA_PATH
+	unset ORCA_APP_EXECUTABLE ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT ORCA_DEV_USER_DATA_PATH
 fi
 unset ORCA_CLI_HANDOFF
+# The profile also selects the executable AOT runtime before the CLI starts.
+if [[ -n ${HOME:-} ]]; then
+	case "${ORCA_USER_DATA_PATH:-}/" in
+		"$HOME/Library/Application Support/"[Oo][Rr][Cc][Aa]/*) unset ORCA_USER_DATA_PATH ;;
+	esac
+fi
 
 function app_realpath() {
 	SOURCE=$1
@@ -34,12 +27,12 @@ function app_realpath() {
 
 APP_PATH="$(app_realpath "${BASH_SOURCE[0]}")"
 if [ -z "$APP_PATH" ]; then
-	echo "Unable to determine Orca.app path from symlink: ${BASH_SOURCE[0]}"
+	echo "Unable to determine MyOrca.app path from symlink: ${BASH_SOURCE[0]}"
 	exit 1
 fi
 
 CONTENTS="$APP_PATH/Contents"
-ELECTRON="$CONTENTS/MacOS/Orca"
+ELECTRON="$CONTENTS/MacOS/MyOrca"
 CLI="$CONTENTS/Resources/app.asar.unpacked/out/cli/index.js"
 
 export ORCA_NODE_OPTIONS="${NODE_OPTIONS-}"
@@ -112,7 +105,7 @@ function read_packaged_version() {
 if [ "${ORCA_DISABLE_BUN_AOT_RUNTIME:-}" != "1" ]; then
 	AOT_CANDIDATES=("${ORCA_USER_DATA_PATH:-}")
 	if [ -n "${HOME:-}" ]; then
-		AOT_CANDIDATES+=("$HOME/Library/Application Support/Orca" "$HOME/Library/Application Support/orca")
+		AOT_CANDIDATES+=("$HOME/Library/Application Support/MyOrca")
 	fi
 	AOT_ROOTS=()
 	for AOT_USER_DATA in "${AOT_CANDIDATES[@]}"; do

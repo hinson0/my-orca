@@ -1,6 +1,7 @@
+import { APP_ID } from '../../app-lifecycle/identity/product-identity'
 export const LOCAL_BUILD_COMPATIBILITY_CONTRACT = {
   formatVersion: 1,
-  appId: 'com.stablyai.orca',
+  appId: APP_ID,
   stateSchemaVersion: 1,
   readableStateSchemaVersions: [1],
   daemonProtocolVersion: 75,

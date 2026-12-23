@@ -10895,7 +10895,7 @@
           "cbe55e4d48": "Explorer'da Göster",
           "71e5d9feae": "Dosya Yöneticisinde Göster",
           "installDescription": {
-            "darwin": "`orca` komutunu /usr/local/bin içine kaydedin.",
+            "darwin": "`{{command}}` komutunu /usr/local/bin içine kaydedin.",
             "linux": "`orca-ide` komutunu ~/.local/bin içine kaydedin.",
             "unsupported": "CLI kaydı bu platformda henüz kullanılamıyor.",
             "win32": "`orca` komutunu kullanıcı PATH’inize kaydedin."
@@ -29093,6 +29093,7 @@
       "rateLimitedInMinutes_other": "GitHub istek sınırına ulaşıldı. Yaklaşık {{count}} dakika sonra tekrar deneyin.",
       "rateLimitedInMinutesSignedOut_one": "GitHub istek sınırına ulaşıldı. Yaklaşık {{count}} dakika sonra tekrar deneyin veya Orca'nın hesabınızdaki daha yüksek sınırı kullanabilmesi için `gh auth login` komutunu çalıştırın.",
       "rateLimitedInMinutesSignedOut_other": "GitHub istek sınırına ulaşıldı. Yaklaşık {{count}} dakika sonra tekrar deneyin veya Orca'nın hesabınızdaki daha yüksek sınırı kullanabilmesi için `gh auth login` komutunu çalıştırın.",
+      "releaseFeedDisabled": "Bu sürümde çevrimiçi güncelleme denetimi devre dışı.",
       "teamUpdatePolicy": "Orca güncellemelerini ekibiniz yönetiyor.",
       "restartToInstallFailedMac": "Güncellemeyi yüklemek için yeniden başlatılamadı. Orca'dan çıkıp yeniden açın, ardından tekrar deneyin.",
       "installerStartFailed": "Güncelleme yükleyicisi başlatılamadı. Orca açık kalmaya devam ediyor.",

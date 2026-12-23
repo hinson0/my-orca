@@ -132,7 +132,11 @@ function runPnpmScript(scriptName) {
   }
   const label = scriptName.replace(/^build:|-macos$/g, '')
   const { command, prefixArgs, shell } = resolvePnpmCliInvocation()
-  const child = spawn(command, [...prefixArgs, 'run', scriptName], {
+  const args = [...prefixArgs, 'run', scriptName]
+  if (scriptName.endsWith('-macos') && process.argv.includes('--single-arch')) {
+    args.push('--single-arch')
+  }
+  const child = spawn(command, args, {
     detached: true,
     shell,
     stdio: ['ignore', 'pipe', 'pipe']

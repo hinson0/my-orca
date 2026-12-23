@@ -24,6 +24,14 @@ export abstract class UpdaterMenuChecks extends UpdaterScheduling {
     ) {
       return
     }
+    if (!this.releaseFeedEnabled && !(app.isPackaged && options?.localBuild)) {
+      this.sendStatus({
+        state: 'error',
+        ...updaterCodedMessage('releaseFeedDisabled'),
+        userInitiated: true
+      })
+      return
+    }
     if (!app.isPackaged) {
       this.sendStatus({ state: 'not-available', userInitiated: true })
       return

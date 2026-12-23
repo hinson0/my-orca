@@ -134,6 +134,9 @@ playwright-report/
 # Claude Code settings are machine-local.
 **/.claude/settings.local.json
 
+# Local agent session history.
+/.smart/session-logs/
+
 # Agent skills are installed per machine.
 /.claude/skills/
 /.agents/skills/

@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { chmodSync, copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { APP_ID } from '../../../../src/shared/app-lifecycle/identity/product-identity.ts'
 import { MACOS_DEPLOYMENT_TARGET } from '../posix/build-provider-exec.mjs'
 
 const repoRoot = path.resolve(import.meta.dirname, '../../../..')
@@ -15,17 +16,19 @@ const entitlementsPath = path.join(
   'build',
   'entitlements.computer-use.mac.plist'
 )
-const bundleId = process.env.ORCA_COMPUTER_MACOS_BUNDLE_ID ?? 'com.stablyai.orca.computer-use'
+const bundleId = process.env.ORCA_COMPUTER_MACOS_BUNDLE_ID ?? `${APP_ID}.computer-use`
 const displayName = 'Orca Computer Use'
 const signingIdentity = resolveSigningIdentity()
-const universalTriples = ['arm64-apple-macosx', 'x86_64-apple-macosx']
+const triples = process.argv.includes('--single-arch')
+  ? [process.arch === 'arm64' ? 'arm64-apple-macosx' : 'x86_64-apple-macosx']
+  : ['arm64-apple-macosx', 'x86_64-apple-macosx']
 
 if (process.platform !== 'darwin') {
   process.exit(0)
 }
 
 assertPackageMatchesDeploymentTarget()
-buildUniversalBinary()
+buildBinary()
 chmodSync(binaryPath, 0o755)
 createHelperApp()
 
@@ -42,8 +45,8 @@ function assertPackageMatchesDeploymentTarget() {
   }
 }
 
-function buildUniversalBinary() {
-  const builtBinaries = universalTriples.map((triple) => {
+function buildBinary() {
+  const builtBinaries = triples.map((triple) => {
     // SwiftPM 6.4+ swiftbuild default skips the .build/<triple>/release layout lipo reads (#21145)
     run('swift', [
       'build',

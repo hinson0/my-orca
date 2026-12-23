@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from '../../shared/app-lifecycle/identity/product-identity'
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { constants } from 'node:fs'
@@ -115,7 +116,11 @@ function extractCompatibility(zipFile: FileHandle): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn(
       '/usr/bin/unzip',
-      ['-p', '/dev/fd/3', `Orca.app/Contents/Resources/${LOCAL_BUILD_COMPATIBILITY_FILENAME}`],
+      [
+        '-p',
+        '/dev/fd/3',
+        `${PRODUCT_NAME}.app/Contents/Resources/${LOCAL_BUILD_COMPATIBILITY_FILENAME}`
+      ],
       { stdio: ['ignore', 'pipe', 'ignore', zipFile.fd] }
     )
     const chunks: Buffer[] = []
@@ -251,7 +256,7 @@ export async function loadLocalBuildCandidate(
     .filter((entry) => entry.compatibility.architecture === architecture)
   if (matching.length !== 1) {
     await Promise.all(validated.map((entry) => entry.file.close()))
-    throw new Error(`The manifest must contain exactly one ${architecture} Orca ZIP.`)
+    throw new Error(`The manifest must contain exactly one ${architecture} ${PRODUCT_NAME} ZIP.`)
   }
   const target = matching[0]
   await Promise.all(

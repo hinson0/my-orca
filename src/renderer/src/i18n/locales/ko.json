@@ -9782,7 +9782,7 @@
           "installFailureConflictRemedy": "{{value0}}이(가) 더 이상 필요하지 않다면 제거한 뒤 다시 등록하세요.",
           "71e5d9feae": "파일 관리자에서 보기",
           "installDescription": {
-            "darwin": "/usr/local/bin에 `orca`를 등록합니다.",
+            "darwin": "/usr/local/bin에 `{{command}}`를 등록합니다.",
             "linux": "~/.local/bin에 `orca-ide`를 등록합니다.",
             "unsupported": "이 플랫폼에서는 아직 CLI 등록을 사용할 수 없습니다.",
             "win32": "사용자 PATH에 `orca`를 등록합니다."
@@ -29181,6 +29181,7 @@
       "rateLimitedInMinutes_other": "GitHub 속도 제한에 도달했습니다. 약 {{count}}분 후 다시 시도하세요.",
       "rateLimitedInMinutesSignedOut_one": "GitHub 요청 한도에 도달했습니다. 약 {{count}}분 뒤에 다시 시도하거나, `gh auth login`을 실행해 Orca가 계정의 더 높은 한도를 사용하게 하세요.",
       "rateLimitedInMinutesSignedOut_other": "GitHub 속도 제한에 도달했습니다. 약 {{count}}분 후 다시 시도하거나 `gh auth login`을 실행하여 Orca가 계정의 더 높은 한도를 사용할 수 있도록 하세요.",
+      "releaseFeedDisabled": "이 빌드에서는 온라인 업데이트 확인이 비활성화되어 있습니다.",
       "teamUpdatePolicy": "팀에서 Orca 업데이트를 관리합니다.",
       "restartToInstallFailedMac": "업데이트를 설치하기 위해 다시 시작하지 못했습니다. Orca를 종료했다가 다시 연 다음 다시 시도하세요.",
       "installerStartFailed": "업데이트 설치 프로그램을 시작할 수 없습니다. Orca는 계속 열려 있습니다.",

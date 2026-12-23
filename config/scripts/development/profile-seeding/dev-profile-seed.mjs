@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { PRODUCT_NAME } from '../../../../src/shared/app-lifecycle/identity/product-identity.ts'
 // Seeds an empty dev profile with a slim copy of another Orca profile's durable configuration.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -59,7 +60,7 @@ export function getDefaultSeedSource(env = process.env, platform = process.platf
   if (profileHasState(devProfile)) {
     return devProfile
   }
-  return path.join(getAppDataDir(env, platform), 'orca')
+  return path.join(getAppDataDir(env, platform), PRODUCT_NAME)
 }
 
 async function readProfileStateDatabaseDomains(databasePath) {

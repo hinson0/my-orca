@@ -1,3 +1,4 @@
+import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '../shared/app-lifecycle/identity/product-identity'
 import { app, clipboard, dialog, ipcMain } from 'electron'
 import { isRoutedOrcaDeepLink } from './startup/open-routing/orca-deep-link-url'
 import { createMacAppActivationHandler } from './window/activation/macos-app-activation'
@@ -218,10 +219,12 @@ if (preflightReady) {
       requestDesktopActivation()
     }
   })
-  registerOrcaProtocolClient(app, {
-    platform: process.platform,
-    desktopLaunch: !state.isServeMode && !isBackgroundLaunch() && !isOrcadSidecarLaunch()
-  })
+  if (IS_OFFICIAL_ORCA_DISTRIBUTION) {
+    registerOrcaProtocolClient(app, {
+      platform: process.platform,
+      desktopLaunch: !state.isServeMode && !isBackgroundLaunch() && !isOrcadSidecarLaunch()
+    })
+  }
   state.deepLinks.capture(process.argv)
   state.pluginInstallLinks.capture(process.argv)
   // The first renderer pulls on mount; nothing listens this early.

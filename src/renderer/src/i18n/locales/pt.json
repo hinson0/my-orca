@@ -9378,7 +9378,7 @@
           "cbe55e4d48": "Mostrar no Explorer",
           "71e5d9feae": "Mostrar no Gerenciador de Arquivos",
           "installDescription": {
-            "darwin": "Registrar `orca` em /usr/local/bin.",
+            "darwin": "Registrar `{{command}}` em /usr/local/bin.",
             "linux": "Registrar `orca-ide` em ~/.local/bin.",
             "unsupported": "O registro da CLI ainda não está disponível nesta plataforma.",
             "win32": "Registrar `orca` no seu PATH de usuário."
@@ -29658,6 +29658,7 @@
       "rateLimitedInMinutes_other": "Limite de taxa do GitHub atingido. Tente novamente em cerca de {{count}} minutos.",
       "rateLimitedInMinutesSignedOut_one": "Limite de taxa do GitHub atingido. Tente novamente em cerca de {{count}} minuto ou execute `gh auth login` para que o Orca possa usar o limite maior da sua conta.",
       "rateLimitedInMinutesSignedOut_other": "Limite de taxa do GitHub atingido. Tente novamente em cerca de {{count}} minutos ou execute `gh auth login` para que o Orca possa usar o limite maior da sua conta.",
+      "releaseFeedDisabled": "A verificação de atualizações online está desativada nesta versão.",
       "teamUpdatePolicy": "Sua equipe gerencia as atualizações do Orca.",
       "restartToInstallFailedMac": "Não foi possível reiniciar para instalar a atualização. Encerre e abra o Orca novamente, depois tente de novo.",
       "installerStartFailed": "Não foi possível iniciar o instalador da atualização. O Orca continua aberto.",

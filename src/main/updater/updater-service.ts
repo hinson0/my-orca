@@ -1,3 +1,4 @@
+import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '../../shared/app-lifecycle/identity/product-identity'
 import type { BrowserWindow } from 'electron'
 import type {
   InstallReadiness,
@@ -19,7 +20,7 @@ import type { UpdateInstallMode } from './lifecycle/updater-state'
 import { setDesktopReportUpdateStatus } from '../orca-profiles/cloud-auth/desktop-client-report'
 import { registerUpdaterService } from './updater-service-slot'
 
-const updater = new UpdaterSetup()
+const updater = new UpdaterSetup(IS_OFFICIAL_ORCA_DISTRIBUTION)
 setDesktopReportUpdateStatus(() => updater.getUpdateStatus())
 registerUpdaterService({
   getUpdateStatus: () => updater.getUpdateStatus(),

@@ -1,3 +1,4 @@
+import { MAC_COMMAND_NAME } from '../../../../../../shared/app-lifecycle/identity/product-identity'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { FolderOpen, RefreshCw } from 'lucide-react'
@@ -38,11 +39,16 @@ type CliSectionProps = {
   wslCapabilitiesLoading?: boolean
 }
 
-function getInstallDescription(platform: string, t: Translate = translate): string {
+function getInstallDescription(
+  platform: string,
+  command: string,
+  t: Translate = translate
+): string {
   if (platform === 'darwin') {
     return t(
       'auto.components.settings.CliSection.installDescription.darwin',
-      'Register `orca` in /usr/local/bin.'
+      'Register `{{command}}` in /usr/local/bin.',
+      { command }
     )
   }
   if (platform === 'linux') {
@@ -64,6 +70,9 @@ function getInstallDescription(platform: string, t: Translate = translate): stri
 }
 
 function getFallbackCommandName(platform: string): string {
+  if (platform === 'darwin') {
+    return MAC_COMMAND_NAME
+  }
   return platform === 'linux' ? 'orca-ide' : 'orca'
 }
 
@@ -188,7 +197,7 @@ export function CliSection({
                     )
                   : showDiagnostics
                     ? formatCliUserFacingDetail(status?.detail) ||
-                      getInstallDescription(currentPlatform, t)
+                      getInstallDescription(currentPlatform, commandName, t)
                     : t(
                         'settings.general.cli.description',
                         'Orca’s own terminals already have it.'

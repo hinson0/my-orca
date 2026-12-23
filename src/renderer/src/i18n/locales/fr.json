@@ -10675,7 +10675,7 @@
           "installFailureConflictRemedy": "Supprimez {{value0}} s'il n'est plus nécessaire, puis réenregistrez la CLI.",
           "71e5d9feae": "Afficher dans le Gestionnaire de fichiers",
           "installDescription": {
-            "darwin": "Enregistrer `orca` dans /usr/local/bin.",
+            "darwin": "Enregistrer `{{command}}` dans /usr/local/bin.",
             "linux": "Enregistrer `orca-ide` dans ~/.local/bin.",
             "unsupported": "L'enregistrement du CLI n'est pas encore disponible sur cette plateforme.",
             "win32": "Enregistrer `orca` dans votre PATH utilisateur."
@@ -29869,6 +29869,7 @@
       "rateLimitedInMinutes_other": "Limite de débit GitHub atteinte. Réessayez dans environ {{count}} minutes.",
       "rateLimitedInMinutesSignedOut_one": "Limite de débit GitHub atteinte. Réessayez dans environ {{count}} minute ou exécutez `gh auth login` pour qu'Orca puisse utiliser la limite plus élevée de votre compte.",
       "rateLimitedInMinutesSignedOut_other": "Limite de débit GitHub atteinte. Réessayez dans environ {{count}} minutes ou exécutez `gh auth login` pour qu'Orca puisse utiliser la limite plus élevée de votre compte.",
+      "releaseFeedDisabled": "La recherche de mises à jour en ligne est désactivée pour cette version.",
       "teamUpdatePolicy": "Votre équipe gère les mises à jour d’Orca.",
       "restartToInstallFailedMac": "Impossible de redémarrer pour installer la mise à jour. Quittez et rouvrez Orca, puis réessayez.",
       "installerStartFailed": "Impossible de démarrer le programme d'installation de la mise à jour. Orca reste ouvert.",

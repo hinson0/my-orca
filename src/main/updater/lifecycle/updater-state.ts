@@ -158,7 +158,7 @@ export abstract class UpdaterState {
   protected consecutiveAutomaticRetrySchedules = 0
   protected readonly installFailureCauseMaxLength = 200
 
-  constructor() {}
+  constructor(protected readonly releaseFeedEnabled = true) {}
 
   // Resolve the lifecycle owner each time; setup can lag behind a replacement window.
   protected sendToMainWindow(channel: string, ...args: unknown[]): void {

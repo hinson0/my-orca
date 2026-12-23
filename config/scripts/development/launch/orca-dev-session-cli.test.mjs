@@ -19,6 +19,7 @@ const projectDir = path.resolve(import.meta.dirname, '../../../..')
 const launcherFile = 'config/scripts/development/launch/orca-dev.mjs'
 const nodeExecutable = process.env.ORCA_TEST_NODE_EXECUTABLE ?? process.execPath
 const launcherFiles = [
+  'src/shared/app-lifecycle/identity/product-identity.ts',
   launcherFile,
   'config/scripts/development/launch/dev-cli-terminal-wrapper.mjs',
   'config/scripts/development/instance-isolation/dev-instance-isolation.mjs'

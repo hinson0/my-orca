@@ -1,3 +1,4 @@
+import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '../../shared/app-lifecycle/identity/product-identity'
 import { access, readdir, readFile } from 'node:fs/promises'
 import { basename, dirname, join, posix, win32 } from 'node:path'
 import type { OrcaUninstallInstallKind } from '../../shared/uninstall/orca-uninstall-types'
@@ -23,7 +24,7 @@ export type OrcaInstallIdentityInput = {
   listDir?: (path: string) => Promise<string[]>
 }
 
-// Every channel (stable, RC, dev builds) ships this bundle id; see config/electron-builder.config.cjs.
+// Official builds share the hook scripts with MyOrca.
 const ORCA_BUNDLE_ID = 'com.stablyai.orca'
 // Cask tokens from Casks/orca.rb and Casks/orca@rc.rb.
 const ORCA_CASKS = ['orca', 'orca@rc']
@@ -125,7 +126,10 @@ export async function resolveOrcaInstallIdentity(
       return { ...none, installKind: 'unknown', appPath: null, otherOrcaBuildName }
     }
     // A cask installs into /Applications; a copy elsewhere is the user's own.
-    const cask = dirname(appPath) === '/Applications' ? await homebrewCask(input) : null
+    const cask =
+      IS_OFFICIAL_ORCA_DISTRIBUTION && dirname(appPath) === '/Applications'
+        ? await homebrewCask(input)
+        : null
     return cask
       ? {
           installKind: 'mac-homebrew',

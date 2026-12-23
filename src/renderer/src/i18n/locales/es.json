@@ -10019,7 +10019,7 @@
           "installFailureConflictRemedy": "Elimina {{value0}} y regístrate nuevamente si ya no es necesario.",
           "71e5d9feae": "Mostrar en el administrador de archivos",
           "installDescription": {
-            "darwin": "Registra `orca` en /usr/local/bin.",
+            "darwin": "Registra `{{command}}` en /usr/local/bin.",
             "linux": "Registra `orca-ide` en ~/.local/bin.",
             "unsupported": "El registro de la CLI aún no está disponible en esta plataforma.",
             "win32": "Registra `orca` en el PATH de tu usuario."
@@ -29770,6 +29770,7 @@
       "rateLimitedInMinutes_other": "Se alcanzó el límite de velocidad de GitHub. Inténtalo de nuevo en aproximadamente {{count}} minutos.",
       "rateLimitedInMinutesSignedOut_one": "Se alcanzó el límite de velocidad de GitHub. Inténtalo de nuevo en aproximadamente {{count}} minuto o ejecuta `gh auth login` para que Orca pueda usar el límite más alto de tu cuenta.",
       "rateLimitedInMinutesSignedOut_other": "Se alcanzó el límite de velocidad de GitHub. Inténtalo de nuevo en aproximadamente {{count}} minutos o ejecuta `gh auth login` para que Orca pueda usar el límite más alto de tu cuenta.",
+      "releaseFeedDisabled": "La búsqueda de actualizaciones en línea está desactivada en esta versión.",
       "teamUpdatePolicy": "Tu equipo gestiona las actualizaciones de Orca.",
       "restartToInstallFailedMac": "No se pudo reiniciar para instalar la actualización. Sal de Orca, vuelve a abrirlo e inténtalo de nuevo.",
       "installerStartFailed": "No se pudo iniciar el instalador de la actualización. Orca sigue abierto.",

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { APP_ID } from '../../../../src/shared/app-lifecycle/identity/product-identity.ts'
 import { buildSwiftCliHelper } from './swift-cli-helper-macos.mjs'
 
 export function menuBarBuildIdentity(repoRoot) {
@@ -29,7 +30,7 @@ export function buildDevMenuBarApp(parentAppPath, parentBundleId) {
 
 export function buildMenuBarApp({
   appPath,
-  bundleId = 'com.stablyai.orca.menu-bar',
+  bundleId = `${APP_ID}.menu-bar`,
   singleArch = false
 } = {}) {
   if (process.platform !== 'darwin') {
@@ -72,5 +73,5 @@ export function buildMenuBarApp({
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
-  buildMenuBarApp()
+  buildMenuBarApp({ singleArch: process.argv.includes('--single-arch') })
 }

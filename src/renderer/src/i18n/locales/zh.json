@@ -9784,7 +9784,7 @@
           "installFailureConflictRemedy": "如果不再需要 {{value0}}，请将其移除后重新注册",
           "71e5d9feae": "在文件管理器中显示",
           "installDescription": {
-            "darwin": "在 /usr/local/bin 中注册 `orca`。",
+            "darwin": "在 /usr/local/bin 中注册 `{{command}}`。",
             "linux": "在 ~/.local/bin 中注册 `orca-ide`。",
             "unsupported": "此平台暂不支持 CLI 注册。",
             "win32": "在用户 PATH 中注册 `orca`。"
@@ -29191,6 +29191,7 @@
       "rateLimitedInMinutes_other": "已达到 GitHub 速率限制。请约 {{count}} 分钟后重试",
       "rateLimitedInMinutesSignedOut_one": "已达到 GitHub 速率限制。请在约 {{count}} 分钟后重试，或运行 `gh auth login` 以使用你账户的更高限额。",
       "rateLimitedInMinutesSignedOut_other": "已达到 GitHub 速率限制。请约 {{count}} 分钟后重试，或运行 `gh auth login`，以便 Orca 使用你账户的更高限额",
+      "releaseFeedDisabled": "此版本已停用在线更新检查。",
       "teamUpdatePolicy": "你的团队管理着 Orca 更新",
       "restartToInstallFailedMac": "无法重启以安装更新。请退出并重新打开 Orca，然后重试。",
       "installerStartFailed": "无法启动更新安装程序。Orca 将保持打开状态。",

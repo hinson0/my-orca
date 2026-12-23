@@ -71,6 +71,9 @@ export abstract class CliInstallLocation {
       // Why: development builds must not claim the production shell command.
       return DEV_COMMAND_NAME
     }
+    if (this.platform === 'darwin') {
+      return basename(this.commandPathOverride || this.macCommandPath)
+    }
     return this.platform === 'linux' ? LINUX_CLI_COMMAND_NAME : 'orca'
   }
 
@@ -86,13 +89,17 @@ export abstract class CliInstallLocation {
       (options.localAppDataPath ?? process.env.LOCALAPPDATA)?.trim() ||
       join(this.homePath, 'AppData', 'Local')
     this.processPathEnv = options.processPathEnv ?? process.env.PATH ?? process.env.Path ?? null
+    const override = options.commandPathOverride ?? process.env.ORCA_CLI_INSTALL_PATH
+    // Never register over the official command inherited from an Orca shell.
     this.commandPathOverride =
-      options.commandPathOverride ?? process.env.ORCA_CLI_INSTALL_PATH ?? null
+      override && !(this.platform === 'darwin' && basename(override).toLowerCase() === 'orca')
+        ? override
+        : null
     // Resolve once for hot status reads; Apple Silicon Macs may lack /usr/local/bin.
     const candidateMacPath = options.defaultMacCommandPath ?? DEFAULT_MAC_COMMAND_PATH
     this.macCommandPath = existsSync(dirname(candidateMacPath))
       ? candidateMacPath
-      : join(this.homePath, '.local', 'bin', 'orca')
+      : join(this.homePath, '.local', 'bin', basename(candidateMacPath))
     this.privilegedRunner = options.privilegedRunner ?? runMacPrivilegedCommand
     this.userPathReader = options.userPathReader ?? readWindowsUserPathRegistry
     this.userPathMutationReader =

@@ -154,6 +154,11 @@ const COPY: Record<UpdaterFailureCode, (param: Param, count: CountParam) => stri
       'updates.failure.linuxPackageMetadataUnusable',
       UPDATER_FAILURE_COPY.linuxPackageMetadataUnusable
     ),
+  releaseFeedDisabled: () =>
+    translate(
+      'updates.failure.releaseFeedDisabled',
+      'Online update checks are disabled for this build.'
+    ),
   teamUpdatePolicy: () =>
     translate('updates.failure.teamUpdatePolicy', 'Your team manages Orca updates.'),
   unknownReleaseChannel: (param) => {

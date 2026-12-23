@@ -10919,7 +10919,7 @@
           "cbe55e4d48": "在檔案總管中顯示",
           "71e5d9feae": "在檔案總管中顯示",
           "installDescription": {
-            "darwin": "在 /usr/local/bin 中註冊 `orca`。",
+            "darwin": "在 /usr/local/bin 中註冊 `{{command}}`。",
             "linux": "在 ~/.local/bin 中註冊 `orca-ide`。",
             "unsupported": "此平台尚未提供 CLI 註冊功能。",
             "win32": "在你的使用者 PATH 中註冊 `orca`。"
@@ -29142,6 +29142,7 @@
       "rateLimitedInMinuteSignedOut": "已達 GitHub 速率限制。請約一分鐘後再試，或執行 `gh auth login`，讓 Orca 使用你帳戶的較高額度。",
       "rateLimitedInMinutes_other": "已達 GitHub 速率限制。請約 {{count}} 分鐘後再試。",
       "rateLimitedInMinutesSignedOut_other": "已達 GitHub 速率限制。請約 {{count}} 分鐘後再試，或執行 `gh auth login`，讓 Orca 使用你帳戶的較高額度。",
+      "releaseFeedDisabled": "此版本已停用線上更新檢查。",
       "teamUpdatePolicy": "你的團隊管理 Orca 更新。",
       "automaticInstallCheckpointFailed": "Orca 無法在重新啟動前儲存目前的視窗。請再次嘗試安裝更新。",
       "automaticInstallTerminalBusy": "重新啟動會結束部分終端機工作階段。Orca 會在之後檢查更新時重試。",

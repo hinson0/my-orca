@@ -149,7 +149,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     channel: ReleaseChannel,
     options?: ReleaseBuildListOptions
   ): Promise<ReleaseBuild[]> {
-    return super.listAvailableReleaseBuilds(channel, options)
+    return this.releaseFeedEnabled ? super.listAvailableReleaseBuilds(channel, options) : []
   }
 
   dismissNudge(): void {
@@ -227,7 +227,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     }
 
     // Security: never re-add a verifyUpdateCodeSignature override — a no-op disables electron-updater's built-in Authenticode check and accepts any installer.
-    if (this.activeUpdateSource === 'release') {
+    if (this.releaseFeedEnabled && this.activeUpdateSource === 'release') {
       autoUpdater.setFeedURL(
         getGenericUpdateFeedOptions('https://github.com/stablyai/orca/releases/latest/download')
       )
@@ -237,23 +237,6 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     }
     this.autoUpdaterInitialized = true
     autoUpdater.on('login', handleElectronUpdaterProxyLogin)
-
-    let previousPolicy = this.getTeamUpdatePolicy?.()
-    let previousScope = this.teamRestartOptions?.scope()
-    opts?.onTeamUpdatePolicyChanged?.(() => {
-      const next = this.getTeamUpdatePolicy?.()
-      const nextScope = this.teamRestartOptions?.scope()
-      const checkNeeded =
-        (managesUpdates(previousPolicy) || managesUpdates(next)) &&
-        (!sameTeamUpdatePolicy(previousPolicy, next) ||
-          !sameTeamUpdateRestartScope(previousScope, nextScope))
-      previousPolicy = next
-      previousScope = nextScope
-      if (!checkNeeded || this.invalidateTeamRestart()) {
-        return
-      }
-      this.applyTeamPolicyUpdateChange(next)
-    })
 
     registerAutoUpdaterHandlers({
       autoUpdater,
@@ -318,6 +301,26 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
       setUserInitiatedCheck: (value) => {
         this.userInitiatedCheck = value
       }
+    })
+
+    if (!this.releaseFeedEnabled) {
+      return
+    }
+    let previousPolicy = this.getTeamUpdatePolicy?.()
+    let previousScope = this.teamRestartOptions?.scope()
+    opts?.onTeamUpdatePolicyChanged?.(() => {
+      const next = this.getTeamUpdatePolicy?.()
+      const nextScope = this.teamRestartOptions?.scope()
+      const checkNeeded =
+        (managesUpdates(previousPolicy) || managesUpdates(next)) &&
+        (!sameTeamUpdatePolicy(previousPolicy, next) ||
+          !sameTeamUpdateRestartScope(previousScope, nextScope))
+      previousPolicy = next
+      previousScope = nextScope
+      if (!checkNeeded || this.invalidateTeamRestart()) {
+        return
+      }
+      this.applyTeamPolicyUpdateChange(next)
     })
 
     this.startAutomaticUpdateMonitors({

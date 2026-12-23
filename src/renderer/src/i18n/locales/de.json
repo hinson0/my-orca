@@ -10889,7 +10889,7 @@
           "cbe55e4d48": "Im Explorer anzeigen",
           "71e5d9feae": "Im Dateimanager anzeigen",
           "installDescription": {
-            "darwin": "`orca` in /usr/local/bin registrieren.",
+            "darwin": "`{{command}}` in /usr/local/bin registrieren.",
             "linux": "`orca-ide` in ~/.local/bin registrieren.",
             "unsupported": "Die CLI-Registrierung ist auf dieser Plattform noch nicht verfügbar.",
             "win32": "`orca` in deinem Benutzer-PATH registrieren."
@@ -29090,6 +29090,7 @@
       "rateLimitedInMinutes_other": "GitHub-Ratenlimit erreicht. In etwa {{count}} Minuten erneut versuchen.",
       "rateLimitedInMinutesSignedOut_one": "GitHub-Ratenlimit erreicht. In etwa {{count}} Minute erneut versuchen oder `gh auth login` ausführen, damit Orca das höhere Limit deines Kontos nutzen kann.",
       "rateLimitedInMinutesSignedOut_other": "GitHub-Ratenlimit erreicht. In etwa {{count}} Minuten erneut versuchen oder `gh auth login` ausführen, damit Orca das höhere Limit deines Kontos nutzen kann.",
+      "releaseFeedDisabled": "Online-Updates sind für diesen Build deaktiviert.",
       "teamUpdatePolicy": "Das Team verwaltet Orca-Updates.",
       "restartToInstallFailedMac": "Neustart zum Installieren des Updates fehlgeschlagen. Beende Orca, öffne es erneut und versuche es noch einmal.",
       "installerStartFailed": "Das Update-Installationsprogramm konnte nicht gestartet werden. Orca bleibt geöffnet.",
