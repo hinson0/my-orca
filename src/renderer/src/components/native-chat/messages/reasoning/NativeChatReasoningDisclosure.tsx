@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { motionSafeScrollBehavior } from '@/hooks/theme/usePrefersReducedMotion'
 import { cn } from '@/lib/class-names'
-import { shouldFollowLiveThinking } from './live-thinking-scroll'
+import { reasoningScrollFade, shouldFollowLiveThinking } from './live-thinking-scroll'
 import { NativeChatCodeBlock } from '../../markdown/code/NativeChatCodeBlock'
 import { NativeChatMarkdown } from '../../markdown/NativeChatMarkdown'
 import { NativeChatPacedMarkdown } from '../../markdown/NativeChatPacedMarkdown'
@@ -29,8 +29,15 @@ export function NativeChatReasoningBody({
   useLayoutEffect(() => {
     const viewport = viewportRef.current
     const content = contentRef.current
-    if (!live || !viewport || !content) {
+    if (!viewport || !content) {
       return
+    }
+
+    const syncFade = () => {
+      const fade = reasoningScrollFade(viewport)
+      if (viewport.dataset.scrollFade !== fade) {
+        viewport.dataset.scrollFade = fade
+      }
     }
 
     let followedTop: number | null = null
@@ -42,15 +49,22 @@ export function NativeChatReasoningBody({
       followedTop = viewport.scrollTop
     }
     const onScroll = () => {
-      followedTop = shouldFollowLiveThinking(viewport, followedTop) ? viewport.scrollTop : null
+      if (live) {
+        followedTop = shouldFollowLiveThinking(viewport, followedTop) ? viewport.scrollTop : null
+      }
+      syncFade()
     }
-    follow()
-    viewport.addEventListener('scroll', onScroll)
+    if (live) {
+      follow()
+    }
+    syncFade()
+    viewport.addEventListener('scroll', onScroll, { passive: true })
     // Paced Markdown keeps growing between incoming chunks, even after the viewport caps out.
     const observer = new ResizeObserver(() => {
-      if (followedTop !== null) {
+      if (live && followedTop !== null) {
         follow()
       }
+      syncFade()
     })
     observer.observe(content)
     observer.observe(viewport)
@@ -72,7 +86,10 @@ export function NativeChatReasoningBody({
       ref={viewportRef}
       className={cn(
         'scrollbar-sleek mt-1 overflow-y-auto pl-5.5 text-chat-foreground-faint',
-        live ? 'max-h-30' : 'max-h-80'
+        live ? 'max-h-60' : 'max-h-80',
+        'data-[scroll-fade=both]:[mask-image:linear-gradient(to_bottom,transparent,#000_24px,#000_calc(100%-24px),transparent)]',
+        'data-[scroll-fade=bottom]:[mask-image:linear-gradient(to_bottom,#000_calc(100%-24px),transparent)]',
+        'data-[scroll-fade=top]:[mask-image:linear-gradient(to_bottom,transparent,#000_24px)]'
       )}
     >
       <div ref={contentRef}>

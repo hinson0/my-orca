@@ -1,6 +1,7 @@
 import { getDefaultSettings } from '../../../../../../shared/orca-profiles/constants'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import type { NativeChatLiveLine } from '../../../../../../shared/native-chat/transcript/row-content/native-chat-live-line'
+import { NativeChatReasoningBody } from './NativeChatReasoningDisclosure'
 import { NativeChatTurnActivityLine } from './NativeChatTurnActivityLine'
 
 const awaited: NativeChatLiveLine = {
@@ -21,10 +22,14 @@ export const waiting = defineFixture({
   render: () => <NativeChatTurnActivityLine line={awaited} />
 })
 
-const markdown = Array.from(
-  { length: 16 },
-  (_, index) => `Step ${index + 1} of 16 · Checking the sample output.`
-).join('  \n')
+const buildSteps = (count: number) =>
+  Array.from(
+    { length: count },
+    (_, index) => `Step ${index + 1} of ${count} · Checking the sample output.`
+  ).join('  \n')
+
+const markdown = buildSteps(24)
+const shortMarkdown = buildSteps(4)
 
 const thinking: NativeChatLiveLine = {
   ...awaited,
@@ -43,9 +48,31 @@ const thinking: NativeChatLiveLine = {
   }
 }
 
+const shortThinking: NativeChatLiveLine = {
+  ...thinking,
+  reasoning: {
+    message: {
+      ...thinking.reasoning!.message,
+      id: 'fixture-thinking-short',
+      blocks: [{ type: 'text', text: shortMarkdown }]
+    },
+    markdown: shortMarkdown
+  }
+}
+
 export const liveThinking = defineFixture({
   width: 360,
   render: () => <NativeChatTurnActivityLine line={thinking} />
+})
+
+export const liveThinkingShort = defineFixture({
+  width: 360,
+  render: () => <NativeChatTurnActivityLine line={shortThinking} />
+})
+
+export const historicalReasoning = defineFixture({
+  width: 360,
+  render: () => <NativeChatReasoningBody markdown={markdown} />
 })
 
 export const liveThinkingDisabled = defineFixture({
