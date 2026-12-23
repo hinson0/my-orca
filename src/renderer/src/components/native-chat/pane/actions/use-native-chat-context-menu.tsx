@@ -8,7 +8,6 @@ import {
 } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import {
-  formatNativeChatQuote,
   nativeChatSelectionText,
   shadowTreeSelection
 } from '../../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
@@ -185,7 +184,7 @@ export function useNativeChatContextMenu({
     image !== undefined ||
     hasSelection ||
     state.canPaste ||
-    Boolean(target.quoteText ?? target.link ?? target.codeText ?? target.messageText) ||
+    Boolean(target.selection ?? target.link ?? target.codeText ?? target.messageText) ||
     (target.rewindItemId !== null && rewind !== undefined) ||
     target.slackPostedItemId !== null
   const hasSessionItems = onFind !== undefined || onHandOff !== undefined || showTerminalPaneActions
@@ -302,10 +301,8 @@ export function useNativeChatContextMenu({
           {hasSelection ? <NativeChatSelectionCopyMenuItem text={state.selectedText} /> : null}
           <NativeChatContextMenuTargetItems
             target={target}
-            onQuote={(text) => {
-              flushSync(() => setState((prev) => ({ ...prev, open: false })))
-              composerRef.current?.appendText(formatNativeChatQuote(text))
-            }}
+            composerRef={composerRef}
+            close={() => flushSync(() => setState((prev) => ({ ...prev, open: false })))}
             rewind={rewind}
           />
           {state.canPaste ? (

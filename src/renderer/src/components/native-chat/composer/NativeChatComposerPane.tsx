@@ -6,7 +6,7 @@ import { NativeChatMarkdownImageOwnerContext } from '../media/images/native-chat
 import { useNativeChatComposerCaret } from './editor/use-native-chat-composer-caret'
 import { useNativeChatComposerInterrupt } from './submit/use-native-chat-composer-interrupt'
 import { useNativeChatContextUsageSummary } from '../usage/use-native-chat-context-usage-summary'
-import { useInlineAnnotations } from '../annotations/use-inline-annotations'
+import { useAnnotationCards } from '../annotations/AnnotationCards'
 import { useNativeChatDraft } from '../drafts/use-native-chat-draft'
 import { useNativeChatDraftEvents } from './editor/use-native-chat-draft-events'
 import { useNativeChatComposerRecall } from '../drafts/use-native-chat-composer-recall'
@@ -77,7 +77,6 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       draftScopeKey,
       imeEnterGesture.isComposing
     )
-    const hasAnnotations = useInlineAnnotations(draftScopeKey).length > 0
     const caretState = useNativeChatComposerCaret(draftScopeKey, draft.length)
     const { caret, setCaret, activeSuggestion, setActiveSuggestion } = caretState
     useNativeChatLaunchDraftAdoption({
@@ -95,6 +94,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       draft
     )
     const { textareaRef } = useNativeChatComposerAppMenuSelection(imeEnterGesture.isComposing)
+    const { hasAnnotations, annotationCards } = useAnnotationCards(draftScopeKey, textareaRef)
     const recall = useNativeChatComposerRecall({
       draft,
       source: recallSource,
@@ -387,6 +387,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
             mentionFiles={mentions.listed}
             activeSuggestion={mentions.activeIndex ?? activeSuggestion}
             notices={up.notices}
+            annotationCards={annotationCards}
             numberImages={Boolean(structuredTransport)}
             attachmentEnvironmentId={structuredTransport?.runtimeEnvironmentId ?? undefined}
             terminalHost={structuredTransport ? undefined : imageOwner?.runtimeContext}

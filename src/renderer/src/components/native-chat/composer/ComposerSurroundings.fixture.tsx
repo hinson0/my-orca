@@ -3,6 +3,7 @@ import { defineFixture } from '../../../component-fixtures/component-fixture'
 import { setRendererUiLanguage } from '@/i18n/i18n'
 import type { StructuredPromptItem } from '../../../../../shared/agent-session/view/structured-agent-session-message-projection'
 import { NativeChatStructuredPromptCard } from '../prompts/NativeChatStructuredPromptCard'
+import { AnnotationCards } from '../annotations/AnnotationCards'
 import { NativeChatComposerTabStrip } from './controls/NativeChatComposerTabStrip'
 import { workerDockFixturePane } from '../tools/tasks/dock/worker-dock-pane-fixture'
 import {
@@ -22,6 +23,7 @@ import {
 // Dev-only: everything drawn around the message box, every neighbour on, in main's order.
 // Read composer/AGENTS.md before changing the composer or anything above or below it.
 type Scene = {
+  annotations?: boolean
   /** The worker island's list open instead of its folded pill. */
   open?: boolean
   /** A question card stands in for the composer, as a chat's does. */
@@ -45,6 +47,22 @@ const mcpRow = (
       MCP servers <span className="font-normal text-muted-foreground">· 2 connected</span>
     </span>
   </NativeChatComposerTabStrip>
+)
+
+const annotationCards = (
+  <AnnotationCards
+    annotations={[
+      { id: 'a', comment: 'Keep the example', quote: 'Generate and copy' },
+      {
+        id: 'b',
+        comment: 'Explain how retries interact with cancellation',
+        quote: 'Retry the export after a timeout'
+      },
+      { id: 'c', comment: 'Mention the limit', quote: 'Export all pages' }
+    ]}
+    onOpen={() => {}}
+    onClear={() => {}}
+  />
 )
 
 const limitHit: UsageLimitFixtureState = {
@@ -159,6 +177,7 @@ function scene(
     stopped = true,
     prompt,
     zh = false,
+    annotations = false,
     trayRows
   }: Scene
 ) {
@@ -195,7 +214,7 @@ function scene(
                   hosted: true,
                   dockTranscript: true,
                   promptReplacesComposer: true,
-                  composer: <RealComposer />,
+                  composer: <RealComposer annotationCards={annotations && annotationCards} />,
                   promptCard: prompt ? <PromptCard kind={prompt} /> : undefined
                 }
               )}
@@ -214,6 +233,9 @@ function scene(
 export const limit320 = scene(320, { usage: limitHit })
 export const limit390 = scene(390, { usage: limitHit })
 export const limit720 = scene(720, { usage: limitHit })
+export const annotations320 = scene(320, { usage: limitHit, annotations: true })
+export const annotations390 = scene(390, { usage: limitHit, annotations: true })
+export const annotations720 = scene(720, { usage: limitHit, annotations: true })
 export const auto320 = scene(320, { usage: autoOn })
 export const auto390 = scene(390, { usage: autoOn })
 export const auto720 = scene(720, { usage: autoOn })

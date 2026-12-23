@@ -5,10 +5,12 @@ import { nativeChatLinkActions } from '../../links/actions/native-chat-link-targ
 import { readNativeChatQuotableSelection } from '../../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
 import type { NativeChatMessageListHandle } from '../../messages/actions/use-native-chat-reveal-latest'
 import type { NativeChatReplySource } from '../../composer/reply/native-chat-reply-context'
+import { readAnnotationAnchor } from '../../annotations/AnnotationProvider'
+import type { AnnotationAnchor } from '../../annotations/inline-annotation'
 
 export type NativeChatContextMenuTarget = {
-  /** The selection the "Add to chat" offer would quote. */
-  quoteText: string | null
+  /** Capture the span before menu focus can collapse the selection. Bot groups use its text. */
+  selection: { text: string; anchor: AnnotationAnchor | null } | null
   link: FileLinkActions | null
   codeText: string | null
   messageText: string | null
@@ -20,7 +22,7 @@ export type NativeChatContextMenuTarget = {
 }
 
 export const noNativeChatContextMenuTarget: NativeChatContextMenuTarget = {
-  quoteText: null,
+  selection: null,
   link: null,
   codeText: null,
   messageText: null,
@@ -63,7 +65,9 @@ export function readNativeChatContextMenuTarget(
   const author = messageRow?.getAttribute('data-native-chat-message-author')
   const messageText = (messageId && messageList?.messageCopyText?.(messageId)) || null
   return {
-    quoteText: quotable?.text ?? null,
+    selection: quotable
+      ? { text: quotable.text, anchor: readAnnotationAnchor(quotable.range) }
+      : null,
     link:
       href && link
         ? nativeChatLinkActions(

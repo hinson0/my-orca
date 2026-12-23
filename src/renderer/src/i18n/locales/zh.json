@@ -23015,6 +23015,8 @@
       "annotation": {
         "prompt": "输入评语…",
         "edit": "编辑批注 {{number}}",
+        "actions": "批注操作",
+        "clearAll": "清空全部批注",
         "delete": "删除批注",
         "unavailable": "原文暂不可用",
         "cancel": "取消",

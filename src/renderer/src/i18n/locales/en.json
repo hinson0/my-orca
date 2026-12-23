@@ -24324,6 +24324,8 @@
       "annotation": {
         "prompt": "Add a comment…",
         "edit": "Edit annotation {{number}}",
+        "actions": "Annotation actions",
+        "clearAll": "Clear all annotations",
         "delete": "Delete annotation",
         "unavailable": "Original text unavailable",
         "cancel": "Cancel",

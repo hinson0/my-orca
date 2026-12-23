@@ -25,6 +25,9 @@ import { copyClipboardText } from '@/lib/clipboard/copy-clipboard-text'
 import { toCodeClipboardText } from '@/lib/clipboard/clipboard-line-endings'
 import type { NativeChatContextMenuTarget } from './native-chat-context-menu-target'
 import type { NativeChatRewindSurface } from '../../messages/actions/use-native-chat-rewind-host'
+import { useAnnotationEditor } from '../../annotations/AnnotationProvider'
+import type { NativeChatQuoteTarget } from '../../selection-quotes/NativeChatSelectionQuote'
+import { formatNativeChatQuote } from '../../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
 
 export function NativeChatSelectionCopyMenuItem({ text }: { text: string }): React.JSX.Element {
   const t = useTranslate()
@@ -48,22 +51,38 @@ function copyText(text: string): void {
 /** The rows for what was right-clicked: each reuses the action its hover or click surface runs. */
 export function NativeChatContextMenuTargetItems({
   target,
-  onQuote,
+  composerRef,
+  close,
   rewind
 }: {
   target: NativeChatContextMenuTarget
-  onQuote: (text: string) => void
+  composerRef: React.RefObject<NativeChatQuoteTarget | null>
+  close: () => void
   rewind: NativeChatRewindSurface | undefined
 }): React.JSX.Element {
   const t = useTranslate()
-  const { quoteText, link, codeText, messageText, rewindItemId, slackPostedItemId, replyTo } =
+  const editor = useAnnotationEditor()
+  const { selection, link, codeText, messageText, rewindItemId, slackPostedItemId, replyTo } =
     target
   const slackMirror = useNativeChatSlackMirrorContext()
   const linkRows = link ? [link.primary, link.alternate, ...(link.secondaryActions ?? [])] : []
   return (
     <>
-      {quoteText ? (
-        <DropdownMenuItem onSelect={() => onQuote(quoteText)}>
+      {selection && (!editor || selection.anchor) ? (
+        <DropdownMenuItem
+          onSelect={() => {
+            close()
+            const composer = composerRef.current
+            if (!composer?.acceptsText()) {
+              return
+            }
+            if (!editor) {
+              composer.appendText(formatNativeChatQuote(selection.text))
+            } else if (selection.anchor) {
+              editor.create(selection.anchor)
+            }
+          }}
+        >
           <Quote />
           {t('components.native-chat.addSelectionToChat', 'Add to chat')}
         </DropdownMenuItem>
