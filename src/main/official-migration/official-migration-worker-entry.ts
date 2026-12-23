@@ -35,7 +35,11 @@ function execute({ roots, request }: MigrationJob) {
       return migration.queueMigration(request.modules)
     case 'queueRestore':
       return migration.queueRestore(request.backupId)
-    default:
+    case 'applyPending':
+    case 'cancelPending':
+    case 'clearReceipt':
+    case 'readReceipt':
+    case 'status':
       return migration[request.method]()
   }
 }

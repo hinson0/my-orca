@@ -10,6 +10,7 @@ import {
 } from 'node:fs'
 import { dirname, join, sep } from 'node:path'
 import { z } from 'zod'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import {
   MIGRATION_MODULES,
   MIGRATION_FAILURES,
@@ -24,46 +25,54 @@ import {
 import { PENDING_FILE } from './protocol'
 import { allowedFile } from './files'
 
-const modulesSchema = z
-  .array(z.enum(MIGRATION_MODULES))
-  .min(1)
-  .max(MIGRATION_MODULES.length)
-  .refine((list) => new Set(list).size === list.length)
-const idSchema = z.string().regex(/^\d{13}-[0-9a-f-]{36}$/)
-export const intentSchema = z.object({
-  action: z.enum(['migrate', 'restore']),
-  modules: modulesSchema,
-  id: idSchema,
-  backup: idSchema.optional(),
-  applying: z.boolean().default(false)
-})
-export const receiptSchema = z.object({
-  action: z.enum(['migrate', 'restore']),
-  modules: modulesSchema,
-  success: z.boolean(),
-  error: z.string().optional(),
-  problem: z
-    .object({ reason: z.enum(MIGRATION_FAILURES), detail: z.string().optional() })
-    .optional(),
-  signInHints: z.array(z.enum(MIGRATION_CREDENTIALS)).default([])
-})
-export type Intent = z.infer<typeof intentSchema>
-const manifestSchema = z.object({
-  version: z.literal(1),
-  createdAt: z.number().int(),
-  modules: modulesSchema,
-  files: z
-    .array(
-      z.object({
-        name: z.string(),
-        inventory: z
-          .string()
-          .regex(/^[a-f0-9]{64}$/)
-          .nullable()
-      })
-    )
+const modulesSchema = lazyZodSchema(() =>
+  z
+    .array(z.enum(MIGRATION_MODULES))
     .min(1)
-})
+    .max(MIGRATION_MODULES.length)
+    .refine((list) => new Set(list).size === list.length)
+)
+const idSchema = lazyZodSchema(() => z.string().regex(/^\d{13}-[0-9a-f-]{36}$/))
+export const intentSchema = lazyZodSchema(() =>
+  z.object({
+    action: z.enum(['migrate', 'restore']),
+    modules: modulesSchema,
+    id: idSchema,
+    backup: idSchema.optional(),
+    applying: z.boolean().default(false)
+  })
+)
+export const receiptSchema = lazyZodSchema(() =>
+  z.object({
+    action: z.enum(['migrate', 'restore']),
+    modules: modulesSchema,
+    success: z.boolean(),
+    error: z.string().optional(),
+    problem: z
+      .object({ reason: z.enum(MIGRATION_FAILURES), detail: z.string().optional() })
+      .optional(),
+    signInHints: z.array(z.enum(MIGRATION_CREDENTIALS)).default([])
+  })
+)
+export type Intent = z.infer<typeof intentSchema>
+const manifestSchema = lazyZodSchema(() =>
+  z.object({
+    version: z.literal(1),
+    createdAt: z.number().int(),
+    modules: modulesSchema,
+    files: z
+      .array(
+        z.object({
+          name: z.string(),
+          inventory: z
+            .string()
+            .regex(/^[a-f0-9]{64}$/)
+            .nullable()
+        })
+      )
+      .min(1)
+  })
+)
 type Manifest = z.infer<typeof manifestSchema>
 
 export function readJson(path: string): unknown {

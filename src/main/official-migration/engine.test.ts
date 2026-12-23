@@ -103,7 +103,9 @@ it('moves bot state and roots in isolation, preserving source and unrelated pref
   expect(readFileSync(join(moved, 'SOUL.md'), 'utf8')).toBe('soul')
   expect(JSON.parse(readFileSync(join(moved, 'config.json'), 'utf8'))).toEqual({ root: moved })
   expect(readFileSync(join(shared, 'keybindings.json'), 'utf8')).toBe('shared')
-  expect(readFileSync(path)).toEqual(before)
+  const after = readFileSync(path)
+  expect(after.length).toBe(before.length)
+  expect(after.equals(before)).toBe(true)
 })
 
 it('rolls back every file and database after a destination write conflict', () => {

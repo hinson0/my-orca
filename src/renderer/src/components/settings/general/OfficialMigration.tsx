@@ -79,10 +79,9 @@ export function OfficialMigration({ api }: { api: OfficialMigrationApi }): React
           console.warn('[migration] Could not refresh status', err)
           setError({ reason: 'status' })
         }
-      } finally {
-        if (!signal?.aborted) {
-          setBusy(null)
-        }
+      }
+      if (!signal?.aborted) {
+        setBusy(null)
       }
     },
     [api]
