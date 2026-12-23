@@ -7,7 +7,7 @@ import test from 'node:test'
 
 const SCRIPT = resolve('config/scripts/my-orca/update-my-orca.mjs')
 
-function makeRepo(branch = 'my-orca') {
+function makeRepo(branch = 'main') {
   const dir = mkdtempSync(join(tmpdir(), 'my-orca-update-test-'))
   execFileSync('git', ['init', '-b', branch], { cwd: dir })
   execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: dir })
@@ -52,7 +52,7 @@ test('guards branch name and dirty working tree', () => {
     rmSync(other, { recursive: true, force: true })
   }
 
-  const dirty = makeRepo('my-orca')
+  const dirty = makeRepo('main')
   try {
     writeFileSync(join(dirty, 'README.md'), 'dirty\n')
     assert.notEqual(runScript(dirty, ['--no-build', '--no-install']).status, 0)
@@ -62,11 +62,11 @@ test('guards branch name and dirty working tree', () => {
 })
 
 test('dry-run distinguishes rebase --force-with-lease vs merge push without mutating repo', () => {
-  const dir = makeRepo('my-orca')
+  const dir = makeRepo('main')
   try {
     const rebaseRun = runScript(dir, ['--dry-run', '--push', '--no-build', '--no-install'])
     assert.equal(rebaseRun.status, 0, rebaseRun.stderr)
-    assert.match(rebaseRun.stdout, /git push --force-with-lease origin my-orca/)
+    assert.match(rebaseRun.stdout, /git push --force-with-lease origin main/)
 
     const mergeRun = runScript(dir, [
       '--dry-run',
@@ -76,7 +76,7 @@ test('dry-run distinguishes rebase --force-with-lease vs merge push without muta
       '--no-install'
     ])
     assert.equal(mergeRun.status, 0, mergeRun.stderr)
-    assert.match(mergeRun.stdout, /git push origin my-orca/)
+    assert.match(mergeRun.stdout, /git push origin main/)
     assert.doesNotMatch(mergeRun.stdout, /--force-with-lease/)
   } finally {
     rmSync(dir, { recursive: true, force: true })

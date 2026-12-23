@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, renameSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-const DEFAULT_BRANCH = 'my-orca'
+const DEFAULT_BRANCH = 'main'
 const DEFAULT_REF = 'upstream/main'
 const APP_BUNDLE_ID = 'com.yzb.my-orca'
 const APP_NAME = 'MyOrca.app'

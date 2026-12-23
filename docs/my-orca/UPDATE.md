@@ -29,7 +29,7 @@ pnpm update:my-orca -- --dry-run
 - `--merge`：改用 `git merge` 而不是 `git rebase`
 - `--no-build`：跳过 `pnpm run build:mac`，直接安装已有 `dist/mac-*/MyOrca.app`
 - `--no-install`：只同步和打包，不替换 `/Applications/MyOrca.app`
-- `--allow-branch`：允许在非 `my-orca` 分支执行同步
+- `--allow-branch`：允许在非 `main` 分支执行同步
 - `--help`：查看完整参数说明
 
 > 提示：脚本会自动剥离 pnpm 传入的前导 `--`，`pnpm update:my-orca --dry-run` 和 `pnpm update:my-orca -- --dry-run` 都能正常用。
