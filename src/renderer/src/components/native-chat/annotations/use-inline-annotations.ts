@@ -35,21 +35,23 @@ function changeAnnotations(
 export function addInlineAnnotation(
   scopeKey: string,
   anchor: AnnotationAnchor,
-  comment: string
+  rawComment: string
 ): void {
-  if (!comment.trim() || !anchor.quote.trim()) {
+  const comment = rawComment.trim()
+  if (!comment || !anchor.quote.trim()) {
     return
   }
-  const annotation = { ...anchor, id: createNonSecureContextUuid(), comment: comment.trim() }
+  const annotation = { ...anchor, id: createNonSecureContextUuid(), comment }
   changeAnnotations(scopeKey, (current) =>
     current.some((item) => item.id === annotation.id) ? current : [...current, annotation]
   )
 }
 
-export function editInlineAnnotation(scopeKey: string, id: string, comment: string): void {
-  if (comment.trim()) {
+export function editInlineAnnotation(scopeKey: string, id: string, rawComment: string): void {
+  const comment = rawComment.trim()
+  if (comment) {
     changeAnnotations(scopeKey, (current) =>
-      current.map((item) => (item.id === id ? { ...item, comment: comment.trim() } : item))
+      current.map((item) => (item.id === id ? { ...item, comment } : item))
     )
   }
 }

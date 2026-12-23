@@ -100,39 +100,40 @@ export function resolveAnnotationRange(
 }
 
 export function parseInlineAnnotations(value: unknown): InlineAnnotation[] {
+  if (!Array.isArray(value)) {
+    return []
+  }
   const annotations = new Map<string, InlineAnnotation>()
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      if (!item || typeof item !== 'object') {
-        continue
-      }
-      const { id, messageId, quote, anchorText = quote, startOffset, endOffset, comment } = item
-      if (
-        typeof id === 'string' &&
-        id &&
-        typeof messageId === 'string' &&
-        messageId &&
-        typeof quote === 'string' &&
-        quote.trim() &&
-        typeof comment === 'string' &&
-        comment.trim() &&
-        Number.isSafeInteger(startOffset) &&
-        startOffset >= 0 &&
-        Number.isSafeInteger(endOffset) &&
-        typeof anchorText === 'string' &&
-        anchorText.length > 0 &&
-        endOffset === startOffset + anchorText.length
-      ) {
-        annotations.set(id, {
-          id,
-          messageId,
-          quote,
-          ...(anchorText !== quote && { anchorText }),
-          startOffset,
-          endOffset,
-          comment: comment.trim()
-        })
-      }
+  for (const item of value) {
+    if (!item || typeof item !== 'object') {
+      continue
+    }
+    const { id, messageId, quote, anchorText = quote, startOffset, endOffset, comment } = item
+    if (
+      typeof id === 'string' &&
+      id &&
+      typeof messageId === 'string' &&
+      messageId &&
+      typeof quote === 'string' &&
+      quote.trim() &&
+      typeof comment === 'string' &&
+      comment.trim() &&
+      Number.isSafeInteger(startOffset) &&
+      startOffset >= 0 &&
+      Number.isSafeInteger(endOffset) &&
+      typeof anchorText === 'string' &&
+      anchorText.length > 0 &&
+      endOffset === startOffset + anchorText.length
+    ) {
+      annotations.set(id, {
+        id,
+        messageId,
+        quote,
+        ...(anchorText !== quote && { anchorText }),
+        startOffset,
+        endOffset,
+        comment: comment.trim()
+      })
     }
   }
   return [...annotations.values()]
