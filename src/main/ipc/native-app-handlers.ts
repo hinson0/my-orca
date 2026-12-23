@@ -22,6 +22,7 @@ import { setWindowMaterialSuppressed } from '../window/presentation/window-mater
 import { readCommandStdout } from './keyboard/macos-keyboard-input-source'
 import { registerMacKeyboardLayoutChangeNotifications } from './keyboard/macos-keyboard-layout-change-notifications'
 import { registerMacSymbolicHotkeysProbeHandler } from './keyboard/macos-symbolic-hotkeys-probe'
+import { registerOfficialMigrationHandlers } from './official-migration-handlers'
 import { handleAppQuitRequest } from './renderer-requests/app-quit-request'
 import { isOrcaAppWindowRenderer } from './renderer-requests/app-restart-request'
 import { isFullTrustUIRenderer } from './ui'
@@ -35,6 +36,10 @@ export type RegisterNativeAppHandlersOptions = {
 }
 
 const NATIVE_APP_IPC_CHANNELS = [
+  'officialMigration:status',
+  'officialMigration:migrate',
+  'officialMigration:restore',
+  'officialMigration:clearReceipt',
   'app:isProfileStateSaveDelayed',
   'app:getSystemLanguageDetection',
   'app:getWindowsAdministratorStatus',
@@ -99,6 +104,7 @@ export function registerNativeAppHandlers(
   for (const channel of NATIVE_APP_IPC_CHANNELS) {
     ipcMain.removeHandler?.(channel)
   }
+  registerOfficialMigrationHandlers()
   const disposeKeyboardNotifications = registerMacKeyboardLayoutChangeNotifications()
   ipcMain.handle('app:isProfileStateSaveDelayed', isProfileStateSaveDelayed)
   ipcMain.handle('app:getSystemLanguageDetection', (_event, preferences: unknown) => {

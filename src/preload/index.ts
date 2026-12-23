@@ -4,6 +4,8 @@ import { installHiddenWindowFramePump } from './renderer/hidden-window-frame-pum
 import type { PreloadApi } from './api-types'
 import { installBrowserFindListener } from './renderer/renderer-runtime'
 import { installHistorySwipeWheel } from './history-swipe/history-swipe-wheel'
+import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '../shared/app-lifecycle/identity/product-identity'
+import { officialMigrationApi } from './api/official-migration-bridge'
 import { appApi } from './api/app-bridge'
 import { orcaProfilesApi } from './api/profiles/orca-profiles-bridge'
 import { platformApi } from './api/platform-bridge'
@@ -121,6 +123,7 @@ const telemetryGetConsentStateApi: PreloadApi['telemetryGetConsentState'] = () =
 
 const api = {
   app: appApi,
+  ...(IS_OFFICIAL_ORCA_DISTRIBUTION ? {} : { officialMigration: officialMigrationApi }),
   orcaProfiles: orcaProfilesApi,
   platform: platformApi,
   wsl: wslApi,

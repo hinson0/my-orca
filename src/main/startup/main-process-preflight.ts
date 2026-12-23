@@ -52,6 +52,7 @@ import {
   logSingleInstanceLockFailure
 } from './profile-startup/single-instance-lock'
 import { SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE } from '../../shared/app-lifecycle/launch/single-instance-exit-code'
+import { prepareProfileStartup } from './profile-startup/official-migration-preflight'
 import { setAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { ElectronAppEnvironment } from '../host/electron-app-environment'
 import { installMainProcessTreeHooks } from '../pty/process-retirement/main-process-tree-hooks'
@@ -98,7 +99,9 @@ export type MainProcessPreflightOptions = {
   requestDesktopActivation: (argv?: readonly string[]) => void
 }
 
-export function runMainProcessPreflight(options: MainProcessPreflightOptions): boolean {
+type PreflightResult = false | ReturnType<typeof prepareProfileStartup>
+
+export function runMainProcessPreflight(options: MainProcessPreflightOptions): PreflightResult {
   try {
     return (
       !serveUpdateHandoff.exitIfAppImagePostInstall() && initializeMainProcessPreflight(options)
@@ -110,7 +113,7 @@ export function runMainProcessPreflight(options: MainProcessPreflightOptions): b
   }
 }
 
-function initializeMainProcessPreflight(options: MainProcessPreflightOptions): boolean {
+function initializeMainProcessPreflight(options: MainProcessPreflightOptions): PreflightResult {
   const isDev = !app.isPackaged
   // Resolve Windows appData before recovery/instance-lock steps can read userData.
   ensureWindowsAppDataPath(app)
@@ -269,7 +272,8 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
   if (!skip && !bypass && !acquireDesktopProfileLockOrExplain(getCanonicalUserDataPath())) {
     return false
   }
-  state.profileStateAdmission = acquireProfileStateRuntimeAdmission(getCanonicalUserDataPath())
+  const admit = () => acquireProfileStateRuntimeAdmission(getCanonicalUserDataPath())
+  state.profileStateAdmission = admit()
   // Renderer and worker defaults must be fixed before any session exists.
   initializeBrowserProcessUserAgent(
     initializeBrowserIdentityModeStore(getCanonicalUserDataPath()).appliedMode
@@ -293,11 +297,9 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
     appVersion: app.getVersion()
   })
   initOrcaProfilePaths()
-  // Recover cross-profile moves before Store opens either profile so no reader sees half-committed ownership.
-  const profileUserDataPath = getProfileUserDataPath()
-  recoverPendingProfileProjectMoves(
-    profileUserDataPath,
-    getActiveProfileStateLocation(profileUserDataPath)?.profileId
+  const root = getProfileUserDataPath()
+  const finishProfilePreflight = prepareProfileStartup(admit, () =>
+    recoverPendingProfileProjectMoves(root, getActiveProfileStateLocation(root)?.profileId)
   )
   // Capture stats/usage paths before app naming can shift userData.
   initStatsPath()
@@ -331,5 +333,5 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
     app.exit(1)
   }
   registerGpuLifecycleHandlers()
-  return true
+  return finishProfilePreflight
 }

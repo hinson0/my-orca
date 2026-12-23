@@ -24,7 +24,7 @@ export async function restartApp(reason: AppRelaunchReason): Promise<void> {
   await quitForRegisteredRelaunch()
 }
 
-/** Second half of restartApp, for callers that registered their relaunch already. */
+/** Schedule normal quit. Migration defers relaunch registration until windows accept quit. */
 export async function quitForRegisteredRelaunch(): Promise<void> {
   await runBeforeRelaunchCleanup(beforeRelaunchHook)
   await announceRuntimeRelaunch()
@@ -36,6 +36,7 @@ export type AppRelaunchReason =
   | 'admin-restart'
   | 'gpu-fallback'
   | 'installed-bundle-replaced'
+  | 'official-migration'
   | 'profile-switch'
   | 'profile-transfer'
   | 'renderer-request'

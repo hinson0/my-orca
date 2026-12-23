@@ -44,6 +44,7 @@ import type { LinearApi } from './api/work-items/linear-api'
 import type { MobileApi } from './api/mobile/mobile-api'
 import type { NativeChatApi } from './api/native-chat/native-chat-api'
 import type { OnboardingApi, StarNagApi } from './api/onboarding/onboarding-api'
+import type { OfficialMigrationApi } from '../shared/official-migration'
 import type { OrcaProfileApi } from './api/profiles/orca-profile-api'
 import type {
   ComputerUsePermissionsApi,
@@ -107,6 +108,7 @@ type Merged<T> = { [K in keyof T]: T[K] }
 
 export type PreloadApi = {
   app: AppApi
+  officialMigration?: OfficialMigrationApi
   orcaProfiles: OrcaProfileApi
   platform: PlatformApi
   e2e: E2EApi

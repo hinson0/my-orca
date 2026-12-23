@@ -171,18 +171,17 @@ installWindowsIsolatedSpawner()
 // A relaunch or installer inherits the parent's published WSL gate state; this process recomputes.
 ignoreInheritedWslHostsGateState()
 // Build-time cache generation and uninstaller cleanups run instead of the app, never alongside it.
-const preflightReady =
+const finishProfilePreflight =
   !runMainCompileCacheGenerationPreflight(__dirname) &&
   !runWslHolderUninstallPreflight() &&
   !runAgentHooksUninstallPreflight() &&
   runMainProcessPreflight({
     focusExistingWindow: focusExistingWindowAction,
     requestDesktopActivation
-  }) &&
-  ensureWindowsRendererRuntimeFiles(state.isServeMode)
+  })
 
 // Skip userData writes after losing the single-instance lock.
-if (preflightReady) {
+if (finishProfilePreflight && ensureWindowsRendererRuntimeFiles(state.isServeMode)) {
   enableLinearRegexpFallback()
   scheduleMacMainCompileCachePrune()
   void leaseAppImageGenerationForCurrentProcess()
@@ -234,6 +233,9 @@ if (preflightReady) {
   void app.whenReady().then(async () => {
     try {
       await wslHostsGateReady
+      if (!(await finishProfilePreflight())) {
+        return
+      }
       await initializeMainProcessReady({
         openMainWindow,
         handleMacAppActivation

@@ -1,3 +1,4 @@
+import { OfficialMigrationNotice } from './OfficialMigrationNotice'
 import { useEffect } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { LazyBackgroundService } from './LazyBackgroundService'
@@ -97,6 +98,7 @@ export function AppBackgroundServices(): React.JSX.Element {
           <WorkspacePortScanner />
         </LazyBackgroundService>
       ) : null}
+      {desktop && workspaceSessionReady ? <OfficialMigrationNotice /> : null}
       <ActiveWorkspaceSyncGate />
       {desktop && window.api?.platform?.get().platform === 'darwin' ? (
         <LazyBackgroundService boundaryId="app.background.macos-tcc-prompt-notice">

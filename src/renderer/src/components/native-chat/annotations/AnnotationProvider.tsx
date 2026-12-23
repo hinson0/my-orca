@@ -166,11 +166,10 @@ function RevealAnnotation({
     const findPin = () => root.querySelector<HTMLElement>(selector)
     let active = true
     let frame = 0
-    let remaining = 60
-    const land = (): void => {
+    const land = (remaining = 60): void => {
       const pin = findPin()
-      if (!pin && --remaining > 0) {
-        frame = requestAnimationFrame(land)
+      if (!pin && remaining > 1) {
+        frame = requestAnimationFrame(() => land(remaining - 1))
         return
       }
       if (pin) {
@@ -190,7 +189,7 @@ function RevealAnnotation({
           return
         }
         if (landed) {
-          frame = requestAnimationFrame(land)
+          frame = requestAnimationFrame(() => land())
         } else {
           setTarget(card)
         }

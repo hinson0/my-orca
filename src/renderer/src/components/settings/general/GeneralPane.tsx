@@ -1,3 +1,6 @@
+import { getMigrationSearchEntry } from './official-migration-search'
+import { getOfficialMigrationApi } from '@/app-shell/official-migration'
+import { OfficialMigration } from './OfficialMigration'
 import type React from 'react'
 import { AppWindow, Folder, GitFork } from 'lucide-react'
 import { useEffect, useRef } from 'react'
@@ -184,6 +187,7 @@ function GeneralRootSettings({
   const t = useTranslate()
   const nestWorkspaces = useNestWorkspacesSetting(hostScope, settings, updateSettings)
   const workspaceDir = useWorkspaceDirSetting(hostScope, settings, updateSettings)
+  const migration = getOfficialMigrationApi()
   const tabsEntries = getGeneralNavigationSearchEntries()
   const runtimeEntries = getGeneralProjectRuntimeSearchEntries()
   const showRuntime = shouldShowProjectRuntimeSection(wslSupportedPlatform, query, runtimeEntries)
@@ -214,6 +218,9 @@ function GeneralRootSettings({
     <>
       {aboutMatches ? (
         <GeneralUpdateSettingsSection headerAction={<GeneralSupportStarAction />} />
+      ) : null}
+      {migration && matchesSettingsSearch(query, getMigrationSearchEntry()) ? (
+        <OfficialMigration api={migration} />
       ) : null}
       {showNavigation || showRuntime || showDefaultWorktreeHost ? (
         <SettingsGroup title={t('settings.general.workspaces.title', 'Workspaces')}>

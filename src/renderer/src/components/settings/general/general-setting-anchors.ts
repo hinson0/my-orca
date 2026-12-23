@@ -2,6 +2,7 @@ import type { SettingsSearchEntry } from '../search/settings-search'
 import type { GeneralSubPage } from './general-sub-pages'
 
 export const GENERAL_SETTING_ANCHORS = {
+  migration: 'general-official-migration',
   folder: 'general-workspace-folder',
   nesting: 'general-workspace-nesting',
   worktrees: 'general-global-worktree-visibility',
@@ -47,6 +48,7 @@ export const GENERAL_SUB_PAGE_ENTRY_ANCHORS: readonly (readonly [GeneralSubPage,
 type GeneralSettingAnchor = (typeof GENERAL_SETTING_ANCHORS)[keyof typeof GENERAL_SETTING_ANCHORS]
 
 const GENERAL_SETTING_OWNER_MAP = {
+  [GENERAL_SETTING_ANCHORS.migration]: null,
   [GENERAL_SETTING_ANCHORS.folder]: 'folder',
   [GENERAL_SETTING_ANCHORS.nesting]: 'folder',
   [GENERAL_SETTING_ANCHORS.worktrees]: 'worktrees',
