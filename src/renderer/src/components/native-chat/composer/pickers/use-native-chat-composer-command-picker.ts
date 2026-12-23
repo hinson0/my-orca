@@ -12,7 +12,11 @@ import {
 } from './use-native-chat-resume-command'
 import type { NativeChatStructuredComposerTransport } from '../submit/native-chat-structured-composer-transport'
 import { useNativeChatSideChatCommand } from './use-native-chat-side-chat-command'
-import { useNativeChatMentionNameMatches } from '../../native-chat-composer-room'
+import {
+  useNativeChatMentionNameMatches,
+  useNativeChatMentionNavigation,
+  type MentionNavigation
+} from './use-native-chat-mention-list'
 import type { NativeChatComposerRoom } from '../native-chat-composer-types'
 import type { NativeChatPickerItem } from '../../../../../../shared/native-chat/input/composer/native-chat-picker-items'
 import { isNativeChatSideChatCommand } from '../../../../../../shared/native-chat/input/commands/native-chat-side-chat-command'
@@ -41,7 +45,7 @@ export function useNativeChatComposerCommandPicker(
       room: NativeChatComposerRoom | undefined
     }
 ): {
-  picker: NativeChatPickerState
+  picker: NativeChatPickerState & { navigation?: MentionNavigation }
   orcaCommands: NativeChatResumeCommand
   /** Send opens a `/btw` or `/side` draft as a side chat, so the editor shows it as one. */
   sideChat: boolean
@@ -89,6 +93,7 @@ export function useNativeChatComposerCommandPicker(
     [mode, acceptsText]
   )
   const onPickerDemand = pickedAgent ? pickedMenu.setOpen : structuredTransport?.setCommandsMenuOpen
+  const navigation = useNativeChatMentionNavigation(room, editor.textareaRef)
   const listed = useNativeChatPickerState({
     ...pickerArgs,
     agent: menuAgent,
@@ -97,7 +102,7 @@ export function useNativeChatComposerCommandPicker(
     agentCommands,
     commandAvailable,
     sessionSkills,
-    mentionNameMatches: useNativeChatMentionNameMatches(room),
+    mentionNameMatches: useNativeChatMentionNameMatches(room, navigation),
     onPickerDemand,
     onPickerOpened: onPickerDemand ? undefined : structuredTransport?.refreshCommands,
     persistSkillOrigin: mode !== 'edit',
@@ -117,7 +122,7 @@ export function useNativeChatComposerCommandPicker(
     },
     [complete, textareaRef]
   )
-  const picker = { ...listed, completeItem }
+  const picker = { ...listed, completeItem, navigation }
   const resume = useNativeChatResumeCommand({
     structuredTransport,
     agent,

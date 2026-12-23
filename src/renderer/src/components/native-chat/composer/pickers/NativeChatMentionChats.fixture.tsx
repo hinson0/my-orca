@@ -13,6 +13,7 @@ import type {
 import type { NativeChatMentionChatDrill } from './use-native-chat-mention-chat-drill'
 import type { NativeChatRoomMention } from '../native-chat-composer-types'
 import type { BotChatTreeChat } from '../../../../../../shared/bots/bot-chat-tree'
+import { categoryKey, nativeChatMentionCategories } from './native-chat-mention-categories'
 import { NativeChatMentionMenu } from './NativeChatAutocompleteMenus'
 
 const avatar = (emoji: string, size = 'size-5') => (
@@ -137,14 +138,19 @@ function drill(filter: string | null): NativeChatMentionChatDrill {
   }
 }
 
+const categories = nativeChatMentionCategories(true)
+const botsCategory = categories.find((category) => category.prefix === 'bots:')!
+
 function Frame({
   typed,
+  root = false,
   files,
   chats,
   filter = null,
   mentions = BOTS
 }: {
   typed: string
+  root?: boolean
   files: string[]
   chats: NativeChatMentionChatsView | null
   filter?: string | null
@@ -166,10 +172,16 @@ function Frame({
       className="native-chat-appearance bg-chat-canvas p-4 pt-[300px]"
       style={nativeChatAppearanceStyle({})}
     >
-      <NativeChatRoomContext.Provider value={room}>
+      <NativeChatRoomContext.Provider value={root ? null : room}>
         <div className="relative">
           <NativeChatMentionMenu
-            mention={{ files, loading: false, failed: false }}
+            mention={{
+              loading: false,
+              failed: false,
+              ...(root
+                ? { categories, files: [...categories.map(categoryKey), ...files] }
+                : { files, activeCategory: { category: botsCategory, back: () => {} } })
+            }}
             activeIndex={0}
             listboxId={listboxId}
             onChoose={() => {}}
@@ -190,42 +202,50 @@ const ready = (chats: NativeChatMentionChat[]): NativeChatMentionChatsView => ({
   chats
 })
 
-/** 1. `@`: today's rows; the highlighted bot row shows Chats › beside it; a paused bot has none. */
+export const root = defineFixture({
+  width: 320,
+  render: () => (
+    <Frame root typed="Ask @" files={['README.md', 'src/main/startup.ts']} chats={null} />
+  )
+})
+
+/** The highlighted bot row shows Chats › beside it; a paused bot has none. */
 export const bots = defineFixture({
   width: 560,
-  render: () => (
-    <Frame
-      typed="Ask @"
-      files={['Perf bot', 'Release bot', 'README.md', 'src/main/startup.ts']}
-      chats={null}
-    />
-  )
+  render: () => <Frame typed="Ask @bots:" files={['Perf bot', 'Release bot']} chats={null} />
 })
 
 /** 2. → or Chats ›: the bot's chats loading under "‹ Perf bot"; the text is unchanged. */
 export const loading = defineFixture({
   width: 560,
-  render: () => <Frame typed="Ask @" files={[]} chats={{ status: 'loading' }} filter="" />
+  render: () => <Frame typed="Ask @bots:" files={[]} chats={{ status: 'loading' }} filter="" />
 })
 
 /** 3. Loaded: the chats this chat can mail, as the Activity panel's rows; scrolls inside 288px. */
 export const loaded = defineFixture({
   width: 560,
-  render: () => <Frame typed="Ask @" files={[]} chats={ready(PERF_CHATS)} filter="" />
+  render: () => <Frame typed="Ask @bots:" files={[]} chats={ready(PERF_CHATS)} filter="" />
 })
 
 /** 4. Typing filters the chats, spaces included. */
 export const filtered = defineFixture({
   width: 560,
   render: () => (
-    <Frame typed="Ask @release notes" files={[]} chats={ready(PERF_CHATS)} filter="release notes" />
+    <Frame
+      typed="Ask @bots:release notes"
+      files={[]}
+      chats={ready(PERF_CHATS)}
+      filter="release notes"
+    />
   )
 })
 
 /** Only the Home Chat: "No other chats". */
 export const noOtherChats = defineFixture({
   width: 420,
-  render: () => <Frame typed="Ask @" files={[]} chats={ready(PERF_CHATS.slice(0, 1))} filter="" />
+  render: () => (
+    <Frame typed="Ask @bots:" files={[]} chats={ready(PERF_CHATS.slice(0, 1))} filter="" />
+  )
 })
 
 /** A filter nothing matches: "No matching chats" (Enter sends nothing). */
@@ -233,7 +253,7 @@ export const noMatchingChats = defineFixture({
   width: 420,
   render: () => (
     <Frame
-      typed="Ask @grafana alerts"
+      typed="Ask @bots:grafana alerts"
       files={[]}
       chats={ready(PERF_CHATS)}
       filter="grafana alerts"
@@ -246,7 +266,7 @@ export const loadFailed = defineFixture({
   width: 420,
   render: () => (
     <Frame
-      typed="Ask @rel"
+      typed="Ask @bots:rel"
       files={[]}
       chats={{ status: 'error', message: "Couldn't load chats: build-box isn't connected" }}
       filter="rel"
@@ -259,7 +279,7 @@ export const ownBot = defineFixture({
   width: 420,
   render: () => (
     <Frame
-      typed="Check with @"
+      typed="Check with @bots:"
       files={['Release bot', 'Perf bot']}
       chats={null}
       mentions={[
@@ -275,7 +295,7 @@ export const longTitles = defineFixture({
   width: 420,
   render: () => (
     <Frame
-      typed="Ask @windows"
+      typed="Ask @bots:windows"
       files={[]}
       filter="windows"
       chats={ready([

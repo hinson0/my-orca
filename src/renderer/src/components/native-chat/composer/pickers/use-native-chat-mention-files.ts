@@ -9,11 +9,15 @@ import { chatWorkspaceByTabId as findTerminalTabWorktreeId } from '../../../../l
 import { useFileListWorktree } from '@/store/workspaces/selection/use-selected-worktree'
 import { withFolderPaths } from '../../../../../../shared/quick-open/quick-open-folder-paths'
 
+import type { MentionCategory } from './native-chat-mention-categories'
+
 const MENTION_FILE_LIMIT = 20
 const NO_FILES: readonly string[] = []
 
 export type NativeChatMentionFiles = {
-  /** Workspace-relative paths, best match first; a folder's ends in `/`. */
+  categories?: readonly MentionCategory[]
+  activeCategory?: { category: MentionCategory; back: () => void }
+  /** Keyboard options in display order, including category keys before workspace paths. */
   files: readonly string[]
   loading: boolean
   failed: boolean
