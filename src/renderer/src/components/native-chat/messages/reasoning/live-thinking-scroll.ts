@@ -17,5 +17,14 @@ export function shouldFollowLiveThinking(
 export function reasoningScrollFade(geometry: ScrollGeometry): ReasoningScrollFade {
   const above = geometry.scrollTop > 1
   const below = geometry.scrollTop + geometry.clientHeight < geometry.scrollHeight - 1
-  return above && below ? 'both' : above ? 'top' : below ? 'bottom' : ''
+  if (above && below) {
+    return 'both'
+  }
+  if (above) {
+    return 'top'
+  }
+  if (below) {
+    return 'bottom'
+  }
+  return ''
 }
