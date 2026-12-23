@@ -58,3 +58,17 @@ Every change must consider these areas:
 ## Git / GitHub
 
 If changing code around `git`, `gh`, source-control, or review behavior read [`docs/agents-md-refs/git-workflow.md`](./docs/agents-md-refs/git-workflow.md).
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on `hinson0/my-orca` via `gh` CLI (default remote locked to `origin`; never file into upstream `stablyai/orca`). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five canonical triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout under `docs/my-orca/` (`docs/my-orca/GLOSSARY.md` and `docs/my-orca/adr/`). See `docs/agents/domain.md`.

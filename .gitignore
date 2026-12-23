@@ -112,6 +112,10 @@ docs/**
 !docs/mobile-terminal-shortcut-bar.md
 !docs/connectors/
 !docs/connectors/**
+!docs/agents/
+!docs/agents/**
+!docs/my-orca/
+!docs/my-orca/**
 
 .stably/*
 !.stably/docs/
