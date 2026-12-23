@@ -6,6 +6,7 @@ import {
   effectiveHandoverExecutionOptions,
   runPreDispatchBaseline
 } from './structured-agent-session-handover-dispatch'
+import { prepareSessionMentions } from './session-mention-vault'
 import type { UnsentSendHold } from '../../agent-session-journal/queued-messages/journal-unsent-send-hold'
 import {
   AGENT_JOURNAL_THREAD_SCOPE,
@@ -37,7 +38,7 @@ import {
 } from '../operations/structured-agent-session-provider-handoff'
 import { structuredAgentSessionRideAlong } from '../structured-agent-session-ride-along'
 import {
-  markStructuredAgentSessionInputUnadmitted,
+  markStructuredAgentSessionInputUnadmitted as markInputUnadmitted,
   beginStructuredAgentSessionHandover,
   whileStructuredAgentSessionHandingOver
 } from './structured-agent-session-handing-over'
@@ -84,9 +85,10 @@ export async function beginSubmissionHandover(
   let providerHandoffText: string | null = null
   let providerHandoffPending = false
   const rideAlong = structuredAgentSessionRideAlong(ctx, submission, body)
+  let own = body
   const outgoing = (): AgentJournalMessageItem =>
     rideAlong.outgoing(
-      carried ? withStoppedHistory(body, carried.messages) : body,
+      carried ? withStoppedHistory(own, carried.messages) : own,
       providerHandoffText
     )
   const loadProviderHandoff = async (): Promise<void> => {
@@ -141,9 +143,13 @@ export async function beginSubmissionHandover(
     carried = prepared.carried
     await loadProviderHandoff()
     await rideAlong.claim(fence, scope, prepared.personal)
+    return prepared.personal
   }
+  let personal: boolean
+  let requestedAt: number
   try {
-    await prepare(ctx.fence, turnScope)
+    personal = await prepare(ctx.fence, turnScope)
+    requestedAt = await structuredAgentSessionHandoverOrigin(ctx.journal, submission)
   } catch (error) {
     attempt?.end()
     release?.()
@@ -169,29 +175,20 @@ export async function beginSubmissionHandover(
     }
     return outgoing()
   }
-  // Preserve handover time so turn-open cannot re-anchor elapsed work.
-  let requestedAt: number
-  try {
-    requestedAt = await structuredAgentSessionHandoverOrigin(ctx.journal, submission)
-  } catch (error) {
-    attempt?.end()
-    release?.()
-    released()
-    throw error
-  }
   return {
     run: async (commit) => {
       try {
         let outcome: AgentSessionDispatchOutcome | null
         try {
+          if (!attempt?.signal.aborted && ownsChild()) {
+            const delivery = prepareSessionMentions(ctx, body, personal)
+            if (delivery) {
+              own = await delivery
+            }
+          }
           for (;;) {
             try {
-              markStructuredAgentSessionInputUnadmitted(
-                ctx.journal,
-                clientMessageId,
-                released,
-                false
-              )
+              markInputUnadmitted(ctx.journal, clientMessageId, released, false)
               if (attempt?.signal.aborted !== true && ownsChild()) {
                 await rideAlong.prepareCatchUp(attempt?.signal)
                 await ensurePreDispatchBaseline(turnScope.kind === 'thread')
@@ -212,7 +209,7 @@ export async function beginSubmissionHandover(
                       ctx,
                       submission,
                       outgoing(),
-                      body,
+                      own,
                       requestedAt,
                       executionOptions,
                       queued,
@@ -234,7 +231,7 @@ export async function beginSubmissionHandover(
               if (!ctx.continueInput) {
                 throw error
               }
-              markStructuredAgentSessionInputUnadmitted(
+              markInputUnadmitted(
                 ctx.journal,
                 clientMessageId,
                 released,
@@ -264,7 +261,7 @@ export async function beginSubmissionHandover(
             reason: error instanceof Error ? error.message : String(error)
           }
         } finally {
-          markStructuredAgentSessionInputUnadmitted(ctx.journal, clientMessageId, released, false)
+          markInputUnadmitted(ctx.journal, clientMessageId, released, false)
           attempt?.end()
         }
         // Provider proof must precede the host tail that may be closing its child.

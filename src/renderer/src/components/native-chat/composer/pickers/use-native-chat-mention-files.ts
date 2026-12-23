@@ -1,5 +1,5 @@
 import { workspaceFileRoot } from '@/lib/files/search/workspace-file-root'
-import { useMemo } from 'react'
+import { useMemo, useReducer } from 'react'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useRuntimeFileListForWorktree } from '@/components/file-actions/quick-open/quick-open-file-list'
 import { rankQuickOpenFilesWithHistory } from '@/components/file-actions/quick-open/quick-open-history-ranking'
@@ -9,11 +9,19 @@ import { chatWorkspaceByTabId as findTerminalTabWorktreeId } from '../../../../l
 import { useFileListWorktree } from '@/store/workspaces/selection/use-selected-worktree'
 import { withFolderPaths } from '../../../../../../shared/quick-open/quick-open-folder-paths'
 
+import type { MentionOption, MentionCategory } from './native-chat-mention-categories'
+
 const MENTION_FILE_LIMIT = 20
 const NO_FILES: readonly string[] = []
 
 export type NativeChatMentionFiles = {
-  /** Workspace-relative paths, best match first; a folder's ends in `/`. */
+  highlight?: { index: number; move: (index: number) => void }
+  options?: ReadonlyMap<string, MentionOption>
+  retry?: () => void
+  categories?: readonly MentionCategory[]
+  activeCategory?: { category: MentionCategory; back: () => void }
+  /** Pickable keys in display order. A plain file list uses its paths directly. */
+  keys?: readonly string[]
   files: readonly string[]
   loading: boolean
   failed: boolean
@@ -35,7 +43,9 @@ export function useNativeChatMentionFiles(args: {
   )
   const worktreePath = workspaceFileRoot(useFileListWorktree(worktreeId))
   const history = useQuickOpenHistory(worktreeId, worktreePath)
+  const [refreshNonce, retry] = useReducer((value: number) => value + 1, 0)
   const list = useRuntimeFileListForWorktree({
+    refreshNonce,
     enabled,
     worktreeId,
     query: query ?? '',
@@ -54,6 +64,7 @@ export function useNativeChatMentionFiles(args: {
               .slice(0, MENTION_FILE_LIMIT)
               .map((item) => item.path),
       loading: list.loading,
+      retry,
       failed
     }),
     [failed, history, list.files, list.loading, query, worktreeId, worktreePath]

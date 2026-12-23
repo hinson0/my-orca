@@ -4,6 +4,7 @@ import type { OrchestrationAgentReference } from '../../../../../../shared/orche
 import { NativeChatFileReferencePill } from './NativeChatFileReferencePill'
 import { NativeChatSkillPill, skillLabel } from './NativeChatSkillPill'
 import { NativeChatImageReferencePill } from './NativeChatImageReferencePill'
+import { NativeChatSessionMentionPill } from './NativeChatSessionMentionPill'
 import { NativeChatBotMentionPill } from './NativeChatBotMentionPill'
 import { NativeChatPromptPillKeys } from './native-chat-prompt-pill-keys'
 import { formatNativeChatFileReference } from '../../../../../../shared/native-chat/input/composer/agent-image-paste'
@@ -12,6 +13,7 @@ import {
   FILE_REFERENCE_NODE,
   IMAGE_REFERENCE_NODE,
   SKILL_NODE,
+  SESSION_MENTION_NODE,
   promptLeafString,
   promptTextContent
 } from './native-chat-prompt-document-text'
@@ -84,12 +86,25 @@ export const NativeChatBotMention = Node.create({
   addNodeView: () => ReactNodeViewRenderer(NativeChatBotMentionPill)
 })
 
+const NativeChatSessionMention = Node.create({
+  name: SESSION_MENTION_NODE,
+  group: 'inline',
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes: () => ({ token: { default: '' } }),
+  addNodeView: () => ReactNodeViewRenderer(NativeChatSessionMentionPill),
+  renderText: ({ node }) => node.attrs.token,
+  renderHTML: ({ node }) => ['span', { 'data-native-chat-session-mention': '' }, node.attrs.token]
+})
+
 /** The composer's pill nodes, with the keys that delete and step over them in one press. */
 export const nativeChatPromptPills = [
   NativeChatSkill,
   NativeChatFileReference,
   NativeChatImageReference,
   NativeChatBotMention,
+  NativeChatSessionMention,
   NativeChatPromptPillKeys
 ]
 

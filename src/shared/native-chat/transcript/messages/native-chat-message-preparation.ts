@@ -5,6 +5,7 @@ import { getVerifiedNativeChatCommands } from '../../input/commands/native-chat-
 import { surfaceSkillInvocationUserTurns } from './native-chat-command-envelope'
 import { surfaceNativeChatCommandOutputs } from '../../tools/native-chat-command-output'
 import { normalizeImageTranscriptMessages } from '../images/native-chat-image-transcript-markers'
+import { restorePtySessionMessages } from '../../session-mention-transcript'
 import type { NativeChatMessage } from '../../native-chat-types'
 
 /** Surface skill invocation text and reporting-command output before noise filtering hides their harness envelopes. */
@@ -14,7 +15,7 @@ export function surfaceNativeChatHarnessTurns(
 ): NativeChatMessage[] {
   const commandNames = new Set(getVerifiedNativeChatCommands(agent).map((command) => command.name))
   return surfaceNativeChatCommandOutputs(
-    surfaceSkillInvocationUserTurns(messages, commandNames),
+    surfaceSkillInvocationUserTurns(restorePtySessionMessages(messages), commandNames),
     agent
   )
 }

@@ -8,6 +8,10 @@ import {
   botMentionLabel,
   botMentionTokens
 } from '../../../../shared/bots/bot-mention-context'
+import {
+  mayContainSessionMention,
+  sessionMentionsAt
+} from '../../../../shared/native-chat/session-mention'
 import { BOT_ADDRESS_PREFIX } from '../../../../shared/bot-roster'
 import {
   SLACK_MENTION_HREF,
@@ -28,7 +32,8 @@ export function withBoundBotMentions(
   if (names?.length) {
     return names
   }
-  return content.includes(`](${BOT_ADDRESS_PREFIX}`) ||
+  return mayContainSessionMention(content) ||
+    content.includes(`](${BOT_ADDRESS_PREFIX}`) ||
     content.includes(`](${BOT_CHAT_MENTION_PREFIX}`)
     ? NO_NAMES
     : null
@@ -86,12 +91,17 @@ function mentionNodes(value: string, names: readonly string[], everyone: boolean
 
 // `[Bot: <name>](bot:<id>)`, a bot picked in a workspace chat, parses as a link; it shows as its chip,
 // its name read from the source as the host reads it.
-function pickedBot(node: MarkdownNode, source: string): MarkdownNode | null {
+function pickedMention(node: MarkdownNode, source: string): MarkdownNode | null {
   const { start, end } = node.position ?? {}
   if (node.type !== 'link' || start?.offset === undefined || end?.offset === undefined) {
     return null
   }
-  const [token] = botMentionTokens(source.slice(start.offset, end.offset))
+  const link = source.slice(start.offset, end.offset)
+  const [session] = sessionMentionsAt(link)
+  if (session && session.start === 0 && session.end === link.length) {
+    return mentionNode(`@[${session.title}]`)
+  }
+  const [token] = botMentionTokens(link)
   if (!token) {
     return null
   }
@@ -125,7 +135,7 @@ function splitMentions(
     if (child.type === 'text' && child.value !== undefined && !child.data) {
       return mentionNodes(child.value, names, everyone)
     }
-    const bot = (slackMentions ? slackMention(child) : null) ?? pickedBot(child, source)
+    const bot = (slackMentions ? slackMention(child) : null) ?? pickedMention(child, source)
     if (bot) {
       return [bot]
     }

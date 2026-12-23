@@ -1,3 +1,4 @@
+import { warnSessionMentionFailure } from '../../../../../../../shared/native-chat/session-mention-lookup'
 import { sendRuntimePtyInputVerified } from '@/runtime/hosted-terminals/input/runtime-terminal-verified-input'
 import { enqueueNativeChatPtySend } from './native-chat-pty-send-queue'
 import {
@@ -17,25 +18,25 @@ export type NativeChatObservedWrite = {
 
 export function sendNativeChatObservedWrites(
   ptyId: string,
-  writes: readonly NativeChatObservedWrite[],
-  options: NativeChatSendOptions & { stopOnUnconfirmed?: boolean; settleDelayMs?: number }
+  initial: readonly NativeChatObservedWrite[],
+  options: NativeChatSendOptions & { stopOnUnconfirmed?: boolean; settleDelayMs?: number },
+  // Preparation may replace the prompt bytes but must preserve the delay schedule.
+  prepare?: () => Promise<readonly NativeChatObservedWrite[]>
 ) {
   // Dismiss answer cards only after provider acknowledgment.
   const writeOptions = {
     owner: options.owner,
     requireWriteSettlement: options.onDeliverySettled ? (true as const) : undefined
   }
-  // A cancelled paste is still recoverable until its Enter starts. Raw key sequences can submit immediately.
-  const submitIndex = Math.max(
-    0,
-    writes.findIndex((write) => write.afterPasteOf !== undefined)
-  )
+  let started = false
   return enqueueNativeChatPtySend(
     ptyId,
-    writes.reduce((total, write) => total + write.delayBeforeMs, 0) +
+    initial.reduce((total, write) => total + write.delayBeforeMs, 0) +
       clearConfirmDurationMs(options) +
       (options.settleDelayMs ?? 0),
     ({ isCancelled, delay, markSubmitted, markWriteStarted }) => {
+      let writes = initial
+      let submitIndex = 0
       let reportedUnconfirmed = false
       let acknowledged = true
       let lineWasEmpty = false
@@ -114,18 +115,58 @@ export function sendNativeChatObservedWrites(
           whenReady(write, send)
         }
       }
-      clearThenWrite(
-        ptyId,
-        options,
-        delay,
-        () => {
-          lineWasEmpty = readNativeChatInputLine(options.readInputLine) === ''
-          writeAt(0)
-        },
-        () => markSubmitted('not-submitted'),
-        isCancelled
-      )
+      const begin = (prepared: readonly NativeChatObservedWrite[]) => {
+        if (isCancelled()) {
+          return
+        }
+        started = true
+        writes = prepared
+        // A paste is recoverable until Enter starts. Raw key sequences can submit immediately.
+        submitIndex = Math.max(
+          0,
+          writes.findIndex((write) => write.afterPasteOf !== undefined)
+        )
+        clearThenWrite(
+          ptyId,
+          options,
+          delay,
+          () => {
+            lineWasEmpty = readNativeChatInputLine(options.readInputLine) === ''
+            writeAt(0)
+          },
+          () => markSubmitted('not-submitted'),
+          isCancelled
+        )
+      }
+      if (!prepare) {
+        begin(initial)
+        return
+      }
+      const prepareAndWrite = async () => {
+        try {
+          begin(await prepare())
+        } catch (error) {
+          if (isCancelled()) {
+            return
+          }
+          warnSessionMentionFailure(started ? 'start PTY write' : 'prepare PTY prompt', error)
+          markSubmitted(started ? 'uncertain' : 'not-submitted')
+          if (started) {
+            options.onWriteUnconfirmed?.()
+          } else {
+            options.onWriteRejected?.()
+          }
+          options.onDeliverySettled?.(false)
+        }
+      }
+      void prepareAndWrite()
     },
-    { onCancelUnsubmitted: () => clearUnsubmittedAgentInput(ptyId, options) }
+    {
+      onCancelUnsubmitted: () => {
+        if (started) {
+          clearUnsubmittedAgentInput(ptyId, options)
+        }
+      }
+    }
   )
 }

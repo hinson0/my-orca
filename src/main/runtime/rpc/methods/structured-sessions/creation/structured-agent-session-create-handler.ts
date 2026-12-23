@@ -15,6 +15,7 @@ import { agentSessionRefusalError } from '../../../../../../shared/agent-session
 import { agentSessionFingerprintConflict } from '../../../../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
 import { AGENT_SESSION_CREATE_MESSAGE_RUNTIME_CAPABILITY } from '../../../../../../shared/agent-session/lifecycle/operations/agent-session-create-capabilities'
 import type { RpcContext } from '../../../core'
+import { typedByOf } from '../../../callers/rpc-caller-typed-by'
 import { isPersonRpcCaller } from '../../../callers/rpc-caller-identity'
 import {
   ensureStructuredHostInstalled as ensureHostInstalled,
@@ -119,6 +120,8 @@ async function resolveAndCommitStructuredAgentSessionCreate(
       if (conflict) {
         return { refusal: conflict }
       }
+      const first = params.firstMessage
+      const typedBy = first && typedByOf(ctx)
       return prepareStructuredAgentSessionCreateForWorktree({
         runtime: ctx.runtime,
         seedSource:
@@ -137,7 +140,7 @@ async function resolveAndCommitStructuredAgentSessionCreate(
         ...(params.tabId ? { tabId: params.tabId } : {}),
         ...(params.optionsMode ? { optionsMode: params.optionsMode } : {}),
         ...(params.options ? { options: params.options } : {}),
-        ...(params.firstMessage ? { firstMessage: params.firstMessage } : {}),
+        firstMessage: first && typedBy ? { ...first, body: { ...first.body, typedBy } } : first,
         atRest: Boolean(
           params.forkFrom ||
           params.firstMessage ||
