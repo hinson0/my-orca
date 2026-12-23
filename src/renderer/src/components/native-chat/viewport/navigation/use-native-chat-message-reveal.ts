@@ -3,12 +3,27 @@ import {
   useNativeChatMessageRevealAnswer,
   type NativeChatRevealMessage
 } from '../../composer/reply/native-chat-reply-context'
-import { nativeChatSlotIndexOf } from '../../conversation/slots/native-chat-transcript-slot-selection'
+import {
+  nativeChatSlotIndexOf,
+  nativeChatSlotKeyAt
+} from '../../conversation/slots/native-chat-transcript-slot-selection'
 import type { NativeChatTranscriptSlot } from '../../conversation/slots/native-chat-transcript-slots'
 
-/** Answers a composer's "show the original" from the transcript. Any loaded message, not only a
- *  rail prompt: the window keeps its slot drawn until the jump lands. One that isn't loaded is
- *  unavailable. */
+/** A waiting message's drawn row: those rows sit after the window, unindexed. */
+export function waitingRowOf(
+  container: HTMLElement | null,
+  waitingSlots: readonly NativeChatTranscriptSlot[],
+  messageId: string
+): HTMLElement | null {
+  const index = waitingSlots.findIndex(
+    (_, at) => nativeChatSlotKeyAt(waitingSlots, at) === messageId
+  )
+  return index === -1
+    ? null
+    : (container?.querySelector<HTMLElement>(`[data-native-chat-waiting-index="${index}"]`) ?? null)
+}
+
+/** Answers a composer's "show the original" from the transcript. Only persistent anchors page beyond the loaded reply slots. */
 export function useNativeChatMessageReveal({
   slots,
   scrollRef,
@@ -18,10 +33,14 @@ export function useNativeChatMessageReveal({
   slots: readonly NativeChatTranscriptSlot[]
   scrollRef: React.RefObject<HTMLDivElement | null>
   subagentId: string | null
-  jumpToMessage: (messageId: string) => void
+  jumpToMessage: (messageId: string, settled?: NativeChatRevealMessage['onHistorySettled']) => void
 }): void {
   const revealMessage = useCallback(
-    ({ messageId }: NativeChatRevealMessage, probe: boolean): string | null => {
+    ({ messageId, onHistorySettled }: NativeChatRevealMessage, probe: boolean): string | null => {
+      if (!probe && messageId && onHistorySettled) {
+        jumpToMessage(messageId, onHistorySettled)
+        return messageId
+      }
       if (!messageId || nativeChatSlotIndexOf(slots, messageId) < 0) {
         return null
       }

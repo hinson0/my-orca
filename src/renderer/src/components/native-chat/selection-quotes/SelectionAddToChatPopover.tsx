@@ -18,11 +18,11 @@ type QuoteRequest = QuotableSelection & {
 export type QuotableSelection = {
   text: string
   range: Range
-  /** A prepared action specific to this span; null leaves only Side Chat. */
+  /** Undefined uses onAdd, a function replaces it, null hides Add (and the bar without Side Chat). */
   addAction?: (() => void) | null
 }
 
-/** Offers "Add to chat" beside a settled selection inside `rootRef` that `readQuotable` accepts. */
+/** Offers the actions available for a settled selection. */
 export function SelectionAddToChatPopover({
   rootRef,
   enabled,
@@ -109,7 +109,9 @@ export function SelectionAddToChatPopover({
           anchor: {
             getBoundingClientRect: () => {
               const now = range.getBoundingClientRect()
-              return new DOMRect(now.left + dx, now.top + dy)
+              // A zero-width anchor at a scroller edge is considered entirely clipped.
+              const x = now.left + dx
+              return new DOMRect(x - 8, now.top + dy, 16, 1)
             },
             // Why: lets the popover follow the text's scroller, and hide once it is clipped.
             contextElement: range.startContainer.parentElement ?? undefined

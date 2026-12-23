@@ -25,6 +25,11 @@ export function sendNativeChatObservedWrites(
     owner: options.owner,
     requireWriteSettlement: options.onDeliverySettled ? (true as const) : undefined
   }
+  // A cancelled paste is still recoverable until its Enter starts. Raw key sequences can submit immediately.
+  const submitIndex = Math.max(
+    0,
+    writes.findIndex((write) => write.afterPasteOf !== undefined)
+  )
   return enqueueNativeChatPtySend(
     ptyId,
     writes.reduce((total, write) => total + write.delayBeforeMs, 0) +
@@ -65,7 +70,9 @@ export function sendNativeChatObservedWrites(
           if (isCancelled()) {
             return
           }
-          markWriteStarted()
+          if (index === submitIndex) {
+            markWriteStarted()
+          }
           void sendRuntimePtyInputVerified(ptyId, write.data, 'driving', {
             ...writeOptions,
             isCancelled,

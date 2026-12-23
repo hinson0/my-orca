@@ -30,7 +30,7 @@ export function readAnnotationAnchor(range: Range): AnnotationAnchor | null {
 
 type Editor = {
   scopeKey: string
-  annotations: readonly InlineAnnotation[]
+  pins: readonly (AnnotationAnchor & { id?: string })[]
   create: (anchor: AnnotationAnchor) => void
   openCard: (id: string, card: HTMLElement) => void
   openPin: (id: string) => void
@@ -43,7 +43,22 @@ export function useAnnotationEditor(): Editor | null {
 }
 
 type Request = { anchor: AnnotationAnchor } | { id: string; card?: HTMLElement }
-const pendingId = 'pending'
+export const annotationPinRanges = new WeakMap<HTMLElement, Range>()
+
+function revealPin(pin: HTMLElement): void {
+  const range = annotationPinRanges.get(pin)
+  const code = range?.startContainer.parentElement?.closest<HTMLElement>(
+    '[data-native-chat-code-content]'
+  )
+  const line = range?.getClientRects()[0]
+  if (code && line && code.scrollWidth > code.clientWidth) {
+    const bounds = code.getBoundingClientRect()
+    if (line.left < bounds.left || line.right > bounds.right) {
+      code.scrollLeft += line.left - bounds.left - Math.max(0, (code.clientWidth - line.width) / 2)
+    }
+  }
+  pin.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+}
 
 export function AnnotationProvider({
   rootRef,
@@ -63,36 +78,28 @@ export function AnnotationProvider({
   const editor = useMemo<Editor>(
     () => ({
       scopeKey,
-      annotations:
-        request && 'anchor' in request
-          ? [...saved, { ...request.anchor, id: pendingId, comment: '' }]
-          : saved,
+      pins: request && 'anchor' in request ? [...saved, request.anchor] : saved,
       create: (anchor) => {
         rootRef.current?.ownerDocument.getSelection()?.removeAllRanges()
         setRequest({ anchor })
       },
-      openPin: (id) => {
-        if (id !== pendingId) {
-          setRequest({ id })
-        }
-      },
+      openPin: (id) => setRequest({ id }),
       openCard: (id, card) => setRequest({ id, card })
     }),
     [scopeKey, saved, request, rootRef]
   )
   const selected =
-    request &&
-    editor.annotations.find((item) => item.id === ('id' in request ? request.id : pendingId))
+    request && ('anchor' in request ? request.anchor : saved.find((item) => item.id === request.id))
   return (
     <EditorContext value={editor}>
       {children}
       {isVisible && selected && request && (
         <RevealAnnotation
-          key={selected.id}
+          key={'id' in request ? request.id : ''}
           rootRef={rootRef}
           scopeKey={scopeKey}
           annotation={selected}
-          request={request}
+          card={'card' in request ? request.card : undefined}
           close={close}
         />
       )}
@@ -104,18 +111,18 @@ function RevealAnnotation({
   rootRef,
   scopeKey,
   annotation,
-  request,
+  card,
   close
 }: {
   rootRef: RefObject<HTMLElement | null>
   scopeKey: string
-  annotation: InlineAnnotation
-  request: Request
+  annotation: InlineAnnotation | AnnotationAnchor
+  card?: HTMLElement
   close: () => void
 }): React.JSX.Element | null {
   const [target, setTarget] = useState<HTMLElement | null>(null)
-  const { id, messageId } = annotation
-  const card = 'card' in request ? request.card : undefined
+  const { messageId } = annotation
+  const id = 'id' in annotation ? annotation.id : ''
   useLayoutEffect(() => {
     const root = rootRef.current
     if (!root) {
@@ -124,33 +131,47 @@ function RevealAnnotation({
     }
     const findPin = () =>
       root.querySelector<HTMLElement>(`[data-annotation-id="${CSS.escape(id)}"]:not([hidden])`)
-    // The virtualizer may remount the row again after its first measurement.
-    const jumping =
-      card && !findPin() && requestNativeChatMessageReveal(card, { messageId }, { probe: false })
-    let remaining = jumping ? 60 : 1
+    let active = true
     let frame = 0
+    let remaining = 60
     const land = (): void => {
       const pin = findPin()
       if (!pin && --remaining > 0) {
         frame = requestAnimationFrame(land)
         return
       }
-      if (card && pin) {
-        pin.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
-      }
-      const destination = pin ?? card
-      if (destination) {
-        setTarget(destination)
+      if (pin) {
+        revealPin(pin)
+        setTarget(pin)
+      } else if (card?.isConnected) {
+        setTarget(card)
       } else {
         close()
       }
     }
-    if (jumping) {
-      frame = requestAnimationFrame(land)
-    } else {
+    if (!card || findPin()) {
       land()
+    } else {
+      const onHistorySettled = (landed: boolean): void => {
+        if (!active) {
+          return
+        }
+        if (landed) {
+          frame = requestAnimationFrame(land)
+        } else {
+          setTarget(card)
+        }
+      }
+      if (
+        !requestNativeChatMessageReveal(card, { messageId, onHistorySettled }, { probe: false })
+      ) {
+        setTarget(card)
+      }
     }
-    return () => cancelAnimationFrame(frame)
+    return () => {
+      active = false
+      cancelAnimationFrame(frame)
+    }
   }, [rootRef, card, id, messageId, close])
 
   useLayoutEffect(() => {
@@ -174,7 +195,6 @@ function RevealAnnotation({
     <AnnotationBubble
       scopeKey={scopeKey}
       annotation={annotation}
-      editing={'id' in request}
       target={target}
       fallback={target === card}
       close={close}

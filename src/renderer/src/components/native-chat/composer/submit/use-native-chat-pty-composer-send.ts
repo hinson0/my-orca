@@ -148,7 +148,7 @@ export function useNativeChatPtyComposerSend(args: {
               ...launchSendOptions,
               onWriteRejected: () => {
                 rejected = true
-                if (pendingId) {
+                if (pendingId && !carried?.length) {
                   args.optimisticSendOutcome?.reject(pendingId)
                 }
               },
@@ -212,26 +212,33 @@ export function useNativeChatPtyComposerSend(args: {
       })
       args.onSubmitted?.()
       if (!retry) {
-        // A shown message returns as "not sent → Edit" with its quote; without one, nothing returns
-        // the text, so a rejected write at least puts the reply back.
-        if (settleNativeChatReplySend(args.draftScopeKey, reply?.id) && reply && !pendingId) {
-          const takenAt = nativeChatReplyCustody(args.draftScopeKey)
+        // Plain messages retry from their echo. Annotated messages return to the editable draft.
+        const tookReply = settleNativeChatReplySend(args.draftScopeKey, reply?.id)
+        const takenAt = tookReply && reply ? nativeChatReplyCustody(args.draftScopeKey) : undefined
+        const submission = carried?.length
+          ? captureNativeChatComposerSubmission(args.draftScopeKey)
+          : undefined
+        if (submission) {
+          takeSubmittedAnnotations(submission, carried)
+        }
+        if (submission || (reply && !pendingId)) {
           void pendingHandle?.outcome?.then((outcome) => {
-            if (outcome === 'not-submitted') {
+            const restore = rejected || outcome === 'not-submitted'
+            if (submission) {
+              finishNativeChatComposerSubmission(args.draftScopeKey, submission, restore)
+              if (restore) {
+                if (pendingId) {
+                  args.optimisticSendOutcome?.cancel(pendingId)
+                }
+                args.setNotice(
+                  translate('components.native-chat.messageNotSent', 'Message not sent')
+                )
+              }
+            }
+            if (restore && reply && takenAt !== undefined) {
               restoreNativeChatReplyTarget(args.draftScopeKey, reply, takenAt)
             }
           })
-        }
-        if (carried?.length) {
-          const submission = captureNativeChatComposerSubmission(args.draftScopeKey)
-          takeSubmittedAnnotations(submission, carried)
-          void Promise.resolve(pendingHandle?.outcome).then((outcome) =>
-            finishNativeChatComposerSubmission(
-              args.draftScopeKey,
-              submission,
-              rejected || outcome === 'not-submitted'
-            )
-          )
         }
         args.setDraft('')
         args.setCaret(0)

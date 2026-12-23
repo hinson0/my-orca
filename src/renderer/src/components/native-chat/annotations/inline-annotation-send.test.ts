@@ -3,11 +3,17 @@ import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { clearNativeChatComposerDraftsForTests } from '../drafts/native-chat-draft-reset'
 import { hydrateNativeChatComposerDrafts } from '../drafts/native-chat-composer-draft-load'
-import { readNativeChatComposerDraft } from '../drafts/native-chat-composer-draft-store'
+import {
+  readNativeChatComposerDraft,
+  updateNativeChatComposerDraft
+} from '../drafts/native-chat-composer-draft-store'
 import { useNativeChatDraft } from '../drafts/use-native-chat-draft'
 import { useNativeChatStructuredComposerSend } from '../composer/submit/use-native-chat-structured-composer-send'
 import type { NativeChatStructuredComposerTransport } from '../composer/submit/native-chat-structured-composer-transport'
+import type { NativeChatSendHandle } from '../session/terminal/send/native-chat-runtime-send'
 import { useNativeChatPtyComposerSend } from '../composer/submit/use-native-chat-pty-composer-send'
+import { takeStructuredAgentSessionSendSlot } from '../session/structured/delivery/structured-agent-session-send-slot'
+import { handBackRefused } from '../session/structured/delivery/structured-agent-session-send-runtime'
 import { addInlineAnnotation } from './use-inline-annotations'
 
 afterEach(() => {
@@ -18,7 +24,8 @@ afterEach(() => {
 
 it('restores an annotation-only send refused after hand-off, keeping newer feedback for the retry', async () => {
   await hydrateNativeChatComposerDrafts()
-  const scope = 'review'
+  const scope = 'agent-session:review'
+  let pendingSlot: ReturnType<typeof takeStructuredAgentSessionSendSlot>
   const anchor = { messageId: 'one', quote: 'A\nB', startOffset: 0, endOffset: 3 }
   addInlineAnnotation(scope, anchor, 'revise')
   const sent: string[] = []
@@ -37,9 +44,13 @@ it('restores an annotation-only send refused after hand-off, keeping newer feedb
     capturePresentation: () => () => true,
     onError: vi.fn(),
     dispatchCommand: async () => ({ handled: false, accepted: false, error: null }),
-    send(text) {
+    send(text, _, request) {
       sent.push(text)
-      return sent.length === 1 ? admission.promise : true
+      if (sent.length === 1) {
+        return admission.promise
+      }
+      pendingSlot = takeStructuredAgentSessionSendSlot({ ...request, text, sessionId: 'review' })
+      return !!pendingSlot
     }
   }
   const { result } = renderHook(() => {
@@ -79,48 +90,135 @@ it('restores an annotation-only send refused after hand-off, keeping newer feedb
   expect(sent[1]).toBe('1.\n> A\n> B\nrevise\n\n2.\n> XYZ\nsimplify\n\n  please\nnow  ')
   expect(readNativeChatComposerDraft(scope).annotations).toBeUndefined()
   expect(readNativeChatComposerDraft(scope).text).toBe('')
+  await act(async () => {
+    addInlineAnnotation(scope, { ...anchor, messageId: 'three' }, 'later')
+    handBackRefused(pendingSlot!, { kind: 'refused', code: 'agent_session_conflict' })
+  })
+  expect(readNativeChatComposerDraft(scope)).toMatchObject({
+    text: '  please\nnow  ',
+    annotations: [
+      { ...anchor, comment: 'revise' },
+      { messageId: 'two', comment: 'simplify' },
+      { messageId: 'three', comment: 'later' }
+    ]
+  })
 })
 
+const terminal = vi.hoisted(() => vi.fn(async (_pty: string, _data: string) => true))
 vi.mock('@/runtime/hosted-terminals/input/runtime-terminal-verified-input', () => ({
-  sendRuntimePtyInputVerified: async () => false
+  sendRuntimePtyInputVerified: terminal
 }))
 vi.mock('@/runtime/hosted-terminals/input/runtime-terminal-input-send', () => ({
   sendRuntimePtyInput: () => {}
 }))
 
-it('puts annotations back after the terminal refuses a write', async () => {
+async function terminalComposer() {
+  terminal.mockClear()
   await hydrateNativeChatComposerDrafts()
   const scope = 'pane:review'
   addInlineAnnotation(scope, { messageId: 'a', startOffset: 0, endOffset: 1, quote: 'A' }, 'check')
-  let settled: Promise<void> | undefined
-  const { result } = renderHook(() =>
-    useNativeChatPtyComposerSend({
-      agent: 'codex',
-      draft: '',
+  let handle!: NativeChatSendHandle
+  const echoes = new Set<string>()
+  const notices: (string | null)[] = []
+  const { result } = renderHook(() => {
+    const { draft, setDraft } = useNativeChatDraft(scope, () => false)
+    return useNativeChatPtyComposerSend({
+      agent: 'claude',
+      draft,
+      onOptimisticSend: (text) => {
+        echoes.add(text)
+        return text
+      },
+      optimisticSendOutcome: {
+        cancel: (id) => echoes.delete(id),
+        reject: () => {},
+        holdUnconfirmed: () => {}
+      },
       draftScopeKey: scope,
       imageAttachments: [],
       disabled: false,
       isDispatchingSessionOption: false,
       launchDraftResolved: true,
       resolveTarget: () => ({ ptyId: 'test-pty' }),
-      readTerminalDraft: () => '',
+      readTerminalDraft: () =>
+        !terminal.mock.calls.length || terminal.mock.calls.at(-1)?.[1] === '\r' ? '' : null,
       classifySend: () => 'chat',
       sessionOptionsSurface: null,
       terminalTabId: 'test',
-      trackPendingSend: (handle) => {
-        settled = handle.settled
+      trackPendingSend: (pending) => {
+        handle = pending
       },
-      setDraft: () => {},
+      setDraft,
       setCaret: () => {},
       clearSkillOrigin: () => {},
       clearImageAttachments: () => {},
-      setNotice: () => {}
+      setNotice: (notice) => notices.push(notice)
     })
-  )
-  await act(async () => {
-    expect(result.current()).toBe(true)
-    expect(readNativeChatComposerDraft(scope).annotations).toBeUndefined()
-    await settled
   })
-  expect(readNativeChatComposerDraft(scope).annotations?.[0].comment).toBe('check')
+  return {
+    echoes,
+    notices,
+    send: async (retry?: { text: string }, cancel = false) => {
+      await act(async () => {
+        expect(result.current(retry)).toBe(true)
+        if (cancel) {
+          handle.cancel()
+        }
+        await handle.settled
+      })
+    },
+    scope
+  }
+}
+
+it.each(['rejected', 'cancelled'] as const)(
+  'returns only one retryable copy when %s before Enter',
+  async (reason) => {
+    const { scope, send, echoes, notices } = await terminalComposer()
+    terminal.mockResolvedValueOnce(reason === 'cancelled')
+    await send(undefined, reason === 'cancelled')
+    expect(terminal.mock.calls.map(([, data]) => data)).toEqual([
+      '\x1b[200~1.\r> A\rcheck\x1b[201~'
+    ])
+    expect(readNativeChatComposerDraft(scope).annotations?.[0].comment).toBe('check')
+    expect(echoes.size).toBe(0)
+    expect(notices.at(-1)).toBeTruthy()
+  }
+)
+
+it('sends annotations in order and keeps new ones out of a retry', async () => {
+  const { scope, send } = await terminalComposer()
+  act(() => {
+    addInlineAnnotation(
+      scope,
+      { messageId: 'b', quote: 'B', startOffset: 0, endOffset: 1 },
+      'second'
+    )
+    updateNativeChatComposerDraft(scope, { text: 'body' }, 'immediate')
+  })
+  await send()
+  expect(readNativeChatComposerDraft(scope).annotations).toBeUndefined()
+  expect(readNativeChatComposerDraft(scope).text).toBe('')
+  act(() =>
+    addInlineAnnotation(
+      scope,
+      { messageId: 'c', quote: 'C', startOffset: 0, endOffset: 1 },
+      'later'
+    )
+  )
+  await send({ text: 'old' })
+  expect(readNativeChatComposerDraft(scope).annotations?.[0].comment).toBe('later')
+  expect(terminal.mock.calls.map(([, data]) => data)).toEqual([
+    '\x1b[200~1.\r> A\rcheck\r\r2.\r> B\rsecond\r\rbody\x1b[201~',
+    '\r',
+    'old',
+    '\r'
+  ])
+})
+
+it('does not restore the draft after a lost Enter acknowledgment', async () => {
+  const { scope, send } = await terminalComposer()
+  terminal.mockResolvedValueOnce(true).mockRejectedValueOnce(new Error('lost reply'))
+  await send()
+  expect(readNativeChatComposerDraft(scope).annotations).toBeUndefined()
 })

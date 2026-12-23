@@ -5,7 +5,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { useTranslate } from '@/i18n/use-translate'
-import type { InlineAnnotation } from './inline-annotation'
+import type { AnnotationAnchor, InlineAnnotation } from './inline-annotation'
 import {
   addInlineAnnotation,
   editInlineAnnotation,
@@ -15,20 +15,19 @@ import {
 export function AnnotationBubble({
   scopeKey,
   annotation,
-  editing,
   target,
   fallback,
   close
 }: {
   scopeKey: string
-  annotation: InlineAnnotation
-  editing: boolean
+  annotation: InlineAnnotation | AnnotationAnchor
   target: HTMLElement
   fallback: boolean
   close: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const [comment, setComment] = useState(annotation.comment)
+  const editing = 'id' in annotation
+  const [comment, setComment] = useState(editing ? annotation.comment : '')
   const save = t('components.native-chat.annotation.save', 'Save')
   const remove = t('components.native-chat.annotation.delete', 'Delete annotation')
   const prompt = t('components.native-chat.annotation.prompt', 'Add a comment…')

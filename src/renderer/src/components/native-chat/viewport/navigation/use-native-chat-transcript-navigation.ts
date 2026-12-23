@@ -20,7 +20,7 @@ import type { NativeChatTranscriptSlot } from '../../conversation/slots/native-c
 import { nativeChatRailJumpStep, useNativeChatHistoryJump } from './use-native-chat-history-jump'
 import { useNativeChatRailJumpLanding } from './use-native-chat-rail-jump-landing'
 import { useNativeChatBotLinkJump } from './use-native-chat-bot-link-jump'
-import { useNativeChatMessageReveal } from './use-native-chat-message-reveal'
+import { useNativeChatMessageReveal, waitingRowOf } from './use-native-chat-message-reveal'
 import { useNativeChatReadingPosition } from './use-native-chat-reading-position'
 import type { NativeChatAlignEdge } from '../virtualization/use-native-chat-viewport-align'
 
@@ -28,20 +28,6 @@ import type { NativeChatNavigationRequest } from './use-native-chat-navigation-r
 
 export { useNativeChatNavigationRequest } from './use-native-chat-navigation-request'
 export type { NativeChatNavigationRequest } from './use-native-chat-navigation-request'
-
-/** A waiting message's drawn row: those rows sit after the window, unindexed. */
-function waitingRowOf(
-  container: HTMLElement | null,
-  waitingSlots: readonly NativeChatTranscriptSlot[],
-  messageId: string
-): HTMLElement | null {
-  const index = waitingSlots.findIndex(
-    (_, at) => nativeChatSlotKeyAt(waitingSlots, at) === messageId
-  )
-  return index === -1
-    ? null
-    : (container?.querySelector<HTMLElement>(`[data-native-chat-waiting-index="${index}"]`) ?? null)
-}
 
 export function useNativeChatNavigation({
   request,
@@ -281,12 +267,31 @@ export function useNativeChatNavigation({
     scrollToBottom()
   }, [beginNavigation, returnToLive, scrollToBottom])
   const jumpToMessage = useCallback(
-    (messageId: string) => {
+    (messageId: string, settled?: (landed: boolean) => void) => {
       beginNavigation()
       readerLeavesEnd()
-      issue({ kind: 'rail', messageId, requestId: nextRequestId() })
+      if (!settled) {
+        issue({ kind: 'rail', messageId, requestId: nextRequestId() })
+        return
+      }
+      // Leave room above the first line for the pin and its editor during virtualizer alignment.
+      const offset = -(scrollRef.current?.clientHeight ?? 0) / 3
+      startHistoryJump({ kind: 'item', id: messageId, offset }, (result) => {
+        if (result !== 'landed' && result !== 'aborted') {
+          releaseHistory()
+        }
+        settled(result === 'landed')
+      })
     },
-    [beginNavigation, issue, nextRequestId, readerLeavesEnd]
+    [
+      beginNavigation,
+      issue,
+      nextRequestId,
+      readerLeavesEnd,
+      startHistoryJump,
+      releaseHistory,
+      scrollRef
+    ]
   )
   useNativeChatMessageReveal({ slots, scrollRef, subagentId, jumpToMessage })
   useNativeChatRailJumpLanding({

@@ -42,6 +42,8 @@ export function announceNativeChatMessagesChanged(from: Element | null): void {
 /** The message a live reply answers. */
 export type NativeChatRevealMessage = {
   messageId: string
+  /** For persistent anchors, page through history before waiting for the row to mount. */
+  onHistorySettled?: (landed: boolean) => void
 }
 type RevealMessageDetail = {
   message: NativeChatRevealMessage
@@ -65,7 +67,7 @@ export function requestNativeChatMessageReveal(
   }
   const detail: RevealMessageDetail = { message, probe: options.probe, found: null }
   root.dispatchEvent(new CustomEvent(REVEAL_MESSAGE_EVENT, { detail }))
-  if (detail.found && !options.probe) {
+  if (detail.found && !options.probe && !message.onHistorySettled) {
     revealSequence += 1
     latestReveal.set(root, revealSequence)
     markNativeChatRevealedMessage(root, detail.found, options.focus === true, revealSequence)

@@ -137,6 +137,7 @@ export function useStructuredAgentSessionSends(args: {
         attachments,
         ...(request?.prepareAttachments ? { prepareAttachments: request.prepareAttachments } : {}),
         ...(request?.callerKeepsText ? { callerKeepsText: request.callerKeepsText } : {}),
+        ...(request?.annotatedDraft && { annotatedDraft: request.annotatedDraft }),
         ...(request?.replyCustody ? { replyCustody: request.replyCustody } : {}),
         ...(request?.usageLimitContinuationOfTurnItemId
           ? { usageLimitContinuationOfTurnItemId: request.usageLimitContinuationOfTurnItemId }

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { rebasePaneDraft } from '../drafts/native-chat-pane-draft-rebase'
 import { afterEach, expect, it } from 'vitest'
 import { hydrateNativeChatComposerDrafts } from '../drafts/native-chat-composer-draft-load'
 import { nativeChatComposerDraftWritesSettled } from '../drafts/native-chat-composer-draft-persistence'
@@ -47,4 +48,16 @@ it('persists only valid annotations, even with no text, and clears only the chos
   await restart()
   expect(readNativeChatComposerDraft('a').annotations).toBeUndefined()
   expect(readNativeChatComposerDraft('b').annotations?.[0].comment).toBe('other')
+})
+
+it('rebases an annotation edit and deletion over a concurrent addition without a text body', () => {
+  const a = { ...anchor, id: 'a', comment: 'drop' }
+  const b = { ...anchor, id: 'b', comment: 'old' }
+  const c = { ...anchor, id: 'c', comment: 'other' }
+  const updated = { ...b, comment: 'revised' }
+  const base = { text: '', images: [], annotations: [a, b], savedAt: 1 }
+  expect(
+    rebasePaneDraft(base, { ...base, annotations: [updated] }, { ...base, annotations: [a, b, c] })
+      ?.annotations
+  ).toEqual([updated, c])
 })

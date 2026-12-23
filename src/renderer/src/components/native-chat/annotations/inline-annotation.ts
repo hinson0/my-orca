@@ -1,20 +1,42 @@
+import { serializeVisibleRangeText } from '../../../../../shared/markdown/markdown-math-selection'
+import { formatNativeChatQuote } from '../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
+import {
+  createStyleCaches,
+  isHiddenLeaf,
+  isSelectableElement,
+  enclosingClosedDetailsBody
+} from '../../../../../shared/native-chat/input/quotes/selection-dom-visibility'
+
 export type AnnotationAnchor = {
   messageId: string
   startOffset: number
   endOffset: number
   quote: string
+  /** Text nodes alone omit the visible separators between blocks and cells. */
+  anchorText?: string
 }
 
 export type InlineAnnotation = AnnotationAnchor & { id: string; comment: string }
 
-const ignored = '[data-native-chat-secret], [data-annotation-ignore], button, [aria-hidden=true]'
+const ignored =
+  '[data-native-chat-secret], [data-annotation-ignore], button, [aria-hidden=true], .sr-only, .select-none, svg'
 
-function annotationText(root: HTMLElement) {
+export function indexAnnotationText(root: HTMLElement) {
+  const styles = createStyleCaches()
   const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   const spans: { node: Text; start: number; end: number }[] = []
   let text = ''
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (node instanceof Text && node.length && !node.parentElement?.closest(ignored)) {
+    const parent = node.parentElement
+    if (
+      node instanceof Text &&
+      node.length &&
+      parent &&
+      !parent.closest(ignored) &&
+      !isHiddenLeaf(parent, styles) &&
+      isSelectableElement(parent, styles) &&
+      !enclosingClosedDetailsBody(node, styles)
+    ) {
       const start = text.length
       text += node.data
       spans.push({ node, start, end: text.length })
@@ -31,7 +53,7 @@ export function captureAnnotationAnchor(
   if (range.collapsed || !root.contains(range.commonAncestorContainer)) {
     return null
   }
-  const { text, spans } = annotationText(root)
+  const { text, spans } = indexAnnotationText(root)
   const selected = spans.filter(({ node }) => range.intersectsNode(node))
   const first = selected[0]
   const last = selected.at(-1)
@@ -40,20 +62,24 @@ export function captureAnnotationAnchor(
   }
   const startOffset = first.start + (range.startContainer === first.node ? range.startOffset : 0)
   const endOffset = range.endContainer === last.node ? last.start + range.endOffset : last.end
-  const quote = text.slice(startOffset, endOffset)
-  return quote.trim() ? { messageId, quote, startOffset, endOffset } : null
+  const anchorText = text.slice(startOffset, endOffset)
+  const quote = serializeVisibleRangeText(range, root)
+  return quote.trim() && anchorText
+    ? { messageId, quote, startOffset, endOffset, ...(anchorText !== quote && { anchorText }) }
+    : null
 }
 
 export function resolveAnnotationRange(
   root: HTMLElement,
   messageId: string,
-  anchor: AnnotationAnchor
+  anchor: AnnotationAnchor,
+  index = indexAnnotationText(root)
 ): Range | null {
   if (messageId !== anchor.messageId || !anchor.quote.trim()) {
     return null
   }
-  const { text, spans } = annotationText(root)
-  const { quote } = anchor
+  const { text, spans } = index
+  const quote = anchor.anchorText ?? anchor.quote
   let start = anchor.startOffset
   if (text.slice(start, anchor.endOffset) !== quote) {
     start = text.indexOf(quote)
@@ -80,7 +106,7 @@ export function parseInlineAnnotations(value: unknown): InlineAnnotation[] {
       if (!item || typeof item !== 'object') {
         continue
       }
-      const { id, messageId, quote, startOffset, endOffset, comment } = item
+      const { id, messageId, quote, anchorText = quote, startOffset, endOffset, comment } = item
       if (
         typeof id === 'string' &&
         id &&
@@ -93,12 +119,15 @@ export function parseInlineAnnotations(value: unknown): InlineAnnotation[] {
         Number.isSafeInteger(startOffset) &&
         startOffset >= 0 &&
         Number.isSafeInteger(endOffset) &&
-        endOffset === startOffset + quote.length
+        typeof anchorText === 'string' &&
+        anchorText.length > 0 &&
+        endOffset === startOffset + anchorText.length
       ) {
         annotations.set(id, {
           id,
           messageId,
           quote,
+          ...(anchorText !== quote && { anchorText }),
           startOffset,
           endOffset,
           comment: comment.trim()
@@ -117,7 +146,8 @@ export function withInlineAnnotations(
     return text
   }
   const parts = annotations.map(
-    ({ quote, comment }, index) => `${index + 1}.\n> ${quote.replaceAll('\n', '\n> ')}\n${comment}`
+    ({ quote, comment }, index) =>
+      `${index + 1}.\n${formatNativeChatQuote(quote).trimEnd()}\n${comment}`
   )
   if (text.trim()) {
     parts.push(text)

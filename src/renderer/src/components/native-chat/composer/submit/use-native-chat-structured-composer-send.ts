@@ -193,8 +193,7 @@ export function useNativeChatStructuredComposerSend({
       let transferred = false
       const consume = () => {
         // A round trip may outlast edits in any composer for this conversation; remove only the submitted content.
-        const submitted = submission.draft
-        if (!submitted || consumed) {
+        if (!submission.draft || consumed) {
           return
         }
         consumed = true
@@ -206,7 +205,7 @@ export function useNativeChatStructuredComposerSend({
         }
         const left = nativeChatComposerDraftLeftAfterSend(
           readNativeChatComposerDraft(draftScopeKey),
-          submitted
+          submission.draft
         )
         if (!left) {
           return
@@ -255,6 +254,7 @@ export function useNativeChatStructuredComposerSend({
         promptSkillRefs(submission.draft?.document),
         {
           ...intent,
+          ...(annotations?.length && { annotatedDraft: submitted }),
           ...(interactionPrefix ? { interactionModeCommand: interactionPrefix.token } : {}),
           ...(targetSelection ? { targetSelection } : {}),
           ...(stagedInput && {

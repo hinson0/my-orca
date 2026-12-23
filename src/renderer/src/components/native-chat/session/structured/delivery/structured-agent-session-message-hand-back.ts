@@ -11,6 +11,7 @@ import {
 } from '../../../../../../../shared/native-chat/attachments/native-chat-text-attachment-references'
 import type { AgentJournalMessageItem } from '../../../../../../../shared/agent-session/journal/agent-session-journal-types'
 import type {
+  NativeChatComposerDraft,
   NativeChatComposerDraftImage,
   NativeChatComposerDraftOwner
 } from '../../../drafts/native-chat-composer-draft-storage'
@@ -107,7 +108,8 @@ export function returnMessageToComposer(
    *  (a message from an earlier session), where the strip returns unless the box holds another reply. */
   replyCustody?: number | null,
   /** For a chat whose tab may be gone, so its workspace's removal still finds the draft. */
-  owner?: NativeChatComposerDraftOwner
+  owner?: NativeChatComposerDraftOwner,
+  annotatedDraft?: NativeChatComposerDraft
 ): boolean {
   // Its `[Image #k]` markers become chips for its k-th image, by the ids its images get below.
   const imageIds = blocks.flatMap((block, index) =>
@@ -137,6 +139,24 @@ export function returnMessageToComposer(
     reply !== null &&
     replyCustody !== null &&
     restoreNativeChatReplyTarget(composerScopeKey, reply, replyCustody)
+  // The packed prompt cannot recover annotation IDs, offsets, or the original editor document.
+  if (annotatedDraft) {
+    const draftImages = annotatedDraft.images.map((image, index) =>
+      images[index]?.unavailableName ? unavailableNativeChatComposerDraftImage(image) : image
+    )
+    const quote = reply && !restored ? sent.slice(0, sent.length - rest.length) : ''
+    return appendToNativeChatComposerDraft(
+      composerScopeKey,
+      {
+        ...annotatedDraft,
+        images: draftImages,
+        ...(quote && { text: quote + annotatedDraft.text, document: undefined })
+      },
+      owner,
+      undefined,
+      true
+    )
+  }
   const sentText = reply && !restored ? sent : rest
   const text = promptMarkersToImageReferences(sentText, imageIds)
   if (text === '' && images.length === 0) {
@@ -174,7 +194,8 @@ export function handBackStructuredAgentSessionMessage(
   body: AgentJournalMessageItem,
   imageConnectionIds?: readonly (string | null)[],
   expiredUploadIds?: ReadonlySet<string>,
-  replyCustody?: number | null
+  replyCustody?: number | null,
+  annotatedDraft?: NativeChatComposerDraft
 ): boolean {
   return returnMessageToComposer(
     structuredAgentSessionDraftScopeKey(sessionId),
@@ -183,6 +204,8 @@ export function handBackStructuredAgentSessionMessage(
     imageConnectionIds,
     expiredUploadIds,
     body.skills,
-    replyCustody
+    replyCustody,
+    undefined,
+    annotatedDraft
   )
 }
