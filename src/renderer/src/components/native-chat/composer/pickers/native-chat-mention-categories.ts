@@ -6,7 +6,7 @@ import {
   sessionMentionToken
 } from '../../../../../../shared/native-chat/session-mention'
 import { aiVaultAgentLabel } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
-import type { SessionTarget } from './native-chat-session-options'
+import type { SessionOption, SessionTarget } from './native-chat-session-options'
 import type { NativeChatBotChatRoom } from '../../native-chat-room-context'
 
 export type MentionOption = {
@@ -42,6 +42,18 @@ export type MentionCategory = {
       }
 }
 
+function sessionMentionOption(row: SessionOption): MentionOption {
+  const detail = [row.workspace, aiVaultAgentLabel(row.agent)].filter(Boolean).join(' · ')
+  return {
+    key: sessionMentionKey(row),
+    title: row.title,
+    detail,
+    at: row.at,
+    search: [row.title, detail, row.agent].join(' ').toLowerCase(),
+    serialize: () => sessionMentionToken(row)
+  }
+}
+
 const sessions: MentionCategory = {
   prefix: 'session:',
   label: (t) => t('components.native-chat.composer.sessions', 'Sessions'),
@@ -49,21 +61,7 @@ const sessions: MentionCategory = {
   source: {
     async load(target, signal, publish) {
       const { loadSessionOptions } = await import('./native-chat-session-options')
-      return loadSessionOptions(target, signal, (sessions) =>
-        publish(
-          sessions.map((row) => {
-            const detail = [row.workspace, aiVaultAgentLabel(row.agent)].filter(Boolean).join(' · ')
-            return {
-              key: sessionMentionKey(row),
-              title: row.title,
-              detail,
-              at: row.at,
-              search: [row.title, detail, row.agent].join(' ').toLowerCase(),
-              serialize: () => sessionMentionToken(row)
-            }
-          })
-        )
-      )
+      return loadSessionOptions(target, signal, (rows) => publish(rows.map(sessionMentionOption)))
     },
     loading: (t) => t('components.native-chat.composer.loadingSessions', 'Loading sessions…'),
     failed: (t) =>

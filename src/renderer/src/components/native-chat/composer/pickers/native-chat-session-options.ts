@@ -42,6 +42,10 @@ function providerKey(row: Pick<SessionMention, 'executionHostId' | 'agent' | 'se
   return sessionMentionKey({ ...row, agent: aiVaultHistoryAgents(row.agent)[0] })
 }
 
+function workspaceLabel(project?: string, workspace?: string) {
+  return [...new Set([project, workspace].filter(Boolean))].join(' / ')
+}
+
 // Snapshot on opening and on scan completion. Typing in the filter never rescans tabs or history.
 export function sessionOptions(target: SessionTarget, history: AiVaultSession[]): SessionOption[] {
   const { terminalTabId, paneKey, structuredSessionId, runtimeEnvironmentId } = target
@@ -65,7 +69,7 @@ export function sessionOptions(target: SessionTarget, history: AiVaultSession[])
   const workspaceName = (id: string, host: SessionMention['executionHostId']) => {
     const worktree = state.getKnownWorktreeById(id, host)
     const repo = worktree && findIndexedRepoOwnerForHost(repos, worktree.repoId, host)
-    return [...new Set([repo?.displayName, worktree?.displayName].filter(Boolean))].join(' / ')
+    return workspaceLabel(repo?.displayName, worktree?.displayName)
   }
 
   const chatHost = runtimeEnvironmentId ? toRuntimeExecutionHostId(runtimeEnvironmentId) : 'local'
@@ -93,15 +97,8 @@ export function sessionOptions(target: SessionTarget, history: AiVaultSession[])
     }
     const owner = resolveWorkspace(session)
     const project = sessionProjectById.get(session.id)
-    const workspace =
-      [
-        ...new Set(
-          [
-            project?.kind === 'repo' ? projectLabelByKey.get(project.key) : undefined,
-            owner?.label
-          ].filter(Boolean)
-        )
-      ].join(' / ') || folderLabel(session.cwd)
+    const projectName = project?.kind === 'repo' ? projectLabelByKey.get(project.key) : undefined
+    const workspace = workspaceLabel(projectName, owner?.label) || folderLabel(session.cwd)
     const at = Date.parse(session.updatedAt ?? session.modifiedAt) || 0
     const row = {
       executionHostId,
