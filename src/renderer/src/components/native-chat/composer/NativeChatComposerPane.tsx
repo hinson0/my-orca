@@ -134,6 +134,9 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       })
     const { completeItem } = picker
     const mentions = useNativeChatComposerMentions(room, draft, picker, {
+      paneKey,
+      structuredSessionId: structuredTransport?.sessionId,
+      runtimeEnvironmentId: structuredTransport?.runtimeEnvironmentId,
       terminalTabId,
       structuredWorktreeId: structuredTransport?.worktreeId,
       caret,

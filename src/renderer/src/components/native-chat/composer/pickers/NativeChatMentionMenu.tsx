@@ -16,6 +16,7 @@ import type { NativeChatMentionFiles } from './use-native-chat-mention-files'
 import { nativeChatMentionValue } from '../native-chat-composer-types'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { PickerListbox, PickerOptionButton, PickerStatus } from './NativeChatPickerParts'
+import { NativeChatMentionSessionList } from './NativeChatMentionSessionList'
 import { NativeChatMentionChatList } from './NativeChatMentionChatList'
 import { cn } from '@/lib/class-names'
 
@@ -90,6 +91,34 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
     )
   }
 
+  const header = activeCategory ? (
+    <div className="sticky -top-1 z-10 -mx-1 -mt-1 bg-inherit px-1 pt-1">
+      <button
+        type="button"
+        tabIndex={-1}
+        onPointerDown={(event) => event.preventDefault()}
+        onClick={activeCategory.back}
+        className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-xs font-medium hover:bg-accent hover:text-accent-foreground"
+      >
+        <ChevronLeft aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+        {activeCategory.category.label(t)}
+      </button>
+    </div>
+  ) : null
+  if (mention.sessions) {
+    return (
+      <PickerListbox id={listboxId}>
+        {header}
+        <NativeChatMentionSessionList
+          mention={mention}
+          selectedIndex={selectedIndex}
+          listboxId={listboxId}
+          onChoose={onChoose}
+          onHover={onHover}
+        />
+      </PickerListbox>
+    )
+  }
   const statusText =
     files.length > 0
       ? null
@@ -169,20 +198,7 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
   // In a room the polite region counts what Enter can pick.
   return (
     <PickerListbox id={listboxId} maxHeight={room ? 'calc(var(--spacing) * 74)' : undefined}>
-      {activeCategory ? (
-        <div className="sticky -top-1 z-10 -mx-1 -mt-1 bg-inherit px-1 pt-1">
-          <button
-            type="button"
-            tabIndex={-1}
-            onPointerDown={(event) => event.preventDefault()}
-            onClick={activeCategory.back}
-            className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-xs font-medium hover:bg-accent hover:text-accent-foreground"
-          >
-            <ChevronLeft aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-            {activeCategory.category.label(t)}
-          </button>
-        </div>
-      ) : null}
+      {header}
       {categories?.map(({ prefix, label, icon: Icon }, index) => (
         <PickerOptionButton
           key={prefix}

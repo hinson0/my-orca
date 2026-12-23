@@ -1,10 +1,16 @@
-import { Bot, type LucideIcon } from 'lucide-react'
+import { Bot, MessagesSquare, type LucideIcon } from 'lucide-react'
 import type { Translate } from '@/i18n/use-translate'
 
 export type MentionCategory = {
   prefix: `${string}:`
   label: (t: Translate) => string
   icon: LucideIcon
+}
+
+const sessions: MentionCategory = {
+  prefix: 'session:',
+  label: (t) => t('components.native-chat.composer.sessions', 'Sessions'),
+  icon: MessagesSquare
 }
 
 const bots: MentionCategory = {
@@ -14,7 +20,7 @@ const bots: MentionCategory = {
 }
 
 export function nativeChatMentionCategories(hasBots: boolean): readonly MentionCategory[] {
-  return hasBots ? [bots] : []
+  return hasBots ? [sessions, bots] : [sessions]
 }
 
 export function mentionCategory(query: string, categories: readonly MentionCategory[]) {

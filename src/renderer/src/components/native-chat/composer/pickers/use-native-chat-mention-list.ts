@@ -21,6 +21,8 @@ import {
   useNativeChatMentionFiles,
   type NativeChatMentionFiles
 } from './use-native-chat-mention-files'
+import type { SessionTarget } from './native-chat-session-options'
+import { useNativeChatMentionSessions } from './use-native-chat-mention-sessions'
 import type { NativeChatMentionChatDrill } from './use-native-chat-mention-chat-drill'
 import {
   categoryKey,
@@ -84,7 +86,7 @@ export function useNativeChatMentionList({
   typedQuery: string | null
   ownRoom?: NativeChatComposerRoom
   botChatRoom?: NativeChatBotChatRoom
-  files: Omit<Parameters<typeof useNativeChatMentionFiles>[0], 'query'>
+  files: SessionTarget & Omit<Parameters<typeof useNativeChatMentionFiles>[0], 'query'>
 }) {
   // Back from a bot's chats, the bots show for the `@query` they were found by.
   const raw = drill.parent?.query ?? typedQuery
@@ -115,6 +117,10 @@ export function useNativeChatMentionList({
     ...files,
     query: category || drill.open || (room && !room.withFiles) ? null : fileQuery
   })
+  const sessions = useNativeChatMentionSessions(
+    category?.prefix === 'session:' ? query : null,
+    files
+  )
   const ranked = useMemo(
     () => (room && query !== null ? rankNativeChatRoomMembers(room.mentions, query, recent) : null),
     [room, query, recent]
@@ -126,9 +132,7 @@ export function useNativeChatMentionList({
   const mentionFiles = useMemo<NativeChatMentionFiles>(() => {
     if (category) {
       return {
-        files: pickable,
-        loading: false,
-        failed: false,
+        ...(sessions ?? { files: pickable, loading: false, failed: false }),
         activeCategory: { category, back: () => navigate() }
       }
     }
@@ -148,7 +152,7 @@ export function useNativeChatMentionList({
         : { ...workspaceFiles, files: [...pickable, ...workspaceFiles.files] }
     }
     return query === null ? NO_MATCHES : { files: pickable, loading: false, failed: false }
-  }, [room, query, fileQuery, pickable, workspaceFiles, categories, category, navigate])
+  }, [room, query, fileQuery, pickable, workspaceFiles, categories, category, navigate, sessions])
   const chooseCategory = useCallback(
     (value: string) => {
       const target = categories?.find((entry) => categoryKey(entry) === value)

@@ -16,6 +16,10 @@ it('only drills into available categories after a complete prefix, including bes
     category: { prefix: 'bots:' },
     query: 'eng rev'
   })
+  expect(parse('参考@session:Orca Codex')).toMatchObject({
+    category: { prefix: 'session:' },
+    query: 'Orca Codex'
+  })
   expect(parse('请看@bots.ts')).toBeNull()
   expect(parse('@src/bots:rev')).toBeNull()
   expect(parse('dev@bots:rev')).toBeNull()

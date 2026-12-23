@@ -1,4 +1,6 @@
 import { useCallback, useContext, useMemo, type ContextType, type KeyboardEvent } from 'react'
+import { sessionMentionToken } from '../../../../shared/native-chat/session-mention'
+import type { SessionTarget } from './composer/pickers/native-chat-session-options'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   nativeChatMentionValue,
@@ -43,8 +45,7 @@ export function useNativeChatComposerMentions(
     caret: caretAt,
     notices = NO_NOTICES,
     ...files
-  }: {
-    terminalTabId: string
+  }: SessionTarget & {
     structuredWorktreeId: string | undefined
     caret?: number
     /** The composer's own notices; a picked chat that can't go adds its own. */
@@ -90,6 +91,11 @@ export function useNativeChatComposerMentions(
       if (chooseCategory(value)) {
         return
       }
+      const session = mentionFiles.sessions?.get(value)
+      if (session) {
+        completeMention('', sessionMentionToken(session))
+        return
+      }
       const id = botIdOf(value)
       // The chat's own bot alone is this chat's bot: its row opens its other chats instead.
       if (id !== null && drillPicker && id === drillPicker.selfId) {
@@ -110,7 +116,17 @@ export function useNativeChatComposerMentions(
         completeMention(value, picked)
       }
     },
-    [botIdOf, drillPicker, drill, completeMention, room, ownRoom, botChatRoom, chooseCategory]
+    [
+      mentionFiles.sessions,
+      botIdOf,
+      drillPicker,
+      drill,
+      completeMention,
+      room,
+      ownRoom,
+      botChatRoom,
+      chooseCategory
+    ]
   )
 
   const chosen = useBotChatPillChecks(draft, chatPicker)

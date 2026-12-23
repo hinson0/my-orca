@@ -5,6 +5,7 @@ import {
   imageReferenceToken,
   splitImageReferences
 } from '../../../../../../shared/native-chat/attachments/native-chat-image-reference'
+import { sessionMentionsAt } from '../../../../../../shared/native-chat/session-mention'
 import { NATIVE_CHAT_PASTED_TEXT_TOKEN } from '../../paste/native-chat-pasted-text-reference'
 import {
   BOT_MENTION_NODE,
@@ -13,6 +14,7 @@ import {
   promptDocument
 } from '../../../../../../shared/native-chat/input/composer/dom/bot-mention'
 
+export const SESSION_MENTION_NODE = 'nativeChatSessionMention'
 export const SKILL_NODE = 'nativeChatSkill'
 export const IMAGE_REFERENCE_NODE = 'nativeChatImageReference'
 export const FILE_REFERENCE_NODE = 'nativeChatFileReference'
@@ -39,6 +41,19 @@ export function promptLeafString(
   return type === 'hardBreak' ? '\n' : (text ?? String(attrs?.token ?? ''))
 }
 
+function mentionContent(text: string): JSONContent[] {
+  const parts: JSONContent[] = []
+  let offset = 0
+  for (const { start, end } of sessionMentionsAt(text)) {
+    parts.push(...botMentionContent(text.slice(offset, start)), {
+      type: SESSION_MENTION_NODE,
+      attrs: { token: text.slice(start, end) }
+    })
+    offset = end
+  }
+  return parts.concat(botMentionContent(text.slice(offset)))
+}
+
 /** Upgrade only paragraph text in an adopted draft; existing atoms and unknown blocks stay intact. */
 export function restorePromptBotMentions(document: JSONContent): JSONContent {
   if (document.type !== 'doc' || !Array.isArray(document.content)) {
@@ -54,8 +69,8 @@ export function restorePromptBotMentions(document: JSONContent): JSONContent {
       if (node?.type !== 'text' || typeof node.text !== 'string' || !node.text) {
         return [node]
       }
-      const parts = botMentionContent(node.text)
-      if (!parts.some((part) => part.type === BOT_MENTION_NODE)) {
+      const parts = mentionContent(node.text)
+      if (!parts.some((part) => part.type !== 'text')) {
         return [node]
       }
       upgraded = true
@@ -70,7 +85,7 @@ export function restorePromptBotMentions(document: JSONContent): JSONContent {
 }
 
 /** All text-to-document paths must reconstruct image chips, bot mentions and pending-paste pills. */
-/** The editor's opening content: an adopted draft's document with bot pills restored, else its text. */
+/** The editor's opening content: an adopted draft's document with mention pills restored, else its text. */
 export function openingPromptContent(document: JSONContent | undefined, text: string): JSONContent {
   return document
     ? restorePromptBotMentions(promptParagraphLines(document))
@@ -88,7 +103,7 @@ export function promptTextContent(text: string): JSONContent {
                 ? []
                 : index % 2 === 1
                   ? [{ type: FILE_REFERENCE_NODE, attrs: { token: piece, path: '' } }]
-                  : botMentionContent(piece)
+                  : mentionContent(piece)
             )
         : [{ type: IMAGE_REFERENCE_NODE, attrs: { attachmentId: part.attachmentId } }]
     )
