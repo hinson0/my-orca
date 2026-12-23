@@ -65,6 +65,19 @@ export const liveThinking = defineFixture({
   render: () => <NativeChatTurnActivityLine line={thinking} />
 })
 
+export const liveThinkingMidScroll = defineFixture({
+  width: 360,
+  render: () => <NativeChatTurnActivityLine line={thinking} />,
+  interact: async (frame) => {
+    const viewport = frame.querySelector<HTMLElement>('[data-native-chat-message-tone="faint"]')
+    if (viewport) {
+      viewport.scrollTop = Math.round((viewport.scrollHeight - viewport.clientHeight) / 2)
+      viewport.dispatchEvent(new Event('scroll'))
+    }
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+  }
+})
+
 export const liveThinkingShort = defineFixture({
   width: 360,
   render: () => <NativeChatTurnActivityLine line={shortThinking} />

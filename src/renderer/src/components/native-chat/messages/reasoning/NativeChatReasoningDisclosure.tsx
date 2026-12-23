@@ -87,9 +87,10 @@ export function NativeChatReasoningBody({
       className={cn(
         'scrollbar-sleek mt-1 overflow-y-auto pl-5.5 text-chat-foreground-faint',
         live ? 'max-h-60' : 'max-h-80',
-        'data-[scroll-fade=both]:[mask-image:linear-gradient(to_bottom,transparent,#000_24px,#000_calc(100%-24px),transparent)]',
-        'data-[scroll-fade=bottom]:[mask-image:linear-gradient(to_bottom,#000_calc(100%-24px),transparent)]',
-        'data-[scroll-fade=top]:[mask-image:linear-gradient(to_bottom,transparent,#000_24px)]'
+        'data-[scroll-fade]:[mask-position:left_top,right_top] data-[scroll-fade]:[mask-repeat:no-repeat,no-repeat] data-[scroll-fade]:[mask-size:calc(100%-var(--spacing)*3)_100%,calc(var(--spacing)*3)_100%]',
+        'data-[scroll-fade=both]:[mask-image:linear-gradient(to_bottom,transparent,#000_calc(var(--spacing)*6),#000_calc(100%-var(--spacing)*6),transparent),linear-gradient(#000,#000)]',
+        'data-[scroll-fade=bottom]:[mask-image:linear-gradient(to_bottom,#000_calc(100%-var(--spacing)*6),transparent),linear-gradient(#000,#000)]',
+        'data-[scroll-fade=top]:[mask-image:linear-gradient(to_bottom,transparent,#000_calc(var(--spacing)*6)),linear-gradient(#000,#000)]'
       )}
     >
       <div ref={contentRef}>
