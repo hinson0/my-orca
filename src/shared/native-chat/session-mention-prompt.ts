@@ -58,14 +58,32 @@ async function transcriptPath(row: AiVaultSession, vault: SessionMentionVault) {
     : path
 }
 
-type Reference = SessionMention & { offsets?: number[] }
+type Reference = SessionMention & { offset?: number }
+type EchoOffset =
+  | number
+  | (Pick<SessionMention, 'title' | 'workspace' | 'agent' | 'sessionId'> & { offset: number })
+
+function echoOffset(
+  first: SessionMention,
+  { offset, title, agent, workspace, sessionId }: Reference & { offset: number }
+): EchoOffset {
+  return title === first.title &&
+    agent === first.agent &&
+    workspace === first.workspace &&
+    sessionId === first.sessionId
+    ? offset
+    : { offset, title, workspace, agent, sessionId }
+}
 
 async function references(mentions: Reference[], vault?: SessionMentionVault) {
   const rows =
     vault && mentions.some((m) => m.executionHostId === 'local')
       ? await withTimeout(vault.list(), 3000, [])
       : []
-  const unique = new Map<string, { mention: Reference; row?: AiVaultSession }>()
+  const unique = new Map<
+    string,
+    { mention: Reference; row?: AiVaultSession; offsets: EchoOffset[] }
+  >()
   for (const mention of mentions) {
     const agents = aiVaultHistoryAgents(mention.agent)
     const matches =
@@ -80,15 +98,14 @@ async function references(mentions: Reference[], vault?: SessionMentionVault) {
         : []
     const row = matches.length === 1 ? matches[0] : undefined
     const key = sessionMentionKey(row ?? mention)
-    const previous = unique.get(key)
-    if (previous && mention.offsets) {
-      previous.mention.offsets?.push(...mention.offsets)
-    } else {
-      unique.set(key, { mention, row })
+    const group = unique.get(key) ?? { mention, row, offsets: [] as EchoOffset[] }
+    if (mention.offset !== undefined) {
+      group.offsets.push(echoOffset(group.mention, { ...mention, offset: mention.offset }))
     }
+    unique.set(key, group)
   }
   const lines = await Promise.all(
-    Array.from(unique.values(), async ({ mention, row }) => {
+    Array.from(unique.values(), async ({ mention, row, offsets }) => {
       const { title, workspace, agent, sessionId, executionHostId } = mention
       const path =
         row && vault ? await withTimeout(transcriptPath(row, vault), 5000, undefined) : undefined
@@ -99,7 +116,7 @@ async function references(mentions: Reference[], vault?: SessionMentionVault) {
         session_id: sessionId,
         host: executionHostId,
         transcript_path: path,
-        offsets: mention.offsets
+        offsets: offsets.length ? offsets : undefined
       })
     })
   )
@@ -111,7 +128,7 @@ export async function withSessionMentions(
   vault?: SessionMentionVault,
   transport: 'structured' | 'pty' = 'structured'
 ): Promise<AgentJournalMessageItem> {
-  const mentions = new Map<string, Reference>()
+  const mentions: Reference[] = []
   const ranges = body.quoted ?? []
   const quoted: [number, number][] = []
   let next = 0
@@ -140,14 +157,8 @@ export async function withSessionMentions(
       if (/^ {0,3}>/.test(block.text.slice(line, line + 4))) {
         continue
       }
-      const key = sessionMentionKey(mention)
-      const reference: Reference = mentions.get(key) ?? {
-        ...mention,
-        offsets: transport === 'pty' ? [] : undefined
-      }
-      reference.offsets?.push(start + shift)
-      mentions.set(key, reference)
-      const label = sessionMentionLabel(reference.title)
+      mentions.push({ ...mention, offset: transport === 'pty' ? start + shift : undefined })
+      const label = sessionMentionLabel(mention.title)
       text += block.text.slice(at, mention.start) + label
       quoted.push([start + shift, start + shift + label.length])
       shift += label.length - (mention.end - mention.start)
@@ -156,14 +167,16 @@ export async function withSessionMentions(
     offset += block.text.length + 1
     return at ? { ...block, text: text + block.text.slice(at) } : block
   })
-  if (!mentions.size) {
+  if (!mentions.length) {
     return body
   }
   carryQuotes(Infinity)
-  for (const ref of mentions.values()) {
-    ref.offsets = ref.offsets?.map((start) => offset + shift - 1 - start)
+  for (const ref of mentions) {
+    if (ref.offset !== undefined) {
+      ref.offset = offset + shift - 1 - ref.offset
+    }
   }
-  const text = await references([...mentions.values()], vault)
+  const text = await references(mentions, vault)
   blocks.push({ type: 'text', text })
   quoted.push([offset + shift, offset + shift + text.length])
   return { ...body, blocks, quoted }

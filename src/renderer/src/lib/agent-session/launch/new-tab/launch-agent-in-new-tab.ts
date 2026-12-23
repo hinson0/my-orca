@@ -30,7 +30,8 @@ import {
 } from '@/lib/agent-session/launch/new-tab/launch-agent-execution-context'
 import { launchStructuredAgentFromNewTab } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab-structured-route'
 import '@/lib/agent-session/launch/routing/agent-launch-route-input'
-import { workspaceKindForWorktreeId } from '../../../../../../shared/agent-launch/contracts/workspace-launch-kind'
+import { mayContainSessionMention } from '../../../../../../shared/native-chat/session-mention'
+import { launchWithSessionMentions } from './launch-with-session-mentions'
 import { launchOnceHostAnswered, routeNewTabLaunch } from './launch-agent-in-new-tab-host-agents'
 import type { AgentTabLaunchOutcome } from './launch-agent-in-new-tab-host-agents'
 
@@ -59,7 +60,8 @@ export function launchAgentInNewTabWithOutcome(
 function openAgentInNewTab(
   args: LaunchAgentInNewTabArgs,
   notifyFailure: boolean,
-  notify: () => void
+  notify: () => void,
+  terminalPrompt?: string
 ): AgentTabLaunchOutcome {
   args = snapshotAgentTabLaunchArgs(args)
   const {
@@ -89,22 +91,7 @@ function openAgentInNewTab(
   const routePromptDelivery =
     hasPrompt && isFollowupPath && promptDelivery === 'auto-submit' ? 'draft' : promptDelivery
   // Resolve structured ownership first; only terminal routes plan CLI arguments.
-  const route = routeNewTabLaunch(store, args, {
-    agent,
-    requestedSurface: args.requestedSurface,
-    preferredSurface: args.preferredSurface,
-    selectedExecutionHostId: args.selectedExecutionHostId,
-    workspace: { kind: workspaceKindForWorktreeId(worktreeId), worktreeId },
-    prompt: trimmedPrompt,
-    promptDelivery: routePromptDelivery,
-    tuiCustomization: { cwd: initialCwd },
-    ...(sessionOptions ? { launchOptions: sessionOptions } : {}),
-    ...(args.chatSessionOptions !== undefined
-      ? { chatLaunchOptions: args.chatSessionOptions }
-      : {}),
-    onPromptDelivered,
-    ...(args.promptKeptByCaller ? { promptKeptByCaller: true as const } : {})
-  })
+  const route = routeNewTabLaunch(store, args, trimmedPrompt, routePromptDelivery)
   if ('awaited' in route) {
     return launchOnceHostAnswered(
       route,
@@ -159,6 +146,22 @@ function openAgentInNewTab(
   if (argsProblem) {
     return refuseAgentTabLaunch(args, argsProblem, () => toast.error(argsProblem), notifyFailure)
   }
+  const runtimeEnvironmentId = runtimeEnvironmentIdOrLocalUnlessTwin(store, worktreeId)
+  if (
+    terminalPrompt === undefined &&
+    routePromptDelivery !== 'draft' &&
+    mayContainSessionMention(trimmedPrompt)
+  ) {
+    return launchWithSessionMentions(
+      store,
+      args,
+      plan,
+      trimmedPrompt,
+      isRemote || !!runtimeEnvironmentId,
+      (next, text) => openAgentInNewTab(next, notifyFailure, notify, text),
+      notifyFailure && !args.presentsRefusal ? notify : undefined
+    )
+  }
   const buildStartup = (
     agentLaunchChoices = readAgentLaunchPreferencesForWorktree(store, worktreeId).agentLaunchChoices
   ) =>
@@ -173,12 +176,11 @@ function openAgentInNewTab(
         shell: queuedShell,
         isRemote
       }),
-      prompt: trimmedPrompt,
+      prompt: terminalPrompt ?? trimmedPrompt,
       promptDelivery,
       isFollowupPath
     })
   args.focusIntent?.cancel()
-  const runtimeEnvironmentId = runtimeEnvironmentIdOrLocalUnlessTwin(store, worktreeId)
   if (isWebRuntimeSessionActive(runtimeEnvironmentId)) {
     if (beforeSurfaceOpen?.({ kind: 'host-published' }) === false) {
       return null
@@ -192,7 +194,7 @@ function openAgentInNewTab(
       cwd: initialCwd,
       ...(trustWorktreeId ? { trustWorktreeId } : {}),
       sessionOptions,
-      prompt: trimmedPrompt,
+      prompt: terminalPrompt ?? trimmedPrompt,
       promptDelivery,
       agentArgs: args.actionAgentArgs === undefined ? agentArgs : undefined,
       actionAgentArgs: args.actionAgentArgs,

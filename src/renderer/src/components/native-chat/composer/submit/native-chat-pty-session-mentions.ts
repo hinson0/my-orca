@@ -1,3 +1,4 @@
+import { mayContainSessionMention } from '../../../../../../shared/native-chat/session-mention'
 import { resolvePaneWslDistro } from '@/components/terminal-pane/host-state/terminal-pane-wsl-distro'
 import { useAppStore } from '@/store'
 import { messageWords } from '../../../../../../shared/agent-session/lifecycle/stopping/agent-session-stopped-history'
@@ -37,7 +38,7 @@ const vault: SessionMentionVault = {
 }
 
 export function preparePtySessionMentions(text: string, tabId: string, ptyId: string) {
-  if (!text.includes('[Session](session:')) {
+  if (!mayContainSessionMention(text)) {
     return undefined
   }
   const state = useAppStore.getState()
@@ -52,12 +53,19 @@ export function preparePtySessionMentions(text: string, tabId: string, ptyId: st
   const path =
     local && worktreeId ? resolveNativeChatTabDirectory(state, tabId, worktreeId, host) : null
   const wslDistro = worktreeId && path ? resolvePaneWslDistro(state, worktreeId, path) : null
-  return async () =>
-    messageWords(
-      await withSessionMentions(
-        { kind: 'message', role: 'user', blocks: [{ type: 'text', text }] },
-        local ? { ...vault, wslDistro } : undefined,
-        'pty'
-      )
+  return () => resolveTerminalSessionMentions(text, local, wslDistro)
+}
+
+export async function resolveTerminalSessionMentions(
+  text: string,
+  local: boolean,
+  wslDistro: string | null
+) {
+  return messageWords(
+    await withSessionMentions(
+      { kind: 'message', role: 'user', blocks: [{ type: 'text', text }] },
+      local ? { ...vault, wslDistro } : undefined,
+      'pty'
     )
+  )
 }

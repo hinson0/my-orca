@@ -103,7 +103,7 @@ export function NativeChatComposerField({
     autocomplete.mode === 'slash'
       ? autocomplete.items.length
       : autocomplete.mode === 'mention'
-        ? mentionFiles.files.length
+        ? (mentionFiles.keys ?? mentionFiles.files).length
         : 0
   // Value the IME started from, and whether a programmatic clear was dropped on top of it.
   const compositionBaseRef = useRef('')

@@ -50,6 +50,7 @@ function rankedRoom(query: string, members: Member[], withFiles: boolean) {
       ? []
       : FILES.filter((path) => path.toLowerCase().includes(needle)).slice(0, needle ? 3 : 2)
   return {
+    files,
     rows: [...matches.filter((match) => !match.unavailable).map((match) => match.value), ...files],
     room: {
       replies: null,
@@ -74,7 +75,7 @@ function MentionPicker({
   withFiles?: boolean
   textSize?: number
 }): React.JSX.Element {
-  const { rows, room } = useMemo(
+  const { rows, files, room } = useMemo(
     () => rankedRoom(query, members, withFiles),
     [query, members, withFiles]
   )
@@ -89,7 +90,7 @@ function MentionPicker({
       <NativeChatRoomContext.Provider value={room}>
         <div className="relative">
           <NativeChatMentionMenu
-            mention={{ files: rows, loading: false, failed: false }}
+            mention={{ files, keys: rows, loading: false, failed: false }}
             activeIndex={0}
             listboxId="mentions"
             onChoose={() => {}}

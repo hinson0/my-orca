@@ -23585,7 +23585,7 @@
         "placeholder": "Ask anything, @ to mention files, / for commands",
         "sessions": "Sessions",
         "loadingSessions": "Loading sessions…",
-        "sessionsLoadFailed": "Couldn’t load session history",
+        "sessionsLoadFailed": "Couldn’t load all sessions",
         "noSessions": "No matching sessions",
         "sessionCount_one": "{{count}} session",
         "sessionCount_other": "{{count}} sessions",

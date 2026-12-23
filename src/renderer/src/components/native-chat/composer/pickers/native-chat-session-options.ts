@@ -1,8 +1,13 @@
 import {
+  aiVaultScanNoticeIssues,
+  blockingAiVaultScanIssue
+} from '../../../../../../shared/ai-vault/scanning/ai-vault-scan-issue-state'
+import { createNonSecureContextUuid } from '../../../../../../shared/identifiers/non-secure-context-uuid'
+import {
   getActivityThreadInputs,
   readActivityInboxThreadSnapshot
 } from '@/components/activity/threads/activity-thread-projection'
-import { buildAiVaultSessionProjectById } from '@/components/right-sidebar/ai-vault/scope/ai-vault-session-projects'
+import { buildAiVaultProjectContext } from '@/components/right-sidebar/ai-vault/scope/ai-vault-session-projects'
 import { aiVaultSessionOwnerWorkspaces } from '@/components/right-sidebar/ai-vault/session-list/ai-vault-session-worktree'
 import { resolvePaneLastAgentConversation } from '@/lib/agent-session/identity/pane-agent-conversations'
 import { findIndexedRepoOwnerForHost } from '@/lib/workspace/ownership/repo-owner-index'
@@ -49,7 +54,9 @@ export function sessionOptions(target: SessionTarget, history: AiVaultSession[])
     folderWorkspaces
   )
   const resolveWorkspace = createAiVaultSessionWorktreeResolver({ repos, worktrees })
-  const projects = buildAiVaultSessionProjectById({
+  const { sessionProjectById, projectLabelByKey } = buildAiVaultProjectContext({
+    activeRepo: null,
+    activeWorktree: null,
     repos,
     worktrees,
     sessions: history,
@@ -75,7 +82,7 @@ export function sessionOptions(target: SessionTarget, history: AiVaultSession[])
   }
 
   const rows = new Map<string, SessionOption>()
-  const byChat = new Map<string, SessionOption>()
+  const byChat = new Map<string, string>()
   const chatKey = (host: string, id: string) => JSON.stringify([host, id])
   for (const session of history) {
     const { executionHostId, agent, sessionId, structuredSession, title } = session
@@ -85,20 +92,30 @@ export function sessionOptions(target: SessionTarget, history: AiVaultSession[])
       continue
     }
     const owner = resolveWorkspace(session)
-    const project = projects.get(session.id)
+    const project = sessionProjectById.get(session.id)
     const workspace =
       [
         ...new Set(
-          [project?.kind === 'repo' ? project.label : undefined, owner?.label].filter(Boolean)
+          [
+            project?.kind === 'repo' ? projectLabelByKey.get(project.key) : undefined,
+            owner?.label
+          ].filter(Boolean)
         )
       ].join(' / ') || folderLabel(session.cwd)
     const at = Date.parse(session.updatedAt ?? session.modifiedAt) || 0
-    const row = { executionHostId, agent, sessionId, title: title || sessionId, workspace, at }
+    const row = {
+      executionHostId,
+      agent,
+      sessionId: structuredSession?.sessionId ?? sessionId,
+      title: title || sessionId,
+      workspace,
+      at
+    }
     if ((rows.get(key)?.at ?? -1) < at) {
       rows.set(key, row)
     }
     if (structuredSession) {
-      byChat.set(chatKey(executionHostId, structuredSession.sessionId), row)
+      byChat.set(chatKey(executionHostId, structuredSession.sessionId), key)
     }
   }
 
@@ -108,12 +125,13 @@ export function sessionOptions(target: SessionTarget, history: AiVaultSession[])
     if (!owner || !isAiVaultAgent(agent) || currentChat(owner, sessionId)) {
       continue
     }
-    const saved = byChat.get(chatKey(owner, sessionId))
+    const key = byChat.get(chatKey(owner, sessionId))
+    const saved = key ? rows.get(key) : undefined
     const active = activity.get(chatPaneKey(sessionId))
     const at = Math.max(tab.createdAt, active?.latestTimestamp ?? 0, saved?.at ?? 0)
     const title = savedName || saved?.title || tab.label || sessionId
     const row = saved
-      ? { ...saved, title, at }
+      ? { ...saved, agent, sessionId, title, at }
       : {
           executionHostId: owner,
           agent,
@@ -122,7 +140,7 @@ export function sessionOptions(target: SessionTarget, history: AiVaultSession[])
           workspace: workspaceName(tab.worktreeId, owner),
           at
         }
-    rows.set(providerKey(row), row)
+    rows.set(key ?? providerKey(row), row)
   }
   for (const thread of allThreads) {
     const entry = thread.currentAgentEntry ?? thread.paneEntry ?? thread.latestEvent?.entry
@@ -167,4 +185,39 @@ export function sessionOptions(target: SessionTarget, history: AiVaultSession[])
     rows.delete(key)
   }
   return [...rows.values()].sort((a, b) => b.at - a.at)
+}
+
+export async function loadSessionOptions(
+  target: SessionTarget,
+  signal: AbortSignal,
+  publish: (rows: SessionOption[]) => void
+) {
+  if (signal.aborted) {
+    return { failed: false }
+  }
+  publish(sessionOptions(target, []))
+  const requestToken = createNonSecureContextUuid()
+  const cancel = () => {
+    void window.api.aiVault.cancelListSessions({ requestToken }).catch(() => {})
+  }
+  signal.addEventListener('abort', cancel, { once: true })
+  try {
+    const result = await window.api.aiVault.listSessions({
+      executionHostScope: 'all',
+      unlimited: true,
+      includeAntigravityIdeSessions: true,
+      requestToken
+    })
+    if (!signal.aborted) {
+      publish(sessionOptions(target, result.sessions))
+    }
+    return {
+      failed:
+        !!result.cancelled ||
+        !!blockingAiVaultScanIssue(result) ||
+        aiVaultScanNoticeIssues(result).length > 0
+    }
+  } finally {
+    signal.removeEventListener('abort', cancel)
+  }
 }

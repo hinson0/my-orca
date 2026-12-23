@@ -1,22 +1,87 @@
 import { Bot, MessagesSquare, type LucideIcon } from 'lucide-react'
 import type { Translate } from '@/i18n/use-translate'
 
+import {
+  sessionMentionKey,
+  sessionMentionToken
+} from '../../../../../../shared/native-chat/session-mention'
+import { aiVaultAgentLabel } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
+import type { SessionTarget } from './native-chat-session-options'
+import type { NativeChatBotChatRoom } from '../../native-chat-room-context'
+
+export type MentionOption = {
+  key: string
+  title: string
+  detail: string
+  search: string
+  at?: number
+  serialize: () => string
+}
+
+export type MentionOptionSource = {
+  load: (
+    target: SessionTarget,
+    signal: AbortSignal,
+    publish: (rows: MentionOption[]) => void
+  ) => Promise<{ failed: boolean }>
+  loading: (t: Translate) => string
+  failed: (t: Translate) => string
+  empty: (t: Translate) => string
+  count: (t: Translate, count: number) => string
+}
+
 export type MentionCategory = {
   prefix: `${string}:`
   label: (t: Translate) => string
   icon: LucideIcon
+  source:
+    | MentionOptionSource
+    | {
+        members: true
+        serialize: (value: string, room?: NativeChatBotChatRoom) => string | undefined
+      }
 }
 
 const sessions: MentionCategory = {
   prefix: 'session:',
   label: (t) => t('components.native-chat.composer.sessions', 'Sessions'),
-  icon: MessagesSquare
+  icon: MessagesSquare,
+  source: {
+    async load(target, signal, publish) {
+      const { loadSessionOptions } = await import('./native-chat-session-options')
+      return loadSessionOptions(target, signal, (sessions) =>
+        publish(
+          sessions.map((row) => {
+            const detail = [row.workspace, aiVaultAgentLabel(row.agent)].filter(Boolean).join(' · ')
+            return {
+              key: sessionMentionKey(row),
+              title: row.title,
+              detail,
+              at: row.at,
+              search: [row.title, detail, row.agent].join(' ').toLowerCase(),
+              serialize: () => sessionMentionToken(row)
+            }
+          })
+        )
+      )
+    },
+    loading: (t) => t('components.native-chat.composer.loadingSessions', 'Loading sessions…'),
+    failed: (t) =>
+      t('components.native-chat.composer.sessionsLoadFailed', 'Couldn’t load all sessions'),
+    empty: (t) => t('components.native-chat.composer.noSessions', 'No matching sessions'),
+    count: (t, count) =>
+      t('components.native-chat.composer.sessionCount', '{{count}} sessions', {
+        count,
+        defaultValue_one: '{{count}} session'
+      })
+  }
 }
 
 const bots: MentionCategory = {
   prefix: 'bots:',
   label: (t) => t('components.native-chat.composer.bots', 'Bots'),
-  icon: Bot
+  icon: Bot,
+  source: { members: true, serialize: (value, room) => room?.token?.(value) }
 }
 
 export function nativeChatMentionCategories(hasBots: boolean): readonly MentionCategory[] {

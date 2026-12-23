@@ -22,7 +22,7 @@ import {
   type NativeChatMentionFiles
 } from './use-native-chat-mention-files'
 import type { SessionTarget } from './native-chat-session-options'
-import { useNativeChatMentionSessions } from './use-native-chat-mention-sessions'
+import { useNativeChatMentionOptions } from './use-native-chat-mention-options'
 import type { NativeChatMentionChatDrill } from './use-native-chat-mention-chat-drill'
 import {
   categoryKey,
@@ -93,8 +93,10 @@ export function useNativeChatMentionList({
   const active = navigation && raw !== null ? mentionCategory(raw, navigation.categories) : null
   const category = active?.category
   const query = active?.query ?? raw
+  const source = category?.source
   const room =
-    ownRoom ?? (!navigation || drill.open || category?.prefix === 'bots:' ? botChatRoom : undefined)
+    ownRoom ??
+    (!navigation || drill.open || (source && 'members' in source) ? botChatRoom : undefined)
   const categories = !drill.open && raw === '' ? navigation?.categories : undefined
   const from = drill.parent?.from ?? (raw === null ? null : caret - raw.length - 1)
   const navigate = useCallback(
@@ -117,8 +119,9 @@ export function useNativeChatMentionList({
     ...files,
     query: category || drill.open || (room && !room.withFiles) ? null : fileQuery
   })
-  const sessions = useNativeChatMentionSessions(
-    category?.prefix === 'session:' ? query : null,
+  const options = useNativeChatMentionOptions(
+    source && 'load' in source ? source : null,
+    query,
     files
   )
   const ranked = useMemo(
@@ -132,7 +135,7 @@ export function useNativeChatMentionList({
   const mentionFiles = useMemo<NativeChatMentionFiles>(() => {
     if (category) {
       return {
-        ...(sessions ?? { files: pickable, loading: false, failed: false }),
+        ...(options ?? { ...NO_MATCHES, keys: pickable }),
         activeCategory: { category, back: () => navigate() }
       }
     }
@@ -140,7 +143,7 @@ export function useNativeChatMentionList({
       return {
         ...workspaceFiles,
         categories,
-        files: [...categories.map(categoryKey), ...workspaceFiles.files]
+        keys: [...categories.map(categoryKey), ...workspaceFiles.files]
       }
     }
     if (!room) {
@@ -148,11 +151,11 @@ export function useNativeChatMentionList({
     }
     if (room.withFiles) {
       return fileQuery === null
-        ? { files: pickable, loading: false, failed: false }
-        : { ...workspaceFiles, files: [...pickable, ...workspaceFiles.files] }
+        ? { ...NO_MATCHES, keys: pickable }
+        : { ...workspaceFiles, keys: [...pickable, ...workspaceFiles.files] }
     }
-    return query === null ? NO_MATCHES : { files: pickable, loading: false, failed: false }
-  }, [room, query, fileQuery, pickable, workspaceFiles, categories, category, navigate, sessions])
+    return query === null ? NO_MATCHES : { ...NO_MATCHES, keys: pickable }
+  }, [room, query, fileQuery, pickable, workspaceFiles, categories, category, navigate, options])
   const chooseCategory = useCallback(
     (value: string) => {
       const target = categories?.find((entry) => categoryKey(entry) === value)
@@ -188,7 +191,7 @@ export function useNativeChatMentionList({
           return true
         }
         if (
-          !mentionFiles.files.length &&
+          !mentionFiles.keys?.length &&
           !event.shiftKey &&
           (event.key === 'Enter' || event.key === 'Tab')
         ) {
@@ -198,7 +201,7 @@ export function useNativeChatMentionList({
       }
       return false
     },
-    [categories, category, caret, draft, query, navigate, mentionFiles.files.length]
+    [categories, category, caret, draft, query, navigate, mentionFiles.keys?.length]
   )
   return { room, query, ranked, mentionFiles, chooseCategory, categoryKeyDown }
 }

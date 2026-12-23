@@ -1,5 +1,5 @@
 import { memo, useContext, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import {
@@ -14,9 +14,9 @@ import { PickerGroupHeading } from '../../NativeChatPickerGroupHeading'
 import { NativeChatRoomContext } from '../../native-chat-room-context'
 import type { NativeChatMentionFiles } from './use-native-chat-mention-files'
 import { nativeChatMentionValue } from '../native-chat-composer-types'
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
+import { Button } from '@/components/ui/button'
 import { PickerListbox, PickerOptionButton, PickerStatus } from './NativeChatPickerParts'
-import { NativeChatMentionSessionList } from './NativeChatMentionSessionList'
+import { NativeChatMentionOptionList } from './NativeChatMentionOptionList'
 import { NativeChatMentionChatList } from './NativeChatMentionChatList'
 import { cn } from '@/lib/class-names'
 
@@ -36,16 +36,25 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
   const t = useTranslate()
   useUiLanguageRevision()
   const activeItemRef = useRef<HTMLButtonElement | null>(null)
-  const { files, categories, activeCategory } = mention
+  const { files, categories, activeCategory, keys = files } = mention
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    if (!mention.loading) {
+      setSlow(false)
+      return
+    }
+    const timer = setTimeout(() => setSlow(true), 200)
+    return () => clearTimeout(timer)
+  }, [mention.loading, activeCategory?.category])
   const categoryCount = categories?.length ?? 0
   const room = useContext(NativeChatRoomContext)
-  const selectedIndex = Math.min(activeIndex, files.length - 1)
+  const selectedIndex = Math.min(activeIndex, keys.length - 1)
   const chats = room?.chats
   const drilled = chats?.drill.open ?? null
 
   useEffect(() => {
     activeItemRef.current?.scrollIntoView({ block: 'nearest' })
-  }, [selectedIndex, mention.files, drilled, chats?.drill.activeIndex])
+  }, [selectedIndex, keys, drilled, chats?.drill.activeIndex])
 
   // A bot's chats are read once its row has been highlighted or hovered a moment.
   const memberOf = (value: string) =>
@@ -53,7 +62,7 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
     room?.agents?.find((mention) => nativeChatMentionValue(mention) === value)
   const matchOf = (value: string) => room?.matches?.find((match) => match.value === value)
   const [hovered, setHovered] = useState<string | null>(null)
-  const highlighted = memberOf(files[selectedIndex] ?? '')?.id ?? null
+  const highlighted = memberOf(keys[selectedIndex] ?? '')?.id ?? null
   const prefetch = chats?.picker.prefetch
   useEffect(() => {
     const botId = hovered ?? highlighted
@@ -91,6 +100,42 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
     )
   }
 
+  const source = activeCategory?.category.source
+  const list = source && 'load' in source ? source : null
+  const pending = mention.loading && (list || !files.length)
+  const statusText = pending
+    ? slow
+      ? (list?.loading(t) ?? t('components.native-chat.composer.loadingFiles', 'Loading files...'))
+      : null
+    : mention.failed
+      ? (list?.failed(t) ??
+        t('components.native-chat.composer.filesLoadFailed', "Couldn't load files"))
+      : list
+        ? keys.length
+          ? null
+          : list.empty(t)
+        : files.length || (room && (keys.length || (room.withFiles && room.unavailable.length)))
+          ? null
+          : nativeChatMentionEmptyText(room !== null, room?.query)
+  const status =
+    statusText || pending ? (
+      <PickerStatus busy={!!pending && slow} className="min-h-8">
+        <span className="min-w-0 flex-1">{statusText}</span>
+        {!pending && mention.failed && mention.retry ? (
+          <Button
+            type="button"
+            tabIndex={-1}
+            variant="ghost-inset"
+            size="xs"
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={mention.retry}
+          >
+            <RotateCcw aria-hidden className="size-3" />
+            {t('components.native-chat.composer.retryChats', 'Retry')}
+          </Button>
+        ) : null}
+      </PickerStatus>
+    ) : null
   const header = activeCategory ? (
     <div className="sticky -top-1 z-10 -mx-1 -mt-1 bg-inherit px-1 pt-1">
       <button
@@ -103,40 +148,35 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
         <ChevronLeft aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
         {activeCategory.category.label(t)}
       </button>
+      {list ? status : null}
     </div>
   ) : null
-  if (mention.sessions) {
+  if (list && activeCategory) {
     return (
       <PickerListbox id={listboxId}>
         {header}
-        <NativeChatMentionSessionList
+        <NativeChatMentionOptionList
+          icon={activeCategory.category.icon}
           mention={mention}
           selectedIndex={selectedIndex}
           listboxId={listboxId}
           onChoose={onChoose}
           onHover={onHover}
         />
+        <div aria-live="polite" className="sr-only">
+          {statusText ?? (pending ? null : list.count(t, keys.length))}
+        </div>
       </PickerListbox>
     )
   }
-  const statusText =
-    files.length > 0
-      ? null
-      : mention.loading
-        ? t('components.native-chat.composer.loadingFiles', 'Loading files...')
-        : mention.failed
-          ? t('components.native-chat.composer.filesLoadFailed', "Couldn't load files")
-          : room?.withFiles && room.unavailable.length > 0
-            ? null
-            : nativeChatMentionEmptyText(room !== null, room?.query)
   // The room's bots lead, then this chat's crew agents, then files, each under its heading.
   const { bots, agentCount, listed } = groupNativeChatMentionValues(
-    files,
+    keys,
     room?.mentions,
     room?.agents
   )
   const recent = Math.min(room?.recentCount ?? 0, bots)
-  const fileCount = files.length - listed - categoryCount
+  const fileCount = files.length
   const grouped = room?.withFiles === true && bots + room.unavailable.length > 0
   const botsHeaded = (grouped && !activeCategory) || agentCount > 0 || recent > 0
   // Paused bots are listed in the Bots group too, so they keep its heading when no other bot matches.
@@ -153,7 +193,7 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
         selected={selected}
         activeItemRef={activeItemRef}
         onChoose={() => onChoose(path)}
-        onHover={room && onHover ? () => onHover(index) : undefined}
+        onHover={onHover ? () => onHover(index) : undefined}
         onPointerEnter={member?.id ? () => setHovered(member.id ?? null) : undefined}
         title={room ? nativeChatMentionTitle(path, room.mentions) : undefined}
         // Room for the Chats action; important, as the row's own px-2 comes later in the CSS.
@@ -205,7 +245,7 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
           id={`${listboxId}-option-${index}`}
           selected={index === selectedIndex}
           activeItemRef={activeItemRef}
-          onChoose={() => onChoose(files[index])}
+          onChoose={() => onChoose(keys[index])}
           onHover={onHover ? () => onHover(index) : undefined}
           className="items-center"
         >
@@ -217,27 +257,20 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
       ))}
       {recent > 0 ? <PickerGroupHeading kind="recent" /> : null}
       <div className="flex flex-col gap-0.5" onPointerLeave={() => setHovered(null)}>
-        {files.slice(0, recent).map(option)}
+        {keys.slice(0, recent).map(option)}
         {botsHeaded && (bots > recent || pausedListed) ? <PickerGroupHeading kind="bots" /> : null}
-        {files.slice(recent, bots).map((path, index) => option(path, index + recent))}
+        {keys.slice(recent, bots).map((path, index) => option(path, index + recent))}
       </div>
       {grouped ? <NativeChatUnavailableMentions room={room} /> : null}
       {agentCount > 0 ? <PickerGroupHeading kind="agents" /> : null}
       <div className="flex flex-col gap-0.5">
-        {files.slice(bots, listed).map((path, index) => option(path, index + bots))}
+        {keys.slice(bots, listed).map((path, index) => option(path, index + bots))}
       </div>
       {headed && fileCount > 0 ? <PickerGroupHeading kind="files" /> : null}
       <div className="flex flex-col gap-0.5">
-        {files
-          .slice(listed + categoryCount)
-          .map((path, index) => option(path, index + listed + categoryCount))}
+        {files.map((path, index) => option(path, index + listed + categoryCount))}
       </div>
-      {statusText ? (
-        <PickerStatus>
-          {mention.loading ? <LoadingSpinner className="size-3.5" /> : null}
-          {statusText}
-        </PickerStatus>
-      ) : null}
+      {status}
       <div aria-live="polite" className="sr-only">
         {nativeChatMentionAnnouncement(
           room?.withFiles,

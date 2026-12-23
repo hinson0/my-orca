@@ -179,8 +179,12 @@ function Frame({
               loading: false,
               failed: false,
               ...(root
-                ? { categories, files: [...categories.map(categoryKey), ...files] }
-                : { files, activeCategory: { category: botsCategory, back: () => {} } })
+                ? { categories, files, keys: [...categories.map(categoryKey), ...files] }
+                : {
+                    files: [],
+                    keys: files,
+                    activeCategory: { category: botsCategory, back: () => {} }
+                  })
             }}
             activeIndex={0}
             listboxId={listboxId}

@@ -107,7 +107,8 @@ export function useNativeChatComposerKeyDown({
       }
 
       if (autocomplete.mode !== 'none') {
-        const items = autocomplete.mode === 'slash' ? autocomplete.items : mentionFiles.files
+        const keys = mentionFiles.keys ?? mentionFiles.files
+        const items = autocomplete.mode === 'slash' ? autocomplete.items : keys
         if (event.key === 'ArrowDown' && items.length > 0) {
           event.preventDefault()
           setActiveSuggestion((index) => (index + 1) % items.length)
@@ -123,8 +124,7 @@ export function useNativeChatComposerKeyDown({
         if (picks && items.length > 0) {
           event.preventDefault()
           if (autocomplete.mode === 'mention') {
-            const { files } = mentionFiles
-            completeMention(files[Math.min(activeSuggestion, files.length - 1)])
+            completeMention(keys[Math.min(activeSuggestion, keys.length - 1)])
             return
           }
           const item = autocomplete.items[activeSuggestion] ?? autocomplete.items[0]

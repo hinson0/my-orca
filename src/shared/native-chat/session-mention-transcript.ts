@@ -22,7 +22,22 @@ const record = lazyZodSchema(() =>
       session_id: z.string().min(1),
       host: z.string(),
       transcript_path: z.string().optional(),
-      offsets: z.array(z.number().int().positive()).min(1)
+      offsets: z
+        .array(
+          z.union([
+            z.number().int().positive(),
+            z
+              .object({
+                offset: z.number().int().positive(),
+                title: z.string().min(1),
+                workspace: z.string(),
+                agent: z.enum(AI_VAULT_AGENTS),
+                sessionId: z.string().min(1)
+              })
+              .strict()
+          ])
+        )
+        .min(1)
     })
     .strict()
 )
@@ -48,16 +63,16 @@ export function restorePtySessionMentions(text: string): string {
       if (!executionHostId) {
         return text
       }
-      const token = sessionMentionToken({
-        title,
-        workspace,
-        agent,
-        sessionId: session_id,
-        executionHostId
-      })
-      const label = sessionMentionLabel(title)
-      for (const offset of offsets) {
-        edits.push({ at: start - offset, label, token })
+      for (const entry of offsets) {
+        const original =
+          typeof entry === 'number'
+            ? { offset: entry, title, workspace, agent, sessionId: session_id }
+            : entry
+        edits.push({
+          at: start - original.offset,
+          label: sessionMentionLabel(original.title),
+          token: sessionMentionToken({ ...original, executionHostId })
+        })
       }
     }
   } catch {

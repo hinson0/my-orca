@@ -22221,7 +22221,7 @@
         "placeholder": "随心输入，@ 引用文件，/ 使用命令",
         "sessions": "会话",
         "loadingSessions": "正在加载会话…",
-        "sessionsLoadFailed": "无法加载会话历史",
+        "sessionsLoadFailed": "会话未能全部加载",
         "noSessions": "没有匹配的会话",
         "sessionCount_one": "{{count}} 个会话",
         "sessionCount_other": "{{count}} 个会话",

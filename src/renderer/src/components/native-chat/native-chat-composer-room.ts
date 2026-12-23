@@ -1,5 +1,4 @@
 import { useCallback, useContext, useMemo, type ContextType, type KeyboardEvent } from 'react'
-import { sessionMentionToken } from '../../../../shared/native-chat/session-mention'
 import type { SessionTarget } from './composer/pickers/native-chat-session-options'
 import { useTranslate } from '@/i18n/use-translate'
 import {
@@ -91,9 +90,12 @@ export function useNativeChatComposerMentions(
       if (chooseCategory(value)) {
         return
       }
-      const session = mentionFiles.sessions?.get(value)
-      if (session) {
-        completeMention('', sessionMentionToken(session))
+      const source = mentionFiles.activeCategory?.category.source
+      if (source && 'load' in source) {
+        const option = mentionFiles.options?.get(value)
+        if (option) {
+          completeMention('', option.serialize())
+        }
         return
       }
       const id = botIdOf(value)
@@ -102,7 +104,11 @@ export function useNativeChatComposerMentions(
         drill.enter(id)
         return
       }
-      const token = ownRoom || !room ? undefined : botChatRoom?.token?.(value)
+      const token = source
+        ? source.serialize(value, botChatRoom)
+        : ownRoom || !room
+          ? undefined
+          : botChatRoom?.token?.(value)
       const member = memberOf(room, value)
       if (member) {
         // Keyed the way the ranking reads it, so a member with a key but no recentKey still leads.
@@ -117,7 +123,8 @@ export function useNativeChatComposerMentions(
       }
     },
     [
-      mentionFiles.sessions,
+      mentionFiles.options,
+      mentionFiles.activeCategory,
       botIdOf,
       drillPicker,
       drill,
@@ -176,15 +183,25 @@ export function useNativeChatComposerMentions(
         }
         return false
       }
-      const files = mentionFiles.files
-      const index = Math.min(activeSuggestion, files.length - 1)
-      const highlighted = query !== null && index >= 0 ? botIdOf(files[index]) : null
+      const keys = mentionFiles.keys ?? mentionFiles.files
+      const index = Math.min(activeSuggestion, keys.length - 1)
+      const highlighted = query !== null && index >= 0 ? botIdOf(keys[index]) : null
       if (drill.open) {
         return drill.onKey(event, highlighted)
       }
       return categoryKeyDown(event, index) || drill.onKey(event, highlighted)
     },
-    [botIdOf, caret, chatPicker, chosen, drill, mentionFiles.files, query, categoryKeyDown]
+    [
+      botIdOf,
+      caret,
+      chatPicker,
+      chosen,
+      drill,
+      mentionFiles.keys,
+      mentionFiles.files,
+      query,
+      categoryKeyDown
+    ]
   )
 
   const notice = useMemo((): NativeChatComposerNotice | null => {
@@ -230,7 +247,12 @@ export function useNativeChatComposerMentions(
   const listed = useMemo<NativeChatMentionFiles>(
     () =>
       drilled
-        ? { files: chatOptions?.map((chat) => chat.id) ?? [], loading: false, failed: false }
+        ? {
+            files: [],
+            keys: chatOptions?.map((chat) => chat.id) ?? [],
+            loading: false,
+            failed: false
+          }
         : mentionFiles,
     [drilled, chatOptions, mentionFiles]
   )

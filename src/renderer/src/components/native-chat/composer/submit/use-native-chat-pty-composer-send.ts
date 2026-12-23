@@ -1,3 +1,4 @@
+import { mayContainSessionMention } from '../../../../../../shared/native-chat/session-mention'
 import { preparePtySessionMentions } from './native-chat-pty-session-mentions'
 import { takeSubmittedAnnotations } from '../../annotations/use-inline-annotations'
 import { withInlineAnnotations } from '../../annotations/inline-annotation'
@@ -109,7 +110,10 @@ export function useNativeChatPtyComposerSend(args: {
         return false
       }
       const kind = retry ? 'chat' : args.classifySend(text)
-      const classification = annotations?.length && kind === 'unknown-token' ? 'chat' : kind
+      const classification =
+        (annotations?.length || mayContainSessionMention(text)) && kind === 'unknown-token'
+          ? 'chat'
+          : kind
       if (classification === 'command' && answerNativeChatCommandInComposer(args)) {
         return false
       }

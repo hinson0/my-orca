@@ -8,7 +8,10 @@ import {
   botMentionLabel,
   botMentionTokens
 } from '../../../../shared/bots/bot-mention-context'
-import { sessionMentionsAt } from '../../../../shared/native-chat/session-mention'
+import {
+  mayContainSessionMention,
+  sessionMentionsAt
+} from '../../../../shared/native-chat/session-mention'
 import { BOT_ADDRESS_PREFIX } from '../../../../shared/bot-roster'
 import {
   SLACK_MENTION_HREF,
@@ -29,7 +32,7 @@ export function withBoundBotMentions(
   if (names?.length) {
     return names
   }
-  return content.includes('](session:') ||
+  return mayContainSessionMention(content) ||
     content.includes(`](${BOT_ADDRESS_PREFIX}`) ||
     content.includes(`](${BOT_CHAT_MENTION_PREFIX}`)
     ? NO_NAMES

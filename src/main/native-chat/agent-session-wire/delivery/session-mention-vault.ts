@@ -1,7 +1,7 @@
 import { access, constants, stat } from 'node:fs/promises'
 import type { AgentSessionHandoverContext } from '../host/structured-agent-session-host-types'
 import type { AgentJournalMessageItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
-import { agentSessionSendDeliversStoppedHistory } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-stopped-history'
+import { mayContainSessionMention } from '../../../../shared/native-chat/session-mention'
 import { isBotGroupMemberSession } from '../../../../shared/bots/bot-group'
 import {
   withSessionMentions,
@@ -36,9 +36,13 @@ export function prepareSessionMentions(
   personal: boolean
 ) {
   if (
-    !agentSessionSendDeliversStoppedHistory(personal, body) ||
+    !personal ||
+    body.role !== 'user' ||
+    body.from !== undefined ||
+    body.command !== undefined ||
+    body.sentAs !== undefined ||
     isBotGroupMemberSession(ctx.sessionId) ||
-    !body.blocks.some((b) => b.type === 'text' && b.text.includes('[Session](session:'))
+    !body.blocks.some((b) => b.type === 'text' && mayContainSessionMention(b.text))
   ) {
     return undefined
   }

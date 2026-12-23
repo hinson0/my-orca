@@ -1,3 +1,4 @@
+import { workspaceKindForWorktreeId } from '../../../../../../shared/agent-launch/contracts/workspace-launch-kind'
 import type { AgentStartupPlan } from '../../../../../../shared/agent-launch/startup/tui-agent-startup'
 import { useAppStore } from '@/store/index'
 import { agentTabLaunchStore } from '@/lib/agent-session/launch/new-tab/launch-agent-execution-context'
@@ -87,11 +88,29 @@ export async function settleAgentTabLaunch(
 export function routeNewTabLaunch(
   store: Parameters<typeof planAgentSessionLaunch>[0],
   args: LaunchAgentInNewTabArgs,
-  request: Omit<AgentSessionLaunchRequest, 'requestId'>
-): { plan: AgentSessionLaunchPlan | undefined } | AwaitingHostAnswer {
+  trimmedPrompt: string,
+  routePromptDelivery: AgentSessionLaunchRequest['promptDelivery']
+): { plan: AgentSessionLaunchPlan } | AwaitingHostAnswer {
   const { requestId } = args
   if (requestId === undefined) {
     return { plan: args.agentSessionLaunchPlan }
+  }
+  const { agent, worktreeId, initialCwd, sessionOptions, onPromptDelivered } = args
+  const request: Omit<AgentSessionLaunchRequest, 'requestId'> = {
+    agent,
+    requestedSurface: args.requestedSurface,
+    preferredSurface: args.preferredSurface,
+    selectedExecutionHostId: args.selectedExecutionHostId,
+    workspace: { kind: workspaceKindForWorktreeId(worktreeId), worktreeId },
+    prompt: trimmedPrompt,
+    promptDelivery: routePromptDelivery,
+    tuiCustomization: { cwd: initialCwd },
+    ...(sessionOptions ? { launchOptions: sessionOptions } : {}),
+    ...(args.chatSessionOptions !== undefined
+      ? { chatLaunchOptions: args.chatSessionOptions }
+      : {}),
+    onPromptDelivered,
+    ...(args.promptKeptByCaller ? { promptKeptByCaller: true as const } : {})
   }
   const awaited = request.requestedSurface
     ? null
@@ -122,6 +141,14 @@ export function launchOnceHostAnswered(
       agentSessionLaunchPlan: route.replan()
     })
   )
+  return launchAfterPreparation(opened, args, onFailure)
+}
+
+export function launchAfterPreparation(
+  opened: Promise<AgentTabLaunchOutcome>,
+  args: LaunchAgentInNewTabArgs,
+  onFailure?: () => void
+): LaunchAgentInNewTabResult {
   const structuredSettlement = opened
     .then(settleAgentTabLaunch)
     .catch((error: unknown): StructuredAgentLaunchSettlement => {

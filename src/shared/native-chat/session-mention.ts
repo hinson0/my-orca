@@ -17,6 +17,12 @@ export function sessionMentionKey({
   return JSON.stringify([executionHostId, agent, sessionId])
 }
 
+const SESSION_TOKEN_START = '[Session](session:'
+
+export function mayContainSessionMention(text: string): boolean {
+  return text.includes(SESSION_TOKEN_START)
+}
+
 // A single Markdown link, even when a title contains newlines, links or other mention tokens.
 export function sessionMentionToken({
   executionHostId,
@@ -26,7 +32,7 @@ export function sessionMentionToken({
   workspace
 }: SessionMention): string {
   const payload = JSON.stringify([executionHostId, agent, sessionId, title, workspace])
-  return `[Session](session:${encodeURIComponent(payload).replaceAll('(', '%28').replaceAll(')', '%29')})`
+  return `${SESSION_TOKEN_START}${encodeURIComponent(payload).replaceAll('(', '%28').replaceAll(')', '%29')})`
 }
 
 function decodeMention(payload: string): SessionMention | null {

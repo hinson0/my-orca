@@ -100,3 +100,30 @@ it('reconciles a PTY transcript with the exact draft, even with equal titles and
   expect(restorePtySessionMentions(sent.slice(0, -1))).toBe(sent.slice(0, -1))
   expect(restorePtySessionMentions(`${sent}\nmore`)).toBe(`${sent}\nmore`)
 })
+
+it('restores each PTY token when one chat was picked before and after a rename and history scan', async () => {
+  const row = {
+    ...aiVaultSessionAt('/project'),
+    sessionId: 'thread',
+    structuredSession: { sessionId: 'chat', workspaceId: 'w' },
+    filePath: '/history/1.jsonl',
+    title: 'New',
+    workspace: 'Project'
+  }
+  const early = { ...row, title: 'Old', sessionId: 'chat' }
+  const text = [early, row, { ...early, title: 'New' }].map(sessionMentionToken).join(' ')
+  const sent = messageWords(
+    await withSessionMentions(
+      { kind: 'message', role: 'user', blocks: [{ type: 'text', text }] },
+      {
+        list: async () => [row],
+        snapshot: async () => ({}),
+        readable: async () => true
+      },
+      'pty'
+    )
+  )
+  expect(sent).toMatch(/^@\[Old\] @\[New\] @\[New\]/)
+  expect(sent.match(/"transcript_path"/g)).toHaveLength(1)
+  expect(restorePtySessionMentions(sent)).toBe(text)
+})
