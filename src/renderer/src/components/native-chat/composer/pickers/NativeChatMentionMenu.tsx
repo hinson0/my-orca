@@ -169,7 +169,6 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
       </PickerListbox>
     )
   }
-  // The room's bots lead, then this chat's crew agents, then files, each under its heading.
   const { bots, agentCount, listed } = groupNativeChatMentionValues(
     keys,
     room?.mentions,
@@ -179,7 +178,7 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
   const fileCount = files.length
   const grouped = room?.withFiles === true && bots + room.unavailable.length > 0
   const botsHeaded = (grouped && !activeCategory) || agentCount > 0 || recent > 0
-  // Paused bots are listed in the Bots group too, so they keep its heading when no other bot matches.
+  // Paused bots belong to the group but never count as pickable.
   const pausedListed = grouped && (room?.unavailable.length ?? 0) > 0
   const headed = grouped || agentCount > 0 || categoryCount > 0
   const option = (path: string, index: number) => {

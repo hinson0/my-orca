@@ -42,7 +42,7 @@ export function NativeChatComposerField({
   promptSuggestion,
   autocomplete,
   mentionFiles,
-  activeSuggestion,
+  activeSuggestion: pickerIndex,
   notices,
   annotationCards,
   imageAttachments,
@@ -99,6 +99,7 @@ export function NativeChatComposerField({
   const saveReason = editSession && sendButtonDisabled ? editSession.saveBlockedReason : undefined
   const draftNotSaved = useNativeChatComposerDraftUnsaved(draftScopeKey)
   const glowing = useNativeChatComposerGlow(draftScopeKey)
+  const activeSuggestion = mentionFiles.highlight?.index ?? pickerIndex
   const optionCount =
     autocomplete.mode === 'slash'
       ? autocomplete.items.length
@@ -244,7 +245,7 @@ export function NativeChatComposerField({
             onChooseItem={onChoosePickerItem}
             onRetrySkills={onRetrySkills}
             onChooseMention={onChooseMentionFile}
-            onHoverMention={onHoverMentionOption}
+            onHoverMention={mentionFiles.highlight?.move ?? onHoverMentionOption}
           />
           <NativeChatComposerNotices
             notices={notices.map((notice) =>
@@ -324,7 +325,7 @@ export function NativeChatComposerField({
                 aria-controls={autocomplete.mode !== 'none' ? pickerListboxId : undefined}
                 aria-describedby={saveReason ? saveReasonId : undefined}
                 aria-activedescendant={
-                  optionCount > 0
+                  optionCount > 0 && activeSuggestion >= 0
                     ? `${pickerListboxId}-option-${Math.min(activeSuggestion, optionCount - 1)}`
                     : undefined
                 }

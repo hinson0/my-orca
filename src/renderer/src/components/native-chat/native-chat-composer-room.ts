@@ -274,7 +274,7 @@ export function useNativeChatComposerMentions(
   return {
     autocomplete,
     notices: allNotices,
-    /** The `@` list's options: a bot's chats while they show (by id), else bots and files. */
+    /** Keyboard options for the visible level, using chat IDs inside a bot. */
     listed,
     /** The highlighted option among `listed` while a bot's chats show; else the composer's own. */
     activeIndex: drilled ? drill.activeIndex : null,

@@ -1,3 +1,4 @@
+import { sessionMentionRows } from '../../../../../../shared/native-chat/session-mention-lookup'
 import { mayContainSessionMention } from '../../../../../../shared/native-chat/session-mention'
 import { resolvePaneWslDistro } from '@/components/terminal-pane/host-state/terminal-pane-wsl-distro'
 import { useAppStore } from '@/store'
@@ -23,7 +24,7 @@ const vault: SessionMentionVault = {
       unlimited: true,
       includeAntigravityIdeSessions: true
     })
-    return result.sessions
+    return sessionMentionRows(result)
   },
   snapshot: (args) => window.api.aiVault.prepareSessionHandoff(args),
   async readable(filePath) {

@@ -107,16 +107,23 @@ export function useNativeChatComposerKeyDown({
       }
 
       if (autocomplete.mode !== 'none') {
+        const highlight = mentionFiles.highlight
         const keys = mentionFiles.keys ?? mentionFiles.files
         const items = autocomplete.mode === 'slash' ? autocomplete.items : keys
-        if (event.key === 'ArrowDown' && items.length > 0) {
+        if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && items.length > 0) {
           event.preventDefault()
-          setActiveSuggestion((index) => (index + 1) % items.length)
-          return
-        }
-        if (event.key === 'ArrowUp' && items.length > 0) {
-          event.preventDefault()
-          setActiveSuggestion((index) => (index - 1 + items.length) % items.length)
+          const direction = event.key === 'ArrowDown' ? 1 : -1
+          const next = (index: number) => {
+            if (index < 0) {
+              return direction > 0 ? 0 : items.length - 1
+            }
+            return (index + direction + items.length) % items.length
+          }
+          if (highlight) {
+            highlight.move(next(highlight.index))
+          } else {
+            setActiveSuggestion(next)
+          }
           return
         }
         // Shift keeps its own meaning: a newline for Enter, focus back for Tab.
@@ -124,7 +131,10 @@ export function useNativeChatComposerKeyDown({
         if (picks && items.length > 0) {
           event.preventDefault()
           if (autocomplete.mode === 'mention') {
-            completeMention(keys[Math.min(activeSuggestion, keys.length - 1)])
+            const index = highlight?.index ?? Math.min(activeSuggestion, keys.length - 1)
+            if (index >= 0) {
+              completeMention(keys[index])
+            }
             return
           }
           const item = autocomplete.items[activeSuggestion] ?? autocomplete.items[0]

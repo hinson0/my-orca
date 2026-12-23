@@ -13,7 +13,7 @@ import {
   windowsDrivePathToLinux,
   wslUncPathToLinux
 } from '../file-access/wsl-paths'
-import { withTimeout } from '../concurrency/promise-timeout-fallback'
+import { sessionMentionLookup } from './session-mention-lookup'
 import {
   SESSION_REFERENCE_HEADER,
   SESSION_REFERENCE_END,
@@ -41,6 +41,7 @@ async function transcriptPath(row: AiVaultSession, vault: SessionMentionVault) {
       executionHostId
     })
     if (!saved) {
+      console.warn('[session-mention] no snapshot available', agent)
       return undefined
     }
     // Hand-off addresses a snapshot to the source distro. The receiving chat can run elsewhere.
@@ -66,7 +67,8 @@ type ReferenceGroup = { mention: Reference; row?: AiVaultSession; offsets: EchoO
 
 function echoOffset(
   first: SessionMention,
-  { offset, title, agent, workspace, sessionId }: Reference & { offset: number }
+  { title, agent, workspace, sessionId }: SessionMention,
+  offset: number
 ): EchoOffset {
   return title === first.title &&
     agent === first.agent &&
@@ -79,9 +81,10 @@ function echoOffset(
 async function references(mentions: Reference[], vault?: SessionMentionVault) {
   const rows =
     vault && mentions.some((m) => m.executionHostId === 'local')
-      ? await withTimeout(vault.list(), 3000, [])
+      ? ((await sessionMentionLookup('list', 3000, () => vault.list())) ?? [])
       : []
-  const unique = new Map<string, ReferenceGroup>()
+  // A provider ID can also name a different structured chat. Never merge ambiguous references with resolved rows.
+  const unique = new Map<AiVaultSession | string, ReferenceGroup>()
   for (const mention of mentions) {
     const agents = aiVaultHistoryAgents(mention.agent)
     const matches =
@@ -95,10 +98,10 @@ async function references(mentions: Reference[], vault?: SessionMentionVault) {
           )
         : []
     const row = matches.length === 1 ? matches[0] : undefined
-    const key = sessionMentionKey(row ?? mention)
+    const key = row ?? sessionMentionKey(mention)
     const group: ReferenceGroup = unique.get(key) ?? { mention, row, offsets: [] }
     if (mention.offset !== undefined) {
-      group.offsets.push(echoOffset(group.mention, { ...mention, offset: mention.offset }))
+      group.offsets.push(echoOffset(group.mention, mention, mention.offset))
     }
     unique.set(key, group)
   }
@@ -106,7 +109,13 @@ async function references(mentions: Reference[], vault?: SessionMentionVault) {
     Array.from(unique.values(), async ({ mention, row, offsets }) => {
       const { title, workspace, agent, sessionId, executionHostId } = mention
       const path =
-        row && vault ? await withTimeout(transcriptPath(row, vault), 5000, undefined) : undefined
+        row && vault
+          ? await sessionMentionLookup(
+              isAiVaultDatabaseSession(row) ? 'snapshot' : 'read transcript',
+              5000,
+              () => transcriptPath(row, vault)
+            )
+          : undefined
       return JSON.stringify({
         title,
         workspace,

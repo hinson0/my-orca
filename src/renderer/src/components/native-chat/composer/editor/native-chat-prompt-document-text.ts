@@ -84,8 +84,7 @@ export function restorePromptBotMentions(document: JSONContent): JSONContent {
   return changed ? { ...document, content } : document
 }
 
-/** All text-to-document paths must reconstruct image chips, bot mentions and pending-paste pills. */
-/** The editor's opening content: an adopted draft's document with mention pills restored, else its text. */
+/** Restore mentions in adopted documents, or rebuild all pills from plain text. */
 export function openingPromptContent(document: JSONContent | undefined, text: string): JSONContent {
   return document
     ? restorePromptBotMentions(promptParagraphLines(document))

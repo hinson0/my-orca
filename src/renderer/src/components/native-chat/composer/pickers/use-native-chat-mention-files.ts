@@ -15,6 +15,7 @@ const MENTION_FILE_LIMIT = 20
 const NO_FILES: readonly string[] = []
 
 export type NativeChatMentionFiles = {
+  highlight?: { index: number; move: (index: number) => void }
   options?: ReadonlyMap<string, MentionOption>
   retry?: () => void
   categories?: readonly MentionCategory[]

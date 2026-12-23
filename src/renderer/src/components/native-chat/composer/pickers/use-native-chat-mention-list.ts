@@ -51,7 +51,7 @@ export function useNativeChatMentionNavigation(
   )
 }
 
-/** While a pickable member's name matches, an `@` query may hold spaces (`@eng n`). */
+/** Spaces stay in a category filter or a matching room member's name. */
 export function useNativeChatMentionNameMatches(
   ownRoom: NativeChatComposerRoom | undefined,
   navigation?: MentionNavigation
@@ -113,7 +113,6 @@ export function useNativeChatMentionList({
     opened?.()
   }, [opened])
   const recent = useNativeChatRecentMentions()
-  // Only the legacy flat list can mix a multi-word bot query with workspace files.
   const fileQuery = query !== null && /\s/.test(query) ? null : query
   const workspaceFiles = useNativeChatMentionFiles({
     ...files,

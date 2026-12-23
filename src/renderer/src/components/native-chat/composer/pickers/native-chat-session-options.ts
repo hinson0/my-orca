@@ -19,8 +19,10 @@ import { chatPaneKey } from '../../../../../../shared/agent-session/view/structu
 import {
   aiVaultHistoryAgents,
   isAiVaultAgent,
+  isAiVaultScanCancelledError,
   type AiVaultSession
 } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
+import { warnSessionMentionFailure } from '../../../../../../shared/native-chat/session-mention-lookup'
 import { folderLabel } from '../../../../../../shared/ai-vault/session-display/ai-vault-session-filters'
 import { createAiVaultSessionWorktreeResolver } from '../../../../../../shared/ai-vault/session-display/ai-vault-session-worktree'
 import { toRuntimeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
@@ -195,7 +197,11 @@ export async function loadSessionOptions(
   publish(sessionOptions(target, []))
   const requestToken = createNonSecureContextUuid()
   const cancel = () => {
-    void window.api.aiVault.cancelListSessions({ requestToken }).catch(() => {})
+    void window.api.aiVault.cancelListSessions({ requestToken }).catch((error: unknown) => {
+      if (!isAiVaultScanCancelledError(error)) {
+        warnSessionMentionFailure('cancel history scan', error)
+      }
+    })
   }
   signal.addEventListener('abort', cancel, { once: true })
   try {

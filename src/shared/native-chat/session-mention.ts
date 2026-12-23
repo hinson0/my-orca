@@ -36,23 +36,27 @@ export function sessionMentionToken({
 }
 
 function decodeMention(payload: string): SessionMention | null {
+  let fields: unknown
   try {
-    const fields: unknown = JSON.parse(decodeURIComponent(payload))
-    if (
-      !Array.isArray(fields) ||
-      fields.length !== 5 ||
-      !fields.every((v) => typeof v === 'string')
-    ) {
+    fields = JSON.parse(decodeURIComponent(payload))
+  } catch (error) {
+    if (error instanceof URIError || error instanceof SyntaxError) {
       return null
     }
-    const [host, agent, sessionId, title, workspace] = fields
-    const executionHostId = parseExecutionHostId(host)?.id
-    return executionHostId && isAiVaultAgent(agent) && sessionId && title
-      ? { executionHostId, agent, sessionId, title, workspace }
-      : null
-  } catch {
+    throw error
+  }
+  if (
+    !Array.isArray(fields) ||
+    fields.length !== 5 ||
+    !fields.every((v) => typeof v === 'string')
+  ) {
     return null
   }
+  const [host, agent, sessionId, title, workspace] = fields
+  const executionHostId = parseExecutionHostId(host)?.id
+  return executionHostId && isAiVaultAgent(agent) && sessionId && title
+    ? { executionHostId, agent, sessionId, title, workspace }
+    : null
 }
 
 type LocatedSessionMention = SessionMention & { start: number; end: number }

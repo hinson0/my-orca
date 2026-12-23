@@ -97,6 +97,8 @@ it('reconciles a PTY transcript with the exact draft, even with equal titles and
     )
   )
   expect(restorePtySessionMentions(sent)).toBe(text)
+  const changed = sent.replace('@[Plan] @[Plan] @[Plan]', '@[Plan] @[Plan] @[Edit]')
+  expect(restorePtySessionMentions(changed)).toBe(changed)
   expect(restorePtySessionMentions(sent.slice(0, -1))).toBe(sent.slice(0, -1))
   expect(restorePtySessionMentions(`${sent}\nmore`)).toBe(`${sent}\nmore`)
 })
@@ -126,4 +128,85 @@ it('restores each PTY token when one chat was picked before and after a rename a
   expect(sent).toMatch(/^@\[Old\] @\[New\] @\[New\]/)
   expect(sent.match(/"transcript_path"/g)).toHaveLength(1)
   expect(restorePtySessionMentions(sent)).toBe(text)
+})
+
+it('keeps an ambiguous ID separate from the readable chat sharing its provider ID in either order', async () => {
+  const row = {
+    ...aiVaultSessionAt('/a'),
+    sessionId: 'p',
+    title: 'Plan',
+    workspace: 'Project',
+    structuredSession: { sessionId: 'a', workspaceId: 'w' }
+  }
+  const other = {
+    ...row,
+    sessionId: 'b',
+    structuredSession: { sessionId: 'p', workspaceId: 'w' },
+    filePath: '/sessions/b'
+  }
+  const ambiguous = sessionMentionToken(row)
+  const unique = sessionMentionToken({ ...row, sessionId: 'a' })
+  for (const text of [ambiguous + unique, unique + ambiguous]) {
+    const sent = messageWords(
+      await withSessionMentions(
+        { kind: 'message', role: 'user', blocks: [{ type: 'text', text }] },
+        { list: async () => [row, other], readable: async () => true, snapshot: async () => ({}) },
+        'pty'
+      )
+    )
+    const lines = sent.split('\n')
+    const metadata = lines.find((line) => line.includes('"session_id":"p"'))
+    expect(metadata).toBeDefined()
+    expect(metadata).not.toContain('transcript_path')
+    expect(lines.find((line) => line.includes('"session_id":"a"'))).toContain(
+      '"transcript_path":"/sessions/a"'
+    )
+    expect(restorePtySessionMentions(sent)).toBe(text)
+  }
+})
+
+it('isolates failed and empty snapshots and unreadable files from other references', async () => {
+  const file = { ...aiVaultSessionAt('/ok'), title: 'Plan', workspace: 'Project' }
+  const db = {
+    ...file,
+    agent: 'hermes' as const,
+    sessionId: 'failed',
+    filePath: '/state.db#failed',
+    lastUserPrompt: 'private'
+  }
+  const rows = [
+    file,
+    db,
+    { ...db, sessionId: 'empty', filePath: '/state.db#empty' },
+    { ...file, sessionId: 'denied', filePath: '/denied' }
+  ]
+  const text = rows.map(sessionMentionToken).join(' ')
+  const sent = messageWords(
+    await withSessionMentions(
+      { kind: 'message', role: 'user', blocks: [{ type: 'text', text }] },
+      {
+        list: async () => rows,
+        readable: async (path) => {
+          if (path === '/denied') {
+            throw new Error('permission denied')
+          }
+          return true
+        },
+        snapshot: async ({ sessionId }) => {
+          if (sessionId === 'failed') {
+            throw new Error('export failed')
+          }
+          return {}
+        }
+      }
+    )
+  )
+  expect(sent.match(/"session_id":"[^"]+"/g)).toEqual([
+    '"session_id":"/ok"',
+    '"session_id":"failed"',
+    '"session_id":"empty"',
+    '"session_id":"denied"'
+  ])
+  expect(sent.match(/"transcript_path":"[^"]+"/g)).toEqual(['"transcript_path":"/sessions/ok"'])
+  expect(sent).not.toMatch(/state\.db|private|\/denied/)
 })

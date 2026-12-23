@@ -1,6 +1,7 @@
 import { access, constants, stat } from 'node:fs/promises'
 import type { AgentSessionHandoverContext } from '../host/structured-agent-session-host-types'
 import type { AgentJournalMessageItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
+import { sessionMentionRows } from '../../../../shared/native-chat/session-mention-lookup'
 import { mayContainSessionMention } from '../../../../shared/native-chat/session-mention'
 import { isBotGroupMemberSession } from '../../../../shared/bots/bot-group'
 import {
@@ -17,7 +18,7 @@ const localSessionMentionVault: SessionMentionVault = {
       unlimited: true,
       includeAntigravityIdeSessions: true
     })
-    return projectStructuredAiVaultSessions(result, OPENS_EVERY_STRUCTURED_CHAT).sessions
+    return sessionMentionRows(projectStructuredAiVaultSessions(result, OPENS_EVERY_STRUCTURED_CHAT))
   },
   async snapshot(args) {
     const { writeAiVaultSessionHandoffSnapshot } =
