@@ -12,7 +12,7 @@ import {
 import { spawnWorkerThread } from '../worker-threads/worker-thread-spawn'
 import type { createMigration } from './engine'
 import {
-  OfficialOrcaRunningError,
+  MigrationError,
   PENDING_FILE,
   RECEIPT_FILE,
   type MigrationJob,
@@ -20,7 +20,7 @@ import {
   type MigrationRequest
 } from './protocol'
 
-export { OfficialOrcaRunningError }
+export { migrationProblem, MigrationError } from './protocol'
 
 async function hasFile(name: string): Promise<boolean> {
   try {
@@ -65,7 +65,7 @@ function run<Request extends MigrationRequest>(
       if (code !== 0 || !reply) {
         reject(new Error(`Official migration worker exited without completion (${code})`))
       } else if (!reply.ok) {
-        reject(reply.running ? new OfficialOrcaRunningError() : new Error(reply.message))
+        reject(new MigrationError(reply.problem, reply.message))
       } else {
         resolve(reply.value)
       }
@@ -82,7 +82,7 @@ export function officialMigration() {
     readReceipt: async () =>
       (await hasFile(RECEIPT_FILE)) ? run({ method: 'readReceipt' }) : null,
     queueMigration: (modules: MigrationModule[]) => run({ method: 'queueMigration', modules }),
-    queueRestore: () => run({ method: 'queueRestore' }),
+    queueRestore: (backupId: string) => run({ method: 'queueRestore', backupId }),
     cancelPending: () => run({ method: 'cancelPending' }),
     clearReceipt: () => run({ method: 'clearReceipt' })
   }

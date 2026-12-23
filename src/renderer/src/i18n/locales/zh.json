@@ -6,7 +6,7 @@
     "migrated": "迁移完成",
     "restoreFailed": "恢复失败",
     "failed": "迁移失败",
-    "signInAgain": "请重新登录或重新填写以下凭据",
+    "signInAgain": "如果使用了以下服务或凭据，可能需要重新登录或填写。",
     "ok": "知道了",
     "workspaces": "工作区与设置",
     "plugins": "插件与 MCP",
@@ -28,7 +28,7 @@
     "refresh": "刷新状态",
     "backup": "最近一次备份",
     "restore": "恢复最近一次备份",
-    "signIn": "迁移后需重新登录",
+    "signIn": "迁移后可能需要重新登录",
     "credentials": "账号登录态与系统钥匙串中的凭据无法跨应用迁移。",
     "start": "开始迁移并重启",
     "restarting": "正在重启 MyOrca…",
@@ -36,7 +36,20 @@
     "noModules": "至少选择一个模块。",
     "title": "从官方 Orca 迁移",
     "scope": "仅备份并覆盖 MyOrca 中勾选的模块，未勾选的模块和官方数据保持不变。",
-    "keyword": "迁移"
+    "keyword": "迁移",
+    "error": {
+      "running": "官方 Orca 正在运行。请完全退出后重试。",
+      "schema": "数据库版本高于 MyOrca 支持的版本。请先执行 pnpm update:my-orca，再迁移。",
+      "source": "未找到对应的 Orca 数据。请核对源目录和勾选的模块，再刷新状态。",
+      "backup": "备份已变化或不完整。请刷新状态，重新确认最近一次备份。",
+      "profile": "无法加载个人资料。请检查 orca-profile-index.json 和 profile-state.db 后重试。",
+      "interrupted": "上次操作中断。请先核对 MyOrca 中的数据，再重试。",
+      "storage": "迁移文件读写或校验失败。请检查磁盘空间和目录权限后重试。",
+      "restart": "无法准备重启。请保存工作，在 MyOrca 桌面端重试。",
+      "canceled": "重启已取消。请保存工作后重试。",
+      "queued": "已有待处理的重启请求。请重新打开 MyOrca，检查迁移状态。",
+      "status": "无法检查数据源或备份。请检查目录访问权限，再刷新状态。"
+    }
   },
   "agentLaunch": {
     "connectSsh": "连接到此工作区的 SSH 主机，然后重试",

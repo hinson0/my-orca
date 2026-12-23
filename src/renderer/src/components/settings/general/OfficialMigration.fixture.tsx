@@ -19,7 +19,11 @@ const base: MigrationStatus = {
   sourcePath: '/Users/fixture/Library/Application Support/Orca',
   detected: true,
   running: false,
-  latestBackup: { createdAt: Date.UTC(2026, 11, 22, 7, 35), modules: ['bots', 'sessions'] },
+  latestBackup: {
+    id: 'fixture',
+    createdAt: Date.UTC(2026, 11, 22, 7, 35),
+    modules: ['bots', 'sessions']
+  },
   receipt: null
 }
 
@@ -132,7 +136,7 @@ export const receipt = dialogFixture({
     action: 'migrate',
     success: true,
     modules: ['bots', 'sessions'],
-    signInRequired: ['Orca Cloud', 'Browser cookies and passwords', 'Keychain credentials']
+    signInHints: ['cloud', 'browser', 'keychain']
   }
 })
 
@@ -141,8 +145,8 @@ export const failed = dialogFixture({
     action: 'migrate',
     success: false,
     modules: ['bots'],
-    signInRequired: [],
-    error: 'Official Orca is running. Quit Orca and try again.'
+    signInHints: [],
+    problem: { reason: 'running' }
   }
 })
 const ready = example({})

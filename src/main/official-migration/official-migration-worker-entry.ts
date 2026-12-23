@@ -3,7 +3,7 @@ import { runProcessSync } from '@orca/process-host'
 import { installWorkerSendLedger } from '../worker-threads/worker-send-ledger'
 import { createMigration } from './engine'
 import { hasOfficialOrcaLock } from './official-orca-running'
-import { OfficialOrcaRunningError, type MigrationJob, type MigrationReply } from './protocol'
+import { migrationProblem, type MigrationJob, type MigrationReply } from './protocol'
 
 installWorkerSendLedger('orca-official-migration')
 
@@ -30,9 +30,14 @@ function execute({ roots, request }: MigrationJob) {
     ...roots,
     running: () => isOfficialOrcaRunning(roots.source)
   })
-  return request.method === 'queueMigration'
-    ? migration.queueMigration(request.modules)
-    : migration[request.method]()
+  switch (request.method) {
+    case 'queueMigration':
+      return migration.queueMigration(request.modules)
+    case 'queueRestore':
+      return migration.queueRestore(request.backupId)
+    default:
+      return migration[request.method]()
+  }
 }
 
 if (!parentPort) {
@@ -45,7 +50,7 @@ try {
 } catch (error) {
   parentPort.postMessage({
     ok: false,
-    running: error instanceof OfficialOrcaRunningError,
+    problem: migrationProblem(error, 'storage'),
     message: error instanceof Error ? error.message : String(error)
   } satisfies MigrationReply<never>)
 }

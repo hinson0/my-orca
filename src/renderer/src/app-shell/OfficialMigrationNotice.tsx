@@ -1,8 +1,13 @@
 import { useEffect } from 'react'
+import { toast } from 'sonner'
 import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { useTranslate } from '@/i18n/use-translate'
 import { isMainWindow } from '@/lib/workspace/ownership/window-ownership-identity'
-import { getOfficialMigrationApi, migrationModuleNames } from './official-migration'
+import {
+  getOfficialMigrationApi,
+  migrationModuleNames,
+  migrationProblemText
+} from './official-migration'
 
 export function OfficialMigrationNotice(): null {
   const confirm = useConfirmationDialog()
@@ -22,9 +27,16 @@ export function OfficialMigrationNotice(): null {
       }
       const restore = receipt.action === 'restore'
       const names = migrationModuleNames(t)
-      const credentials: Record<string, string> = {
-        'Browser cookies and passwords': t('migration.cookies', 'Browser cookies and passwords'),
-        'Keychain credentials': t('migration.keychain', 'Keychain credentials')
+      const description = receipt.modules.map((key) => names[key]).join(' · ')
+      if (restore && receipt.success && !receipt.signInHints.length) {
+        toast.success(t('migration.restored', 'Backup restored'), { description })
+        await api.clearReceipt()
+        return
+      }
+      const credentials = {
+        cloud: 'Orca Cloud',
+        browser: t('migration.cookies', 'Browser cookies and passwords'),
+        keychain: t('migration.keychain', 'Keychain credentials')
       }
       await confirm({
         signal,
@@ -35,20 +47,27 @@ export function OfficialMigrationNotice(): null {
           : restore
             ? t('migration.restoreFailed', 'Restore failed')
             : t('migration.failed', 'Migration failed'),
-        description: receipt.modules.map((key) => names[key]).join(' · '),
+        description,
         details: receipt.success ? (
-          receipt.signInRequired.length > 0 && (
+          receipt.signInHints.length > 0 && (
             <div className="space-y-1 text-sm">
-              <p>{t('migration.signInAgain', 'Sign in again or re-enter these credentials')}</p>
+              <p>
+                {t(
+                  'migration.signInAgain',
+                  'If you use these services, you may need to sign in again or re-enter credentials.'
+                )}
+              </p>
               <ul className="list-disc pl-5">
-                {receipt.signInRequired.map((key) => (
-                  <li key={key}>{credentials[key] ?? key}</li>
+                {receipt.signInHints.map((key) => (
+                  <li key={key}>{credentials[key]}</li>
                 ))}
               </ul>
             </div>
           )
         ) : (
-          <p className="text-sm select-text wrap-anywhere text-destructive">{receipt.error}</p>
+          <p className="text-sm select-text wrap-anywhere text-destructive">
+            {migrationProblemText(t, receipt.problem)}
+          </p>
         ),
         acknowledgeOnly: true,
         initialFocus: 'confirm',

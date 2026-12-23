@@ -1,12 +1,18 @@
-import { copyFileSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { writeFileSync, lstatSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import type { MigrationModule } from '../../shared/official-migration'
-import { ORCA_PROFILE_INDEX_SCHEMA_VERSION } from '../../shared/orca-profiles/orca-profiles'
+import {
+  createDefaultLocalOrcaProfile,
+  ORCA_PROFILE_INDEX_SCHEMA_VERSION,
+  type OrcaProfileIndex,
+  type OrcaProfileSummary
+} from '../../shared/orca-profiles/orca-profiles'
 import { PROFILE_STATE_DATABASE_FILE_NAME } from '../../shared/orca-profiles/profile-state-storage-paths'
 import { normalizeProfileIndex } from '../orca-profiles/profile-index-schema'
 import { openWritableProfileStateDatabase } from '../persistence/profile-state/database/profile-state-database'
 import { ProfileStateDatabaseOpenError } from '../persistence/profile-state/database/profile-state-database-errors'
-import { profileStateDatabaseFiles } from '../persistence/profile-state/database/profile-state-storage-classification'
+import { MigrationError } from './protocol'
+import { copySqliteFamily } from './sqlite-copy'
 import { mergeProfileState } from './profile-domains'
 import {
   importProfileStateJson,
@@ -32,8 +38,10 @@ function directoryExists(path: string): boolean {
   return !!entry
 }
 
+export const indexFile = 'orca-profile-index.json'
+
 function readIndex(source: string) {
-  const path = join(source, 'orca-profile-index.json')
+  const path = join(source, indexFile)
   const entry = lstatSync(path, { throwIfNoEntry: false })
   if (!entry) {
     return null
@@ -55,37 +63,22 @@ function readIndex(source: string) {
   return index
 }
 
-// SQLite may create shared memory and replay WAL even during a read. Open private copies only.
 function copyDatabase(path: string, copy: string): boolean {
   if (!directoryExists(dirname(path))) {
     return false
   }
-  const files = [...profileStateDatabaseFiles(path), `${path}.authority`].filter((file) => {
-    const entry = lstatSync(file, { throwIfNoEntry: false })
-    if (entry && !entry.isFile()) {
-      throw new Error(`Unsafe Orca profile file: ${file}`)
-    }
-    if (file === path && entry?.size === 0) {
-      throw new Error(`Empty profile-state.db: ${path}`)
-    }
-    return !!entry
-  })
-  if (!files.includes(path)) {
-    if (
-      files.length ||
-      lstatSync(join(dirname(path), 'orca-data.json'), { throwIfNoEntry: false })
-    ) {
-      throw new Error(`Missing profile-state.db: ${path}`)
-    }
-    return false
+  const marker = lstatSync(`${path}.authority`, { throwIfNoEntry: false })
+  if (marker && !marker.isFile()) {
+    throw new Error('Unsafe profile authority marker')
   }
-  mkdirSync(dirname(copy), { recursive: true, mode: 0o700 })
-  for (const file of files) {
-    if (!file.endsWith('-shm') && !file.endsWith('.authority')) {
-      copyFileSync(file, copy + file.slice(path.length))
-    }
+  const exists = copySqliteFamily(path, copy, true)
+  if (
+    !exists &&
+    (marker || lstatSync(join(dirname(path), 'orca-data.json'), { throwIfNoEntry: false }))
+  ) {
+    throw new Error(`Missing profile-state.db: ${path}`)
   }
-  return true
+  return exists
 }
 
 function openCopy(path: string, id: string) {
@@ -93,27 +86,27 @@ function openCopy(path: string, id: string) {
     return openWritableProfileStateDatabase(path, id).db
   } catch (error) {
     if (error instanceof ProfileStateDatabaseOpenError && error.code === 'newer-schema') {
-      throw new Error('Newer profile-state.db schema. Run pnpm update:my-orca before migrating.', {
-        cause: error
-      })
+      throw new MigrationError(
+        { reason: 'schema', detail: PROFILE_STATE_DATABASE_FILE_NAME },
+        'Newer profile-state.db schema. Run pnpm update:my-orca before migrating.',
+        {
+          cause: error
+        }
+      )
     }
     throw error
   }
 }
 
-function sourceIds(options: ProfileMigration) {
+function sourceIds(options: ProfileMigration, index: OrcaProfileIndex | null) {
   const { source, restoreFiles } = options
   const profiles = join(source, 'profiles')
   const hasProfiles = directoryExists(profiles)
   if (restoreFiles) {
-    if (restoreFiles.includes('orca-profile-index.json')) {
-      readIndex(source)
-    }
     return restoreFiles
       .filter((name) => basename(name) === PROFILE_STATE_DATABASE_FILE_NAME)
       .map((name) => ({ id: basename(dirname(name)), active: false }))
   }
-  const index = readIndex(source)
   if (index) {
     return index.profiles.map(({ id }) => ({ id, active: id === index.activeProfileId }))
   }
@@ -134,18 +127,86 @@ function readCopy(path: string, id: string) {
   }
 }
 
-export function stageProfiles(options: ProfileMigration): string[] {
+function stageIndex(
+  options: ProfileMigration,
+  incoming: OrcaProfileIndex | null,
+  files: string[],
+  ids: string[]
+) {
+  const { stage, target, modules, restore, restoreFiles } = options
+  const workspaces = modules.includes('workspacesAndSettings') && (restore || !!incoming)
+  if (restore ? !restoreFiles?.includes(indexFile) : !workspaces && !files.length) {
+    return false
+  }
+  const current = readIndex(target)
+  const staged = new Set(files.map((file) => basename(dirname(file))))
+  const existing = new Map(current?.profiles.map((p) => [p.id, p]))
+  const candidates =
+    incoming?.profiles ??
+    (restore
+      ? []
+      : [...staged].map((id) => ({
+          ...createDefaultLocalOrcaProfile(Date.now()),
+          id,
+          name: id
+        })))
+  const original = new Set(candidates.map((p) => p.id))
+  const retained = [...existing.values()].filter(({ id }) => {
+    if (original.has(id)) {
+      return !workspaces
+    }
+    return !restore || !ids.includes(id) || staged.has(id)
+  })
+  const imported: OrcaProfileSummary[] = []
+  for (const profile of candidates) {
+    if (!workspaces && (existing.has(profile.id) || (!restore && !staged.has(profile.id)))) {
+      continue
+    }
+    // Cloud linkage belongs to the local account session, never the official installation.
+    const local = existing.get(profile.id)
+    imported.push(
+      restore ? profile : { ...profile, kind: local?.kind ?? 'local', cloud: local?.cloud }
+    )
+  }
+  if (!restore && !imported.length) {
+    return false
+  }
+  const profiles = workspaces ? [...imported, ...retained] : [...retained, ...imported]
+  if (profiles.length) {
+    if (new Set(profiles.map((p) => p.id.toLowerCase())).size !== profiles.length) {
+      throw new Error('Conflicting Orca profile IDs')
+    }
+    const preferred = workspaces
+      ? incoming?.activeProfileId
+      : (current?.activeProfileId ?? incoming?.activeProfileId)
+    const activeProfileId = profiles.find((p) => p.id === preferred)?.id ?? profiles[0].id
+    writeFileSync(
+      join(stage, indexFile),
+      JSON.stringify({
+        schemaVersion: ORCA_PROFILE_INDEX_SCHEMA_VERSION,
+        activeProfileId,
+        profiles
+      } satisfies OrcaProfileIndex),
+      { mode: 0o600 }
+    )
+  }
+  return true
+}
+
+export function stageProfiles(options: ProfileMigration) {
   const { source, target, stage, modules, restore } = options
   const files: string[] = []
   directoryExists(join(target, 'profiles'))
-  for (const { id, active } of sourceIds(options)) {
+  const index = readIndex(source)
+  const entries = sourceIds(options, index)
+  for (const { id, active } of entries) {
     const file = join('profiles', id, PROFILE_STATE_DATABASE_FILE_NAME)
     const incoming = join(stage, 'input', file)
     const exists = copyDatabase(join(source, file), incoming)
     if (!exists && active) {
       throw new Error('Missing active profile-state.db')
     }
-    if (!exists && (!restore || modules.includes('workspacesAndSettings'))) {
+    if (!exists && !restore) {
       continue
     }
     const state = exists ? readCopy(incoming, id) : {}
@@ -161,7 +222,9 @@ export function stageProfiles(options: ProfileMigration): string[] {
     try {
       const current = readProfileStateParsedSnapshot(destination).state
       const next = mergeProfileState(state, current, options)
-      if (!exists && Object.keys(next).length === 0) {
+      const keepEmpty =
+        exists && (restore || hasTarget || modules.includes('workspacesAndSettings'))
+      if (!keepEmpty && Object.keys(next).length === 0) {
         continue
       }
       importProfileStateJson(destination, JSON.stringify(next))
@@ -173,10 +236,18 @@ export function stageProfiles(options: ProfileMigration): string[] {
       files.push(file)
     } finally {
       destination.close()
-      if (!exists && !files.includes(file)) {
+      if (!files.includes(file)) {
         rmSync(dirname(output), { recursive: true, force: true })
       }
     }
   }
-  return files
+  return {
+    files,
+    includeIndex: stageIndex(
+      options,
+      index,
+      files,
+      entries.map((p) => p.id)
+    )
+  }
 }

@@ -1,13 +1,19 @@
-import { existsSync, mkdirSync, realpathSync, rmSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, realpathSync, rmSync } from 'node:fs'
 import { dirname, join, sep } from 'node:path'
-import type {
-  MigrationModule,
-  MigrationReceipt,
-  MigrationStatus
+import {
+  MIGRATION_CREDENTIALS,
+  type MigrationModule,
+  type MigrationReceipt,
+  type MigrationStatus
 } from '../../shared/official-migration'
 import { acquireProfileStateMaintenance } from '../persistence/profile-state/access/profile-state-access'
 import { syncDirectoryDurablySync } from '../filesystem/durable-file-write'
-import { OfficialOrcaRunningError, RECEIPT_FILE } from './protocol'
+import {
+  MigrationError,
+  migrationProblem,
+  OfficialOrcaRunningError,
+  RECEIPT_FILE
+} from './protocol'
 import { stageFiles } from './files'
 import {
   directory,
@@ -39,7 +45,7 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
   }
   function checkSource() {
     if (!directory(source)) {
-      throw new Error('Official Orca data folder not found')
+      throw new MigrationError({ reason: 'source' }, 'Official Orca data folder not found')
     }
     directory(shared)
     if (running()) {
@@ -49,7 +55,7 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
   function queue(modules: MigrationModule[], backup?: string) {
     checkRoots()
     if (existsSync(tx.pending)) {
-      throw new Error('Migration already queued')
+      throw new MigrationError({ reason: 'queued' }, 'Migration already queued')
     }
     const intent = intentSchema.parse({
       action: backup ? 'restore' : 'migrate',
@@ -59,6 +65,9 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
     })
     if (!backup) {
       checkSource()
+    }
+    if (lstatSync(receipt, { throwIfNoEntry: false })?.isFile()) {
+      rmSync(receipt)
     }
     save(tx.pending, intent)
   }
@@ -70,19 +79,22 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
     const { action, modules, id, backup } = intent
     const { root, stage, old } = tx.paths(id)
     let owned = intent.applying
-    const result: MigrationReceipt = { action, modules, success: false, signInRequired: [] }
+    const result: MigrationReceipt = { action, modules, success: false, signInHints: [] }
     try {
-      if (intent.applying) {
-        throw new Error('Migration interrupted. Original data restored.')
+      if (intent.applying || directory(root)) {
+        throw new MigrationError(
+          { reason: 'interrupted' },
+          'Migration interrupted. Original data restored.'
+        )
       }
       if (action === 'migrate') {
         checkSource()
       } else if (!backup || backup === id) {
-        throw new Error('Invalid migration backup')
+        throw new MigrationError({ reason: 'backup' }, 'Invalid migration backup')
       }
       const manifest = backup ? tx.load(backup, 'restore') : null
       if (manifest && manifest.modules.join() !== modules.join()) {
-        throw new Error('Backup modules have changed')
+        throw new MigrationError({ reason: 'backup' }, 'Backup modules have changed')
       }
       mkdirSync(dirname(root), { recursive: true, mode: 0o700 })
       mkdirSync(root, { mode: 0o700 })
@@ -98,13 +110,9 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
       )
       if (!backup) {
         if (!names.some((name) => existsSync(join(stage, name)))) {
-          throw new Error('No matching Orca data found')
+          throw new MigrationError({ reason: 'source' }, 'No matching Orca data found')
         }
-        result.signInRequired = [
-          'Orca Cloud',
-          'Browser cookies and passwords',
-          'Keychain credentials'
-        ]
+        result.signInHints = [...MIGRATION_CREDENTIALS]
       }
       tx.publish(intent, names, backup ? undefined : checkSource)
       if (!backup) {
@@ -114,16 +122,31 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
       save(receipt, result)
       cancelPending()
     } catch (error) {
+      // Staging is disposable even after an interrupted launch. Keep the rollback journal until pending is cleared.
+      try {
+        rmSync(stage, { recursive: true, force: true })
+      } catch (cleanupError) {
+        console.warn('[migration] Could not free staging space', cleanupError)
+      }
       if (intent.applying) {
         tx.rollback(intent)
       }
       result.success = false
-      result.signInRequired = []
+      result.signInHints = []
+      result.problem = migrationProblem(error, backup && !owned ? 'backup' : 'storage')
       result.error = error instanceof Error ? error.message : String(error)
-      save(receipt, result)
+      try {
+        save(receipt, result)
+      } catch (receiptError) {
+        console.error('[migration] Could not record failure after rollback', error, receiptError)
+      }
       cancelPending()
       if (owned) {
-        rmSync(root, { recursive: true, force: true })
+        try {
+          rmSync(root, { recursive: true, force: true })
+        } catch (cleanupError) {
+          console.warn('[migration] Could not remove failed transaction', cleanupError)
+        }
       }
       return
     }
@@ -135,7 +158,9 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
     }
   }
   function readReceipt(): MigrationReceipt | null {
-    return existsSync(receipt) ? receiptSchema.parse(readJson(receipt)) : null
+    return lstatSync(receipt, { throwIfNoEntry: false })?.isFile()
+      ? receiptSchema.parse(readJson(receipt))
+      : null
   }
   return {
     readReceipt,
@@ -146,19 +171,21 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
         sourcePath: source,
         detected,
         running: detected && running(),
-        latestBackup: latest ? { createdAt: latest.createdAt, modules: latest.modules } : null,
+        latestBackup: latest,
         receipt: readReceipt()
       }
     },
     queueMigration(modules: MigrationModule[]) {
       queue(modules)
     },
-    queueRestore() {
+    queueRestore(backupId: string) {
       const latest = tx.latest()
-      if (!latest) {
-        throw new Error('No complete migration backup available')
+      if (!latest || latest.id !== backupId) {
+        throw new MigrationError(
+          { reason: 'backup' },
+          'Backup changed. Refresh and confirm the latest backup.'
+        )
       }
-      tx.load(latest.id, 'restore')
       queue(latest.modules, latest.id)
     },
     clearReceipt() {

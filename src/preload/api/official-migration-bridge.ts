@@ -15,6 +15,6 @@ function restart(invoke: () => Promise<MigrationStartResult>): Promise<Migration
 export const officialMigrationApi: OfficialMigrationApi = {
   status: (mode?: 'receipt') => ipcRenderer.invoke('officialMigration:status', mode),
   migrate: (modules) => restart(() => ipcRenderer.invoke('officialMigration:migrate', modules)),
-  restore: () => restart(() => ipcRenderer.invoke('officialMigration:restore')),
+  restore: (backupId) => restart(() => ipcRenderer.invoke('officialMigration:restore', backupId)),
   clearReceipt: () => ipcRenderer.invoke('officialMigration:clearReceipt')
 }

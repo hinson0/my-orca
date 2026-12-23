@@ -10,7 +10,11 @@ import {
 } from 'node:fs'
 import { dirname, join, sep } from 'node:path'
 import { z } from 'zod'
-import { MIGRATION_MODULES } from '../../shared/official-migration'
+import {
+  MIGRATION_MODULES,
+  MIGRATION_FAILURES,
+  MIGRATION_CREDENTIALS
+} from '../../shared/official-migration'
 import {
   durableWriteTempPath,
   renameDurableSync,
@@ -38,7 +42,10 @@ export const receiptSchema = z.object({
   modules: modulesSchema,
   success: z.boolean(),
   error: z.string().optional(),
-  signInRequired: z.array(z.string())
+  problem: z
+    .object({ reason: z.enum(MIGRATION_FAILURES), detail: z.string().optional() })
+    .optional(),
+  signInHints: z.array(z.enum(MIGRATION_CREDENTIALS)).default([])
 })
 export type Intent = z.infer<typeof intentSchema>
 const manifestSchema = z.object({
@@ -134,7 +141,7 @@ export function transactions(target: string) {
       .sort()
       .toReversed()
   }
-  function load(id: string, check: 'rollback' | 'summary' | 'restore') {
+  function load(id: string, check: 'rollback' | 'restore') {
     const { old, manifest } = paths(id)
     const contents = manifestSchema.parse(readJson(manifest))
     if (
@@ -156,23 +163,25 @@ export function transactions(target: string) {
       if (
         stat?.isSymbolicLink() ||
         Boolean(stat) !== (file.inventory !== null) ||
-        (check === 'restore' && stat && inventory(path) !== file.inventory)
+        (stat && inventory(path) !== file.inventory)
       ) {
         throw new Error(`Incomplete migration backup: ${file.name}`)
       }
     }
     return contents
   }
-  function latest() {
+  function* completeBackups() {
     for (const id of list()) {
       try {
-        const { modules, createdAt } = load(id, 'summary')
-        return { id, modules, createdAt }
+        const { modules, createdAt } = load(id, 'restore')
+        yield { id, modules, createdAt }
       } catch {
         continue
       }
     }
-    return null
+  }
+  function latest() {
+    return completeBackups().next().value ?? null
   }
   function move(from: string, to: string) {
     mkdirSync(dirname(to), { recursive: true, mode: 0o700 })
@@ -233,7 +242,7 @@ export function transactions(target: string) {
     }
   }
   function prune() {
-    for (const id of list().slice(3)) {
+    for (const { id } of [...completeBackups()].slice(3)) {
       rmSync(paths(id).root, { recursive: true, force: true })
     }
   }

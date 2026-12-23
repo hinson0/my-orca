@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
-import { migrationModuleNames } from '@/app-shell/official-migration'
+import { migrationModuleNames, migrationProblemText } from '@/app-shell/official-migration'
 import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -9,6 +9,7 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import {
   MIGRATION_MODULES,
   type MigrationModule,
+  type MigrationProblem,
   type MigrationStatus,
   type OfficialMigrationApi
 } from '../../../../../shared/official-migration'
@@ -23,10 +24,21 @@ export function OfficialMigration({ api }: { api: OfficialMigrationApi }): React
   const confirm = useConfirmationDialog()
   const [status, setStatus] = useState<MigrationStatus>()
   const [selected, setSelected] = useState<MigrationModule[]>([...MIGRATION_MODULES])
-  const [error, setError] = useState<string>()
+  const [error, setError] = useState<MigrationProblem>()
   const [busy, setBusy] = useState<'refresh' | 'migrate' | 'restore' | 'restarting' | null>(
     'refresh'
   )
+  const [feedback, setFeedback] = useState<typeof busy>(null)
+  useEffect(() => {
+    if (!busy) {
+      return
+    }
+    const timer = setTimeout(() => setFeedback(busy), 200)
+    return () => {
+      clearTimeout(timer)
+      setFeedback(null)
+    }
+  }, [busy])
   const entry = getMigrationSearchEntry()
   const names = migrationModuleNames(t)
   const details = {
@@ -64,7 +76,8 @@ export function OfficialMigration({ api }: { api: OfficialMigrationApi }): React
       } catch (err) {
         if (!signal?.aborted) {
           setStatus(undefined)
-          setError(String(err))
+          console.warn('[migration] Could not refresh status', err)
+          setError({ reason: 'status' })
         }
       } finally {
         if (!signal?.aborted) {
@@ -82,6 +95,7 @@ export function OfficialMigration({ api }: { api: OfficialMigrationApi }): React
   }, [refresh])
 
   async function run(action: 'migrate' | 'restore'): Promise<void> {
+    let start = () => api.migrate(selected)
     if (action === 'restore') {
       const approved =
         backupSummary &&
@@ -97,15 +111,21 @@ export function OfficialMigration({ api }: { api: OfficialMigrationApi }): React
           surface: 'security',
           ignoresOpeningGesture: true
         }))
-      if (!approved) {
+      if (!approved || !backup) {
         return
       }
+      start = () => api.restore(backup.id)
     }
 
     setBusy(action)
     setError(undefined)
     try {
-      const result = action === 'migrate' ? await api.migrate(selected) : await api.restore()
+      const result = await start()
+      if (typeof result === 'object') {
+        setError(result.problem)
+        setBusy(null)
+        return
+      }
       if (result === 'restarting') {
         setBusy('restarting')
         return
@@ -122,7 +142,8 @@ export function OfficialMigration({ api }: { api: OfficialMigrationApi }): React
         confirmLabel: t('migration.ok', 'Got it')
       })
     } catch (err) {
-      setError(String(err))
+      console.warn('[migration] Could not prepare restart', err)
+      setError({ reason: 'restart' })
     }
     setBusy(null)
   }
@@ -145,7 +166,9 @@ export function OfficialMigration({ api }: { api: OfficialMigrationApi }): React
         description={status && <span className="font-mono wrap-anywhere">{status.sourcePath}</span>}
         control={
           <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void refresh()}>
-            <RefreshCw className={busy === 'refresh' ? 'motion-safe:animate-spin' : undefined} />
+            <RefreshCw
+              className={feedback === 'refresh' ? 'motion-safe:animate-spin' : undefined}
+            />
             {t('migration.refresh', 'Refresh status')}
           </Button>
         }
@@ -189,7 +212,7 @@ export function OfficialMigration({ api }: { api: OfficialMigrationApi }): React
         />
       )}
       <SettingsRow
-        label={t('migration.signIn', 'Sign in again after migration')}
+        label={t('migration.signIn', 'You may need to sign in again')}
         description={t(
           'migration.credentials',
           'Account sessions and system keychain credentials cannot be transferred.'
@@ -204,9 +227,9 @@ export function OfficialMigration({ api }: { api: OfficialMigrationApi }): React
           </Button>
         }
       />
-      {busy && busy !== 'refresh' && (
+      {feedback && (
         <p role="status" className="pb-3 text-xs text-muted-foreground">
-          {busy === 'restarting'
+          {feedback === 'restarting'
             ? t('migration.restarting', 'Restarting MyOrca…')
             : t('migration.checking', 'Checking migration data…')}
         </p>
@@ -218,7 +241,7 @@ export function OfficialMigration({ api }: { api: OfficialMigrationApi }): React
       )}
       {error && (
         <p role="alert" className="pb-3 text-xs select-text wrap-anywhere text-destructive">
-          {error}
+          {migrationProblemText(t, error)}
         </p>
       )}
     </SettingsGroup>

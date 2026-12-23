@@ -157,7 +157,7 @@ it('restores only migrated settings and files even after unrelated edits and sou
   migration.applyPending()
   const { receipt, latestBackup } = migration.status()
   expect(receipt?.success).toBe(true)
-  expect(receipt?.signInRequired).toContain('Orca Cloud')
+  expect(receipt?.signInHints).toContain('cloud')
   expect(latestBackup?.modules).toEqual(['pluginsAndMcp'])
   expect(readdirSync(join(target, 'plugins-data', 'theme'))).toEqual(['state.json'])
   expect(profile(target)).toEqual({
@@ -165,7 +165,7 @@ it('restores only migrated settings and files even after unrelated edits and sou
   })
   profile(target, { settings: { theme: 'system', disabledPlugins: ['x'] } })
   rmSync(source, { recursive: true })
-  migration.queueRestore()
+  migration.queueRestore(migration.status().latestBackup!.id)
   migration.applyPending()
   expect(migration.status().receipt).toMatchObject({ action: 'restore', success: true })
   expect(profile(target)).toEqual({ settings: { theme: 'system', disabledPlugins: ['y'] } })
@@ -184,6 +184,7 @@ it('rejects a future SQLite schema before replacement without writing to officia
   migration.applyPending()
   expect(migration.status().receipt).toMatchObject({
     success: false,
+    problem: { reason: 'schema', detail: 'agent-session-domain.db' },
     error: expect.stringContaining('pnpm update:my-orca')
   })
   expect(readFileSync(join(target, 'agent-session-domain.db'), 'utf8')).toBe('previous')
@@ -226,15 +227,11 @@ it('copies committed WAL without connecting to the official files or inheriting 
   }
 })
 
-it('imports indexed workspaces and threads without source credentials or other modules', () => {
-  const migration = setup()
-  const thread = join(shared, 'threads')
-  mkdirSync(thread)
-  writeFileSync(join(thread, 'note'), 'memory')
+function writeIndex(dir: string, ids: string[], activeProfileId: string) {
   const index = {
     schemaVersion: 1,
-    activeProfileId: 'other',
-    profiles: ['local', 'other'].map((id) => ({
+    activeProfileId,
+    profiles: ids.map((id) => ({
       id,
       name: id,
       kind: 'local',
@@ -244,7 +241,64 @@ it('imports indexed workspaces and threads without source credentials or other m
       avatar: { kind: 'initials', initials: 'A', color: 'neutral' }
     }))
   }
-  writeFileSync(join(source, 'orca-profile-index.json'), JSON.stringify(index))
+  writeFileSync(join(dir, 'orca-profile-index.json'), JSON.stringify(index))
+  return index
+}
+
+it('indexes only missing bot profiles as local and keeps the current MyOrca profile', () => {
+  const migration = setup()
+  const local = writeIndex(target, ['local'], 'local')
+  const official = writeIndex(source, ['local', 'other'], 'other')
+  official.profiles[0].name = 'Official'
+  writeFileSync(
+    join(source, 'orca-profile-index.json'),
+    JSON.stringify({
+      ...official,
+      profiles: [
+        official.profiles[0],
+        { ...official.profiles[1], kind: 'cloud-linked', cloud: { userId: 'user' } }
+      ]
+    })
+  )
+  profile(source, { bots: [1], repos: [2] }, 'other')
+  migration.queueMigration(['bots'])
+  migration.applyPending()
+  const index = join(target, 'orca-profile-index.json')
+  expect(JSON.parse(readFileSync(index, 'utf8'))).toEqual({
+    ...local,
+    profiles: [local.profiles[0], official.profiles[1]]
+  })
+  expect(profile(target, undefined, 'other')).toEqual({ bots: [1] })
+  migration.queueRestore(migration.status().latestBackup!.id)
+  migration.applyPending()
+  expect(JSON.parse(readFileSync(index, 'utf8'))).toEqual(local)
+})
+
+it('restores workspaces without orphaning new bots or plugin settings in imported profiles', () => {
+  const migration = setup()
+  writeIndex(target, ['local'], 'local')
+  writeIndex(source, ['local', 'other'], 'other')
+  profile(source, { repos: ['new'] }, 'other')
+  migration.queueMigration(['workspacesAndSettings'])
+  migration.applyPending()
+  const newData = { bots: [1], settings: { disabledPlugins: ['x'] } }
+  profile(target, { repos: ['new'], ...newData }, 'other')
+  migration.queueRestore(migration.status().latestBackup!.id)
+  migration.applyPending()
+  expect(migration.status().receipt).toMatchObject({ action: 'restore', success: true })
+  expect(profile(target, undefined, 'other')).toEqual(newData)
+  expect(JSON.parse(readFileSync(join(target, 'orca-profile-index.json'), 'utf8'))).toMatchObject({
+    activeProfileId: 'local',
+    profiles: [{ id: 'local' }, { id: 'other' }]
+  })
+})
+
+it('imports indexed workspaces and threads without source credentials or other modules', () => {
+  const migration = setup()
+  const thread = join(shared, 'threads')
+  mkdirSync(thread)
+  writeFileSync(join(thread, 'note'), 'memory')
+  writeIndex(source, ['local', 'other'], 'other')
   profile(source, {
     folderWorkspaces: [{ path: thread }],
     settings: { theme: 'dark', httpProxyUrl: 'encrypted', disabledPlugins: ['x'] },
@@ -291,7 +345,12 @@ it('finishes a blocked rollback on the next startup before admitting profile rea
   writeFileSync(join(source, 'bot-look-around.json'), 'new')
   writeFileSync(destination, 'original')
   migration.queueMigration(['bots'])
-  expect(() => migration.applyPending()).toThrow()
+  expect(() => migration.applyPending()).toThrow(
+    expect.objectContaining({
+      code: 'ENOENT',
+      path: expect.stringMatching(/manifest\.json$/)
+    })
+  )
   renameSync(unavailable, backups)
   const restarted = setup()
   restarted.applyPending()
@@ -316,3 +375,38 @@ it.skipIf(process.platform === 'win32')(
     expect(readFileSync(file).equals(before)).toBe(true)
   }
 )
+
+it('offers the newest complete snapshot and never silently restores a different one', () => {
+  const migration = setup()
+  for (const dir of [source, target]) {
+    mkdirSync(join(dir, 'plugins-data'))
+    writeFileSync(join(dir, 'plugins-data', 'state'), dir === target ? 'first' : 'next')
+  }
+  function migrate() {
+    migration.queueMigration(['pluginsAndMcp'])
+    migration.applyPending()
+    return migration.status().latestBackup!
+  }
+  const first = migrate()
+  const second = migrate()
+  rmSync(join(target, 'migration-backups', second.id, 'files', 'plugins-data', 'state'))
+  expect(migration.status().latestBackup).toEqual(first)
+  expect(() => migration.queueRestore(second.id)).toThrow(/backup changed/i)
+  migration.queueRestore(first.id)
+  migration.applyPending()
+  expect(readFileSync(join(target, 'plugins-data', 'state'), 'utf8')).toBe('first')
+})
+
+it('completes rollback and releases staging even when the failure receipt cannot be written', () => {
+  const migration = setup()
+  const destination = join(target, 'bot-look-around.json')
+  writeFileSync(destination, 'original')
+  writeFileSync(join(source, 'bot-look-around.json'), 'new')
+  mkdirSync(join(target, 'migration-receipt.json'))
+  migration.queueMigration(['bots'])
+  migration.applyPending()
+  expect(readFileSync(destination, 'utf8')).toBe('original')
+  expect(migration.status().receipt).toBeNull()
+  expect(readdirSync(join(target, 'migration-backups'))).toEqual([])
+  expect(existsSync(join(target, 'migration-pending.json'))).toBe(false)
+})

@@ -16,12 +16,13 @@ import type { MigrationModule } from '../../shared/official-migration'
 import { JOURNAL_DOMAIN_SCHEMA_VERSION } from '../native-chat/agent-session-journal/database/journal-domain-migrations'
 import { profileStateDatabaseFiles } from '../persistence/profile-state/database/profile-state-storage-classification'
 import Database from '../sqlite/sync-database'
-import { stageProfiles } from './profiles'
+import { indexFile, stageProfiles } from './profiles'
+import { MigrationError, migrationProblem } from './protocol'
+import { copySqliteFamily } from './sqlite-copy'
 import type { MigrationRoots } from './engine'
 
-const indexFile = 'orca-profile-index.json'
 const rootsByModule: Record<MigrationModule, string[]> = {
-  workspacesAndSettings: [indexFile, 'threads'],
+  workspacesAndSettings: ['threads'],
   pluginsAndMcp: ['plugins', 'plugins-data', 'skill-installs', 'mcp-servers'],
   bots: [
     'bot-items.sqlite',
@@ -62,7 +63,7 @@ function family(file: string) {
 }
 
 export function allowedFile(file: string, modules: MigrationModule[]) {
-  if (profileFile.test(file) && file.split(sep).length === 3) {
+  if (file === indexFile || (profileFile.test(file) && file.split(sep).length === 3)) {
     return modules.some((m) => m !== 'sessions')
   }
   return (
@@ -94,7 +95,8 @@ function verifyDatabase(file: string) {
       basename(file) === 'agent-session-domain.db' &&
       Number(db.pragma('user_version', { simple: true })) > JOURNAL_DOMAIN_SCHEMA_VERSION
     ) {
-      throw new Error(
+      throw new MigrationError(
+        { reason: 'schema', detail: 'agent-session-domain.db' },
         'Newer agent-session-domain.db schema. Run pnpm update:my-orca before migrating.'
       )
     }
@@ -136,16 +138,7 @@ function copyOfficial(
     }
   } else if (stat.isFile()) {
     if (database.test(name) && basename(top) !== 'agent-session-attachments') {
-      // Even a read-only SQLite open can create a shared-memory file beside the source.
-      for (const file of family(from)) {
-        if (file.endsWith('-shm') || !existsSync(file)) {
-          continue
-        }
-        if (!lstatSync(file).isFile()) {
-          throw new Error(`Invalid SQLite file: ${basename(file)}`)
-        }
-        copyFileSync(file, to + file.slice(from.length))
-      }
+      copySqliteFamily(from, to)
       verifyDatabase(to)
       return
     }
@@ -186,8 +179,21 @@ export function stageFiles(
   const { source, target, shared } = roots
   const restore = restoreFiles !== undefined
   const rewrite = restore ? (value: string) => value : rewriter(roots)
-  const profiles = stageProfiles({ source, target, stage, modules, rewrite, restore, restoreFiles })
+  let staged
+  try {
+    staged = stageProfiles({ source, target, stage, modules, rewrite, restore, restoreFiles })
+  } catch (error) {
+    throw new MigrationError(
+      migrationProblem(error, 'profile'),
+      error instanceof Error ? error.message : String(error),
+      { cause: error }
+    )
+  }
+  const { files: profiles, includeIndex } = staged
   const files = new Set(restoreFiles)
+  if (includeIndex) {
+    files.add(indexFile)
+  }
   for (const file of profiles) {
     for (const name of family(file)) {
       files.add(name)
@@ -220,9 +226,6 @@ export function stageFiles(
       continue
     }
     const stat = lstatSync(from, { throwIfNoEntry: false })
-    if (!restore && !stat && name === indexFile) {
-      continue
-    }
     for (const path of family(name)) {
       files.add(path)
     }
@@ -235,14 +238,11 @@ export function stageFiles(
       throw new Error(`Unsafe migration source: ${name}`)
     }
     if (restore) {
-      cpSync(from, to, { recursive: true, verbatimSymlinks: true })
       if (database.test(name)) {
-        for (const file of family(name).slice(1)) {
-          if (!file.endsWith('-shm') && existsSync(file)) {
-            copyFileSync(file, to + file.slice(from.length))
-          }
-        }
+        copySqliteFamily(from, to)
         verifyDatabase(to)
+      } else {
+        cpSync(from, to, { recursive: true, verbatimSymlinks: true })
       }
     } else {
       copyOfficial(

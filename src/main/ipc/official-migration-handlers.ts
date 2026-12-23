@@ -1,15 +1,14 @@
 import { app, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '../../shared/app-lifecycle/identity/product-identity'
 import type { MigrationModule, MigrationStartResult } from '../../shared/official-migration'
-import { officialMigration, OfficialOrcaRunningError } from '../official-migration'
+import { officialMigration, migrationProblem, MigrationError } from '../official-migration'
 import { mainProcessState } from '../startup/main-process-state'
-import { quitForRegisteredRelaunch, relaunchApp } from '../startup/quit/app-relaunch'
+import { quitForRegisteredRelaunch, relaunchAppIfPossible } from '../startup/quit/app-relaunch'
 import { quitAttemptCoordinator } from '../window/quit-attempt-coordinator'
 import { isFullTrustUIRendererMainFrame } from './ui'
 
 type Migration = ReturnType<typeof officialMigration>
 let busy = false
-let relaunchRegistered = false
 
 function migrationFor(event: IpcMainInvokeEvent): Migration {
   if (!isFullTrustUIRendererMainFrame(event)) {
@@ -19,22 +18,24 @@ function migrationFor(event: IpcMainInvokeEvent): Migration {
 }
 
 async function restartForMigration(): Promise<void> {
-  // A quit veto leaves Electron's registered relaunch in place for the next attempt.
-  if (!relaunchRegistered) {
-    relaunchApp('official-migration')
-    relaunchRegistered = true
-  }
   await quitForRegisteredRelaunch()
   await new Promise<void>((resolve, reject) => {
     const unregister = quitAttemptCoordinator.registerParticipant({
       onQuitAttemptAborted() {
         unregister()
         app.off('will-quit', onQuit)
-        reject(new Error('Restart canceled. Migration request withdrawn.'))
+        reject(
+          new MigrationError(
+            { reason: 'canceled' },
+            'Restart canceled. Migration request withdrawn.'
+          )
+        )
       }
     })
     function onQuit(): void {
       unregister()
+      // All windows accepted the quit. Earlier registration survives an Electron quit veto.
+      relaunchAppIfPossible('official-migration')
       resolve()
     }
     app.once('will-quit', onQuit)
@@ -47,10 +48,10 @@ async function queueAndRestart(
 ): Promise<MigrationStartResult> {
   const migration = migrationFor(event)
   if (mainProcessState.isServeMode) {
-    throw new Error('Open MyOrca in desktop mode to migrate data.')
+    return { problem: { reason: 'restart' } }
   }
   if (busy || mainProcessState.isQuitting) {
-    throw new Error('A restart is already in progress.')
+    return { problem: { reason: 'queued' } }
   }
   busy = true
   try {
@@ -63,10 +64,8 @@ async function queueAndRestart(
       throw error
     }
   } catch (error) {
-    if (error instanceof OfficialOrcaRunningError) {
-      return 'running'
-    }
-    throw error
+    const problem = migrationProblem(error, 'restart')
+    return problem.reason === 'running' ? 'running' : { problem }
   } finally {
     busy = false
   }
@@ -83,8 +82,8 @@ export function registerOfficialMigrationHandlers(): void {
   ipcMain.handle('officialMigration:migrate', (event, modules: MigrationModule[]) =>
     queueAndRestart(event, (migration) => migration.queueMigration(modules))
   )
-  ipcMain.handle('officialMigration:restore', (event) =>
-    queueAndRestart(event, (migration) => migration.queueRestore())
+  ipcMain.handle('officialMigration:restore', (event, backupId: string) =>
+    queueAndRestart(event, (migration) => migration.queueRestore(backupId))
   )
   ipcMain.handle('officialMigration:clearReceipt', (event) => migrationFor(event).clearReceipt())
 }
