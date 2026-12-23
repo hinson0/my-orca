@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
 import {
-  existsSync,
+  closeSync,
+  openSync,
+  readSync,
   lstatSync,
   mkdirSync,
   readdirSync,
@@ -22,8 +24,8 @@ import {
   syncDirectoryDurablySync,
   writeFileDurableSync
 } from '../filesystem/durable-file-write'
-import { PENDING_FILE } from './protocol'
-import { allowedFile } from './files'
+import { MigrationError, PENDING_FILE } from './protocol'
+import { allowedFile, requiredFiles } from './files'
 
 const modulesSchema = lazyZodSchema(() =>
   z
@@ -33,31 +35,42 @@ const modulesSchema = lazyZodSchema(() =>
     .refine((list) => new Set(list).size === list.length)
 )
 const idSchema = lazyZodSchema(() => z.string().regex(/^\d{13}-[0-9a-f-]{36}$/))
-export const intentSchema = lazyZodSchema(() =>
-  z.object({
+export const intentSchema = lazyZodSchema(() => {
+  const common = { modules: modulesSchema, id: idSchema, applying: z.boolean().default(false) }
+  return z
+    .discriminatedUnion('action', [
+      z.object({ ...common, action: z.literal('migrate'), backup: z.never().optional() }),
+      z.object({ ...common, action: z.literal('restore'), backup: idSchema })
+    ])
+    .refine((intent) => intent.id !== intent.backup)
+})
+export const receiptSchema = lazyZodSchema(() => {
+  const common = {
     action: z.enum(['migrate', 'restore']),
     modules: modulesSchema,
-    id: idSchema,
-    backup: idSchema.optional(),
-    applying: z.boolean().default(false)
-  })
-)
-export const receiptSchema = lazyZodSchema(() =>
-  z.object({
-    action: z.enum(['migrate', 'restore']),
-    modules: modulesSchema,
-    success: z.boolean(),
-    error: z.string().optional(),
-    problem: z
-      .object({ reason: z.enum(MIGRATION_FAILURES), detail: z.string().optional() })
-      .optional(),
     signInHints: z.array(z.enum(MIGRATION_CREDENTIALS)).default([])
-  })
-)
+  }
+  return z.discriminatedUnion('success', [
+    z.object({
+      ...common,
+      success: z.literal(true),
+      problem: z.never().optional(),
+      error: z.never().optional()
+    }),
+    z.object({
+      ...common,
+      success: z.literal(false),
+      error: z.string().optional(),
+      problem: z.object({ reason: z.enum(MIGRATION_FAILURES), detail: z.string().optional() })
+    })
+  ])
+})
 export type Intent = z.infer<typeof intentSchema>
 const manifestSchema = lazyZodSchema(() =>
   z.object({
-    version: z.literal(1),
+    version: z.union([z.literal(1), z.literal(2)]),
+    digest: z.string().optional(),
+    addedProfiles: z.array(z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/)).default([]),
     createdAt: z.number().int(),
     modules: modulesSchema,
     files: z
@@ -86,6 +99,12 @@ export function save(path: string, value: unknown) {
   writeFileDurableSync(durableWriteTempPath(path), path, JSON.stringify(value), 0o600)
 }
 
+function manifestDigest({ modules, files, addedProfiles, createdAt }: Manifest) {
+  return createHash('sha256')
+    .update(JSON.stringify([modules, files, addedProfiles, createdAt]))
+    .digest('hex')
+}
+
 export function directory(path: string) {
   const stat = lstatSync(path, { throwIfNoEntry: false })
   if (stat && !stat.isDirectory()) {
@@ -102,8 +121,9 @@ function checkParents(root: string, file: string) {
   }
 }
 
-// Catch missing or truncated files inside directory snapshots before accepting a restore.
-function inventory(path: string) {
+// Version 1 recorded only names, links and sizes. New snapshots also cover file contents.
+function inventory(path: string, version: Manifest['version'] = 2) {
+  let buffer: Buffer | undefined
   const hash = createHash('sha256')
   function visit(file: string) {
     const stat = lstatSync(file)
@@ -116,6 +136,18 @@ function inventory(path: string) {
       hash.update(']')
     } else if (stat.isFile()) {
       hash.update(`file:${stat.size}`)
+      if (version === 2) {
+        buffer ??= Buffer.allocUnsafe(256 * 1024)
+        const fd = openSync(file, 'r')
+        try {
+          let size
+          while ((size = readSync(fd, buffer)) > 0) {
+            hash.update(buffer.subarray(0, size))
+          }
+        } finally {
+          closeSync(fd)
+        }
+      }
     } else if (stat.isSymbolicLink()) {
       hash.update(`link:${readlinkSync(file)}`)
     } else {
@@ -153,39 +185,50 @@ export function transactions(target: string) {
   function load(id: string, check: 'rollback' | 'restore') {
     const { old, manifest } = paths(id)
     const contents = manifestSchema.parse(readJson(manifest))
+    const names = new Set(contents.files.map((file) => file.name))
     if (
       !directory(old) ||
-      new Set(contents.files.map((file) => file.name)).size !== contents.files.length
+      names.size !== contents.files.length ||
+      (contents.version === 2 && contents.digest !== manifestDigest(contents)) ||
+      requiredFiles(contents.modules, names).some((name) => !names.has(name))
     ) {
       throw new Error('Incomplete migration backup')
     }
+    const inPlace = new Set<string>()
     for (const file of contents.files) {
       if (!allowedFile(file.name, contents.modules)) {
         throw new Error('Invalid migration backup path')
       }
       checkParents(old, file.name)
-      if (check === 'rollback') {
-        continue
+      let path = join(old, file.name)
+      let stat = lstatSync(path, { throwIfNoEntry: false })
+      if (check === 'rollback' && file.inventory !== null && !stat) {
+        // Before the first move or after a partial rollback, only a verified original may stay.
+        checkParents(target, file.name)
+        inPlace.add(file.name)
+        path = join(target, file.name)
+        stat = lstatSync(path, { throwIfNoEntry: false })
       }
-      const path = join(old, file.name)
-      const stat = lstatSync(path, { throwIfNoEntry: false })
       if (
         stat?.isSymbolicLink() ||
         Boolean(stat) !== (file.inventory !== null) ||
-        (stat && inventory(path) !== file.inventory)
+        (stat && inventory(path, contents.version) !== file.inventory)
       ) {
         throw new Error(`Incomplete migration backup: ${file.name}`)
       }
     }
-    return contents
+    return { ...contents, inPlace }
   }
   function* completeBackups() {
     for (const id of list()) {
       try {
         const { modules, createdAt } = load(id, 'restore')
         yield { id, modules, createdAt }
-      } catch {
-        continue
+      } catch (error) {
+        if (error instanceof Error && 'code' in error && error.code !== 'ENOENT') {
+          throw error
+        }
+        console.warn('[migration] Skipping invalid backup', id, error)
       }
     }
   }
@@ -197,7 +240,12 @@ export function transactions(target: string) {
     renameDurableSync(from, to)
     syncDirectoryDurablySync(dirname(from))
   }
-  function publish(intent: Intent, names: string[], beforeReplace?: () => void) {
+  function publish(
+    intent: Intent,
+    names: string[],
+    addedProfiles: string[],
+    beforeReplace?: () => void
+  ) {
     const { old, stage, manifest } = paths(intent.id)
     const files = names.map((name) => {
       if (!allowedFile(name, intent.modules)) {
@@ -207,16 +255,22 @@ export function transactions(target: string) {
       const file = join(target, name)
       const stat = lstatSync(file, { throwIfNoEntry: false })
       if (stat?.isSymbolicLink()) {
-        throw new Error(`Unsafe migration destination: ${name}`)
+        throw new MigrationError(
+          { reason: 'invalid', detail: name },
+          `Unsafe migration destination: ${name}`
+        )
       }
       return { name, inventory: stat ? inventory(file) : null }
     })
-    save(manifest, {
-      version: 1,
+    const staged = names.filter((name) => lstatSync(join(stage, name), { throwIfNoEntry: false }))
+    const snapshot: Manifest = {
+      version: 2,
+      addedProfiles,
       createdAt: Date.now(),
       modules: intent.modules,
       files
-    } satisfies Manifest)
+    }
+    save(manifest, { ...snapshot, digest: manifestDigest(snapshot) })
     save(pending, { ...intent, applying: true })
     intent.applying = true
     // First move all originals into the snapshot, then publish the staged replacements.
@@ -226,22 +280,21 @@ export function transactions(target: string) {
       }
     }
     beforeReplace?.()
-    for (const name of names) {
-      const staged = join(stage, name)
-      if (existsSync(staged)) {
-        move(staged, join(target, name))
-      }
+    for (const name of staged) {
+      move(join(stage, name), join(target, name))
     }
   }
   function rollback(intent: Intent) {
     const { old } = paths(intent.id)
-    const { files } = load(intent.id, 'rollback')
+    const { files, modules, inPlace } = load(intent.id, 'rollback')
+    if (modules.join() !== intent.modules.join()) {
+      throw new Error('Rollback modules have changed')
+    }
     for (const file of files) {
       checkParents(target, file.name)
       const original = join(old, file.name)
       const destination = join(target, file.name)
-      // A missing original was never moved, or an interrupted rollback already restored it.
-      if (file.inventory !== null && !existsSync(original)) {
+      if (inPlace.has(file.name)) {
         continue
       }
       rmSync(destination, { recursive: true, force: true })

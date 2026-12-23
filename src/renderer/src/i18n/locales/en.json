@@ -47,6 +47,8 @@
       "storage": "Could not read, verify or write the migration files. Check disk space and folder permissions, then retry.",
       "restart": "Could not prepare the restart. Save your work and retry in the MyOrca desktop app.",
       "canceled": "Restart canceled. Save your work and retry when ready.",
+      "withdraw": "Could not withdraw the request. Migration or restore may still run on the next launch.",
+      "invalid": "Migration data is damaged or unsafe. Check the indicated file or folder and retry.",
       "queued": "A restart is already pending. Reopen MyOrca and check the migration status.",
       "status": "Could not check the source or backups. Check folder access and refresh the status."
     }

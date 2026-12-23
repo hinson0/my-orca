@@ -3,7 +3,12 @@ import { runProcessSync } from '@orca/process-host'
 import { installWorkerSendLedger } from '../worker-threads/worker-send-ledger'
 import { createMigration } from './engine'
 import { hasOfficialOrcaLock } from './official-orca-running'
-import { migrationProblem, type MigrationJob, type MigrationReply } from './protocol'
+import {
+  MigrationError,
+  migrationProblem,
+  type MigrationJob,
+  type MigrationReply
+} from './protocol'
 
 installWorkerSendLedger('orca-official-migration')
 
@@ -20,7 +25,10 @@ function isOfficialOrcaRunning(source: string): boolean {
     timeoutMs: 1_000
   })
   if (result.code !== 0) {
-    throw new Error('Could not check whether official Orca is running')
+    throw new MigrationError(
+      { reason: 'status', detail: 'lsappinfo' },
+      'Could not check whether official Orca is running'
+    )
   }
   return result.stdout.trim().length > 0
 }

@@ -3,7 +3,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '../../shared/app-lifecycle/identity/product-identity'
-import type { MigrationModule } from '../../shared/official-migration'
+import type { MigrationModule, MigrationReceipt } from '../../shared/official-migration'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import {
   currentWorkerEntryLayout,
@@ -71,6 +71,8 @@ function run<Request extends MigrationRequest>(request: Request) {
   })
 }
 
+let unsavedReceipt: MigrationReceipt | undefined
+
 export function officialMigration() {
   if (IS_OFFICIAL_ORCA_DISTRIBUTION) {
     throw new Error('Migration is available only in MyOrca')
@@ -78,11 +80,17 @@ export function officialMigration() {
   return {
     status: () => run({ method: 'status' }),
     readReceipt: async () =>
-      (await hasFile(RECEIPT_FILE)) ? run({ method: 'readReceipt' }) : null,
+      unsavedReceipt ?? ((await hasFile(RECEIPT_FILE)) ? run({ method: 'readReceipt' }) : null),
     queueMigration: (modules: MigrationModule[]) => run({ method: 'queueMigration', modules }),
     queueRestore: (backupId: string) => run({ method: 'queueRestore', backupId }),
     cancelPending: () => run({ method: 'cancelPending' }),
-    clearReceipt: () => run({ method: 'clearReceipt' })
+    clearReceipt: async () => {
+      if (unsavedReceipt) {
+        unsavedReceipt = undefined
+        return
+      }
+      await run({ method: 'clearReceipt' })
+    }
   }
 }
 
@@ -93,6 +101,6 @@ export async function applyPendingOfficialMigration(
     return false
   }
   releaseAdmission()
-  await run({ method: 'applyPending' })
+  unsavedReceipt = await run({ method: 'applyPending' })
   return true
 }

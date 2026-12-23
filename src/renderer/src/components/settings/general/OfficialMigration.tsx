@@ -72,6 +72,7 @@ export function OfficialMigration({ api }: { api: OfficialMigrationApi }): React
         const next = await api.status()
         if (!signal?.aborted) {
           setStatus(next)
+          setError(next.sourceProblem)
         }
       } catch (err) {
         if (!signal?.aborted) {
@@ -152,7 +153,8 @@ export function OfficialMigration({ api }: { api: OfficialMigrationApi }): React
       <SettingsRow
         label={t('migration.source', 'Local Orca data')}
         labelAccessory={
-          status && (
+          status &&
+          !status.sourceProblem && (
             <Badge variant={status.running ? 'warning' : 'secondary'}>
               {!status.detected
                 ? t('migration.missing', 'No official Orca data found')
@@ -219,7 +221,7 @@ export function OfficialMigration({ api }: { api: OfficialMigrationApi }): React
         control={
           <Button
             size="sm"
-            disabled={!!busy || !status?.detected || !selected.length}
+            disabled={!!busy || !status?.detected || !!status.sourceProblem || !selected.length}
             onClick={() => void run('migrate')}
           >
             {t('migration.start', 'Start migration and restart')}

@@ -57,6 +57,14 @@ export function migrationProblemText(t: Translate, problem: MigrationProblem | u
       'migration.error.canceled',
       'Restart canceled. Save your work and retry when ready.'
     ),
+    withdraw: t(
+      'migration.error.withdraw',
+      'Could not withdraw the request. Migration or restore may still run on the next launch.'
+    ),
+    invalid: t(
+      'migration.error.invalid',
+      'Migration data is damaged or unsafe. Check the indicated file or folder and retry.'
+    ),
     queued: t(
       'migration.error.queued',
       'A restart is already pending. Reopen MyOrca and check the migration status.'

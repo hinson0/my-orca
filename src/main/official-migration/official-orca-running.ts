@@ -1,5 +1,6 @@
 import { readFileSync, readlinkSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { MigrationError } from './protocol'
+import { basename, join, resolve } from 'node:path'
 import { getRuntimeMetadataPath } from '../../shared/remote-runtime/bootstrap/runtime-bootstrap'
 import {
   hasErrorCode,
@@ -25,8 +26,15 @@ function livePid(pid: number): boolean {
 
 function hasLiveOwner(path: string): boolean {
   const entry = readLockEntry(path)
-  if (entry.state !== 'present') {
-    return entry.state === 'unreadable'
+  if (entry.state === 'absent') {
+    return false
+  }
+  const unreadable = new MigrationError(
+    { reason: 'status', detail: basename(path) },
+    'Cannot verify official Orca lock'
+  )
+  if (entry.state === 'unreadable') {
+    throw unreadable
   }
   const lock = parseOrcadInstanceLockRecord(entry.record)
   if (lock) {
@@ -37,10 +45,19 @@ function hasLiveOwner(path: string): boolean {
   let record: { pid: number; startedAt?: number } | null
   try {
     record = JSON.parse(entry.record)
-  } catch {
-    return true
+  } catch (error) {
+    console.warn('[migration] Invalid lock JSON', basename(path), error)
+    throw unreadable
   }
-  if (!record || !livePid(record.pid)) {
+  if (
+    !record ||
+    !Number.isSafeInteger(record.pid) ||
+    record.pid <= 0 ||
+    (record.startedAt !== undefined && !Number.isFinite(record.startedAt))
+  ) {
+    throw unreadable
+  }
+  if (!livePid(record.pid)) {
     return false
   }
   const started = readOrcadProcessStartedAtMs(record.pid)

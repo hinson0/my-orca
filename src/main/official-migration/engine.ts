@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, realpathSync, rmSync } from 'node:fs'
+import { lstatSync, mkdirSync, realpathSync, rmSync } from 'node:fs'
 import { dirname, join, sep } from 'node:path'
 import {
   MIGRATION_CREDENTIALS,
@@ -6,6 +6,7 @@ import {
   type MigrationReceipt,
   type MigrationStatus
 } from '../../shared/official-migration'
+import { readPendingProfileProjectMoveIntents } from '../orca-profiles/project-transfer/profile-project-move-record'
 import { acquireProfileStateMaintenance } from '../persistence/profile-state/access/profile-state-access'
 import { syncDirectoryDurablySync } from '../filesystem/durable-file-write'
 import {
@@ -37,7 +38,8 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
   function checkRoots() {
     const destination = realpathSync(target).toLowerCase() + sep
     for (const root of [source, shared]) {
-      const origin = (existsSync(root) ? realpathSync(root) : root).toLowerCase() + sep
+      const origin =
+        (lstatSync(root, { throwIfNoEntry: false }) ? realpathSync(root) : root).toLowerCase() + sep
       if (destination.startsWith(origin) || origin.startsWith(destination)) {
         throw new Error('Migration requires isolated data folders')
       }
@@ -54,7 +56,7 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
   }
   function queue(modules: MigrationModule[], backup?: string) {
     checkRoots()
-    if (existsSync(tx.pending)) {
+    if (lstatSync(tx.pending, { throwIfNoEntry: false })) {
       throw new MigrationError({ reason: 'queued' }, 'Migration already queued')
     }
     const intent = intentSchema.parse({
@@ -75,11 +77,10 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
     rmSync(tx.pending, { force: true })
     syncDirectoryDurablySync(target)
   }
-  function apply(intent: Intent) {
+  function apply(intent: Intent): MigrationReceipt | undefined {
     const { action, modules, id, backup } = intent
     const { root, stage, old } = tx.paths(id)
     let owned = intent.applying
-    const result: MigrationReceipt = { action, modules, success: false, signInHints: [] }
     try {
       if (intent.applying || directory(root)) {
         throw new MigrationError(
@@ -87,10 +88,17 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
           'Migration interrupted. Original data restored.'
         )
       }
+      if (
+        modules.some((module) => module !== 'sessions') &&
+        readPendingProfileProjectMoveIntents(target).length
+      ) {
+        throw new MigrationError(
+          { reason: 'profile', detail: 'profile-move-intents' },
+          'Pending cross-profile move'
+        )
+      }
       if (action === 'migrate') {
         checkSource()
-      } else if (!backup || backup === id) {
-        throw new MigrationError({ reason: 'backup' }, 'Invalid migration backup')
       }
       const manifest = backup ? tx.load(backup, 'restore') : null
       if (manifest && manifest.modules.join() !== modules.join()) {
@@ -102,24 +110,29 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
       mkdirSync(stage, { mode: 0o700 })
       mkdirSync(old, { mode: 0o700 })
       const from = backup ? { ...roots, source: tx.paths(backup).old } : roots
-      const names = stageFiles(
+      const { names, addedProfiles } = stageFiles(
         from,
         stage,
         modules,
-        manifest?.files.map((file) => file.name)
+        manifest?.files.map((file) => file.name),
+        manifest?.addedProfiles
       )
-      if (!backup) {
-        if (!names.some((name) => existsSync(join(stage, name)))) {
-          throw new MigrationError({ reason: 'source' }, 'No matching Orca data found')
-        }
-        result.signInHints = [...MIGRATION_CREDENTIALS]
+      if (
+        !backup &&
+        !names.some((name) => lstatSync(join(stage, name), { throwIfNoEntry: false }))
+      ) {
+        throw new MigrationError({ reason: 'source' }, 'No matching Orca data found')
       }
-      tx.publish(intent, names, backup ? undefined : checkSource)
+      tx.publish(intent, names, addedProfiles, backup ? undefined : checkSource)
       if (!backup) {
         checkSource()
       }
-      result.success = true
-      save(receipt, result)
+      save(receipt, {
+        action,
+        modules,
+        success: true,
+        signInHints: backup ? [] : [...MIGRATION_CREDENTIALS]
+      } satisfies MigrationReceipt)
       cancelPending()
     } catch (error) {
       // Staging is disposable even after an interrupted launch. Keep the rollback journal until pending is cleared.
@@ -131,13 +144,20 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
       if (intent.applying) {
         tx.rollback(intent)
       }
-      result.success = false
-      result.signInHints = []
-      result.problem = migrationProblem(error, backup && !owned ? 'backup' : 'storage')
-      result.error = error instanceof Error ? error.message : String(error)
+      const result: MigrationReceipt = {
+        action,
+        modules,
+        success: false,
+        signInHints: [],
+        problem: migrationProblem(error, backup && !owned ? 'backup' : 'storage'),
+        error: error instanceof Error ? error.message : String(error)
+      }
+      console.error('[migration] Transaction failed', id, error)
+      let unsavedReceipt: MigrationReceipt | undefined
       try {
         save(receipt, result)
       } catch (receiptError) {
+        unsavedReceipt = result
         console.error('[migration] Could not record failure after rollback', error, receiptError)
       }
       cancelPending()
@@ -148,7 +168,7 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
           console.warn('[migration] Could not remove failed transaction', cleanupError)
         }
       }
-      return
+      return unsavedReceipt
     }
     try {
       rmSync(backup ? root : stage, { recursive: true, force: true })
@@ -156,6 +176,7 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
     } catch (error) {
       console.warn('[migration] Could not prune previous backups', error)
     }
+    return undefined
   }
   function readReceipt(): MigrationReceipt | null {
     return lstatSync(receipt, { throwIfNoEntry: false })?.isFile()
@@ -165,15 +186,26 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
   return {
     readReceipt,
     status(): MigrationStatus {
-      const detected = directory(source)
-      const latest = tx.latest()
-      return {
+      const status: MigrationStatus = {
         sourcePath: source,
-        detected,
-        running: detected && running(),
-        latestBackup: latest,
-        receipt: readReceipt()
+        detected: false,
+        running: false,
+        latestBackup: tx.latest(),
+        receipt: null
       }
+      try {
+        status.detected = directory(source)
+        status.running = status.detected && running()
+      } catch (error) {
+        console.warn('[migration] Source probe failed', error)
+        status.sourceProblem = migrationProblem(error, 'status')
+      }
+      try {
+        status.receipt = readReceipt()
+      } catch (error) {
+        console.warn('[migration] Receipt unreadable', error)
+      }
+      return status
     },
     queueMigration(modules: MigrationModule[]) {
       queue(modules)
@@ -194,14 +226,14 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
     },
     cancelPending,
     applyPending() {
-      if (!existsSync(tx.pending)) {
+      if (!lstatSync(tx.pending, { throwIfNoEntry: false })) {
         return
       }
       checkRoots()
       const intent = intentSchema.parse(readJson(tx.pending))
       const owner = acquireProfileStateMaintenance(target)
       try {
-        apply(intent)
+        return apply(intent)
       } finally {
         owner.release()
       }

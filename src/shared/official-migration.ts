@@ -18,19 +18,22 @@ export const MIGRATION_FAILURES = [
   'restart',
   'status',
   'canceled',
+  'withdraw',
+  'invalid',
   'queued'
 ] as const
 export type MigrationProblem = { reason: (typeof MIGRATION_FAILURES)[number]; detail?: string }
 export type MigrationReceipt = {
   action: 'migrate' | 'restore'
-  success: boolean
   modules: MigrationModule[]
-  error?: string
-  problem?: MigrationProblem
   signInHints: (typeof MIGRATION_CREDENTIALS)[number][]
-}
+} & (
+  | { success: true; problem?: never; error?: never }
+  | { success: false; problem: MigrationProblem; error?: string }
+)
 export type MigrationStatus = {
   sourcePath: string
+  sourceProblem?: MigrationProblem
   detected: boolean
   running: boolean
   latestBackup: MigrationBackup | null

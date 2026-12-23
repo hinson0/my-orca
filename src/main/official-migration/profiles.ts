@@ -28,6 +28,7 @@ type ProfileMigration = {
   rewrite: (value: string) => string
   restore: boolean
   restoreFiles?: string[]
+  addedProfiles: string[]
 }
 
 function directoryExists(path: string): boolean {
@@ -160,6 +161,10 @@ function stageIndex(
     if (candidateIds.has(id)) {
       return !workspaces
     }
+    if (restore && options.addedProfiles.includes(id) && !ids.includes(id)) {
+      const dir = join(target, 'profiles', id)
+      return directoryExists(dir) && readdirSync(dir).length > 0
+    }
     return !restore || !ids.includes(id) || staged.has(id)
   })
   const imported: OrcaProfileSummary[] = []
@@ -169,6 +174,9 @@ function stageIndex(
     }
     // Cloud linkage belongs to the local account session, never the official installation.
     const local = existing.get(profile.id)
+    if (!restore && !local) {
+      options.addedProfiles.push(profile.id)
+    }
     imported.push(
       restore ? profile : { ...profile, kind: local?.kind ?? 'local', cloud: local?.cloud }
     )

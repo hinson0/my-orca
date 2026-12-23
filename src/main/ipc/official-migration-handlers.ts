@@ -3,7 +3,7 @@ import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '../../shared/app-lifecycle/identi
 import type { MigrationModule, MigrationStartResult } from '../../shared/official-migration'
 import { officialMigration, migrationProblem, MigrationError } from '../official-migration'
 import { mainProcessState } from '../startup/main-process-state'
-import { quitForRegisteredRelaunch, relaunchAppIfPossible } from '../startup/quit/app-relaunch'
+import { quitForRegisteredRelaunch, relaunchApp } from '../startup/quit/app-relaunch'
 import { quitAttemptCoordinator } from '../window/quit-attempt-coordinator'
 import { isFullTrustUIRendererMainFrame } from './ui'
 
@@ -34,9 +34,12 @@ async function restartForMigration(): Promise<void> {
     })
     function onQuit(): void {
       unregister()
-      // All windows accepted the quit. Earlier registration survives an Electron quit veto.
-      relaunchAppIfPossible('official-migration')
-      resolve()
+      try {
+        relaunchApp('official-migration')
+        resolve()
+      } catch (error) {
+        reject(error)
+      }
     }
     app.once('will-quit', onQuit)
   })
@@ -60,10 +63,28 @@ async function queueAndRestart(
       await restartForMigration()
       return 'restarting'
     } catch (error) {
-      await migration.cancelPending()
+      // Hold a re-fired will-quit until the worker has withdrawn the request.
+      let deferred = false
+      const holdQuit = (event: Electron.Event) => {
+        event.preventDefault()
+        deferred = true
+      }
+      app.on('will-quit', holdQuit)
+      try {
+        await migration.cancelPending()
+      } catch (cleanupError) {
+        console.error('[migration] Could not withdraw request', error, cleanupError)
+        return { problem: { reason: 'withdraw' } }
+      } finally {
+        app.off('will-quit', holdQuit)
+        if (deferred) {
+          app.quit()
+        }
+      }
       throw error
     }
   } catch (error) {
+    console.warn('[migration] Request failed', error)
     const problem = migrationProblem(error, 'restart')
     return problem.reason === 'running' ? 'running' : { problem }
   } finally {

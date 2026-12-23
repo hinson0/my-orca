@@ -20,6 +20,8 @@ import Database from '../sqlite/sync-database'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, afterEach } from 'vitest'
+import { migrateJournalDomainSchema } from '../native-chat/agent-session-journal/database/journal-domain-migrations'
+import { hasOfficialOrcaLock } from './official-orca-running'
 import { createMigration, OfficialOrcaRunningError } from './engine'
 
 const root = mkdtempSync(join(tmpdir(), 'official-migration-'))
@@ -279,7 +281,7 @@ it('indexes only missing bot profiles as local and keeps the current MyOrca prof
 it('restores workspaces without orphaning new bots or plugin settings in imported profiles', () => {
   const migration = setup()
   writeIndex(target, ['local'], 'local')
-  writeIndex(source, ['local', 'other'], 'other')
+  writeIndex(source, ['local', 'other', 'empty'], 'other')
   profile(source, { repos: ['new'] }, 'other')
   migration.queueMigration(['workspacesAndSettings'])
   migration.applyPending()
@@ -338,13 +340,13 @@ it('finishes a blocked rollback on the next startup before admitting profile rea
   const backups = join(target, 'migration-backups')
   const unavailable = join(root, 'offline')
   const migration = setup(() => {
-    if (existsSync(destination) && readFileSync(destination, 'utf8') === 'new') {
+    if (existsSync(destination) && readFileSync(destination, 'utf8') === '{}') {
       renameSync(backups, unavailable)
       return true
     }
     return false
   })
-  writeFileSync(join(source, 'bot-look-around.json'), 'new')
+  writeFileSync(join(source, 'bot-look-around.json'), '{}')
   writeFileSync(destination, 'original')
   migration.queueMigration(['bots'])
   expect(() => migration.applyPending()).toThrow(
@@ -355,6 +357,11 @@ it('finishes a blocked rollback on the next startup before admitting profile rea
   )
   renameSync(unavailable, backups)
   const restarted = setup()
+  const original = join(backups, readdirSync(backups)[0], 'files', 'bot-look-around.json')
+  renameSync(original, unavailable)
+  expect(() => restarted.applyPending()).toThrow(/Incomplete migration backup/)
+  expect(existsSync(join(target, 'migration-pending.json'))).toBe(true)
+  renameSync(unavailable, original)
   restarted.applyPending()
   expect(readFileSync(destination, 'utf8')).toBe('original')
   expect(restarted.status().receipt).toMatchObject({
@@ -391,7 +398,11 @@ it('offers the newest complete snapshot and never silently restores a different 
   }
   const first = migrate()
   const second = migrate()
-  rmSync(join(target, 'migration-backups', second.id, 'files', 'plugins-data', 'state'))
+  const snapshot = join(target, 'migration-backups', second.id)
+  const item = join(snapshot, 'files', 'plugins-data', 'state')
+  writeFileSync(item, 'xxxx')
+  expect(migration.status().latestBackup).toEqual(first)
+  rmSync(item)
   expect(migration.status().latestBackup).toEqual(first)
   expect(() => migration.queueRestore(second.id)).toThrow(/backup changed/i)
   migration.queueRestore(first.id)
@@ -403,12 +414,166 @@ it('completes rollback and releases staging even when the failure receipt cannot
   const migration = setup()
   const destination = join(target, 'bot-look-around.json')
   writeFileSync(destination, 'original')
-  writeFileSync(join(source, 'bot-look-around.json'), 'new')
+  writeFileSync(join(source, 'bot-look-around.json'), '{}')
   mkdirSync(join(target, 'migration-receipt.json'))
   migration.queueMigration(['bots'])
-  migration.applyPending()
+  expect(migration.applyPending()).toMatchObject({ success: false, action: 'migrate' })
   expect(readFileSync(destination, 'utf8')).toBe('original')
   expect(migration.status().receipt).toBeNull()
   expect(readdirSync(join(target, 'migration-backups'))).toEqual([])
   expect(existsSync(join(target, 'migration-pending.json'))).toBe(false)
+})
+
+it('rejects a newer profile schema and leaves both databases byte-identical', () => {
+  const migration = setup()
+  profile(source, { bots: [1] })
+  profile(target, { bots: [2] })
+  const file = (dir: string) => join(dir, 'profiles', 'local', 'profile-state.db')
+  const db = new Database(file(source))
+  db.pragma('user_version=99')
+  db.close()
+  const before = [source, target].map((dir) => readFileSync(file(dir)))
+  migration.queueMigration(['bots'])
+  migration.applyPending()
+  expect(migration.status()).toMatchObject({
+    latestBackup: null,
+    receipt: {
+      success: false,
+      problem: { reason: 'schema', detail: 'profile-state.db' }
+    }
+  })
+  expect(readFileSync(file(source)).equals(before[0])).toBe(true)
+  expect(readFileSync(file(target)).equals(before[1])).toBe(true)
+})
+
+it('rolls a failed restore back to the edited target and keeps the original snapshot usable', () => {
+  const migration = setup()
+  const file = join(target, 'plugins-data', 'state')
+  mkdirSync(join(target, 'plugins-data'))
+  mkdirSync(join(source, 'plugins-data'))
+  writeFileSync(file, 'before')
+  migration.queueMigration(['pluginsAndMcp'])
+  migration.applyPending()
+  const id = migration.status().latestBackup!.id
+  writeFileSync(file, 'edited')
+  const receipt = join(target, 'migration-receipt.json')
+  migration.queueRestore(id)
+  mkdirSync(receipt)
+  expect(migration.applyPending()).toMatchObject({ action: 'restore', success: false })
+  expect(readFileSync(file, 'utf8')).toBe('edited')
+  rmSync(receipt, { recursive: true })
+  migration.queueRestore(id)
+  migration.applyPending()
+  expect(readFileSync(file, 'utf8')).toBe('before')
+})
+
+it('rejects a manifest with a missing module entry even if its other files are intact', () => {
+  const migration = setup()
+  mkdirSync(join(source, 'plugins-data'))
+  migration.queueMigration(['pluginsAndMcp'])
+  migration.applyPending()
+  const id = migration.status().latestBackup!.id
+  const manifest = join(target, 'migration-backups', id, 'manifest.json')
+  const data = JSON.parse(readFileSync(manifest, 'utf8'))
+  data.files = data.files.filter((file: { name: string }) => file.name !== 'plugins-data')
+  writeFileSync(manifest, JSON.stringify(data))
+  expect(() => migration.queueRestore(id)).toThrow(/backup changed/i)
+  expect(existsSync(join(target, 'plugins-data'))).toBe(true)
+})
+
+it('blocks an ambiguous lock while keeping local restore available despite a corrupt receipt', () => {
+  const migration = setup(() => hasOfficialOrcaLock(source))
+  mkdirSync(join(source, 'plugins-data'))
+  migration.queueMigration(['pluginsAndMcp'])
+  migration.applyPending()
+  const id = migration.status().latestBackup!.id
+  writeFileSync(join(source, 'orca-runtime.json'), '{}')
+  writeFileSync(join(target, 'migration-receipt.json'), '{')
+  expect(migration.status()).toMatchObject({
+    latestBackup: { id },
+    sourceProblem: { reason: 'status' }
+  })
+  expect(() => migration.queueMigration(['sessions'])).toThrow(/lock/)
+  migration.queueRestore(id)
+  migration.applyPending()
+  expect(migration.readReceipt()).toMatchObject({ action: 'restore', success: true })
+})
+
+it('relocates stored session references without editing prose, losing tails or filtering committed uploads', () => {
+  const migration = setup()
+  const upload = join('agent-session-attachments', 'aaaaaaaa-0000-0000-0000-000000000001')
+  const file = join(upload, 'yarn.lock')
+  const original = join(source, file)
+  mkdirSync(join(source, upload), { recursive: true })
+  writeFileSync(original, 'content')
+  writeFileSync(join(source, upload, '.upload.part'), 'incomplete')
+  const name = 'agent-session-domain.db'
+  const db = new Database(join(source, name))
+  try {
+    migrateJournalDomainSchema(db)
+    db.prepare('INSERT INTO agent_session_records(session_id, record_json) VALUES (?,?)').run(
+      's',
+      JSON.stringify({ launchDirectory: join(shared, 'threads', 'a') })
+    )
+    const insert =
+      db.prepare(`INSERT INTO journal_items(session_id,epoch,item_id,ordinal,revision,sequence,sequence_index,owner_fence,payload_json,wire_json)
+      VALUES ('s','e',?,1,1,1,0,1,?,?)`)
+    insert.run(
+      'file',
+      JSON.stringify({ body: { blocks: [{ type: 'image-ref', path: original }] } }),
+      'stale'
+    )
+    insert.run(
+      'prose',
+      JSON.stringify({ body: { blocks: [{ type: 'text', text: original }] } }),
+      null
+    )
+    db.exec(`INSERT INTO journal_text_tail(session_id,epoch,item_id,seq,text,saved_chars,folded_chars,saved_hash,skeleton)
+      VALUES ('s','e','prose',2,'tail',4,0,'','')`)
+  } finally {
+    db.close()
+  }
+  const before = readFileSync(join(source, name))
+  migration.queueMigration(['sessions'])
+  migration.applyPending()
+  expect(migration.readReceipt()?.success).toBe(true)
+  expect(readFileSync(join(source, name)).equals(before)).toBe(true)
+  expect(readFileSync(join(target, file), 'utf8')).toBe('content')
+  expect(readdirSync(join(target, upload))).toEqual(['yarn.lock'])
+  const copy = new Database(join(target, name))
+  try {
+    expect(copy.prepare('SELECT record_json FROM agent_session_records').get()?.record_json).toBe(
+      JSON.stringify({ launchDirectory: join(target, 'threads', 'a') })
+    )
+    const row = copy.prepare('SELECT payload_json, wire_json FROM journal_items WHERE item_id=?')
+    expect(row.get('file')).toMatchObject({
+      payload_json: JSON.stringify({
+        body: { blocks: [{ type: 'image-ref', path: join(target, file) }] }
+      }),
+      wire_json: null
+    })
+    expect(row.get('prose')?.payload_json).toBe(
+      JSON.stringify({ body: { blocks: [{ type: 'text', text: original }] } })
+    )
+    expect(copy.prepare('SELECT text FROM journal_text_tail').get()?.text).toBe('tail')
+  } finally {
+    copy.close()
+  }
+})
+
+it('never interprets a migration as a restore when a pending record mixes the two', () => {
+  const migration = setup()
+  mkdirSync(join(source, 'plugins-data'))
+  migration.queueMigration(['pluginsAndMcp'])
+  migration.applyPending()
+  const id = migration.status().latestBackup!.id
+  migration.queueMigration(['pluginsAndMcp'])
+  const pending = join(target, 'migration-pending.json')
+  writeFileSync(
+    pending,
+    JSON.stringify({ ...JSON.parse(readFileSync(pending, 'utf8')), backup: id })
+  )
+  expect(() => migration.applyPending()).toThrow()
+  expect(existsSync(join(target, 'plugins-data'))).toBe(true)
+  expect(migration.status().latestBackup?.id).toBe(id)
 })

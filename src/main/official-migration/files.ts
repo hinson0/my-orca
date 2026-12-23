@@ -13,12 +13,11 @@ import {
 } from 'node:fs'
 import { basename, dirname, resolve, join, sep } from 'node:path'
 import type { MigrationModule } from '../../shared/official-migration'
-import { JOURNAL_DOMAIN_SCHEMA_VERSION } from '../native-chat/agent-session-journal/database/journal-domain-migrations'
 import { profileStateDatabaseFiles } from '../persistence/profile-state/database/profile-state-storage-classification'
-import Database from '../sqlite/sync-database'
 import { indexFile, stageProfiles } from './profiles'
 import { MigrationError, migrationProblem } from './protocol'
-import { copySqliteFamily } from './sqlite-copy'
+import { parseAgentSessionAttachmentStorePath } from '../native-chat/agent-session-attachments/agent-session-attachment-references'
+import { copySqliteFamily, verifyDatabase } from './sqlite-copy'
 import type { MigrationRoots } from './engine'
 
 const rootsByModule: Record<MigrationModule, string[]> = {
@@ -62,6 +61,17 @@ function family(file: string) {
   return database.test(file) ? profileStateDatabaseFiles(file) : [file]
 }
 
+export function requiredFiles(modules: MigrationModule[], names: Set<string>) {
+  const required = modules.flatMap((module) => rootsByModule[module].flatMap(family))
+  for (const name of names) {
+    if (profileFile.test(name)) {
+      const path = join(dirname(name), 'profile-state.db')
+      required.push(...family(path), `${path}.authority`)
+    }
+  }
+  return required
+}
+
 export function allowedFile(file: string, modules: MigrationModule[]) {
   if (file === indexFile || (profileFile.test(file) && file.split(sep).length === 3)) {
     return modules.some((m) => m !== 'sessions')
@@ -72,13 +82,13 @@ export function allowedFile(file: string, modules: MigrationModule[]) {
   )
 }
 
-function rewriter({ source, shared, target }: MigrationRoots) {
+function pathRelocation({ source, shared, target }: MigrationRoots) {
   const prefixes = [
     [join(shared, 'bots'), join(target, 'bots')],
     [join(shared, 'threads'), join(target, 'threads')],
     [source, target]
   ]
-  return (value: string) => {
+  function rewrite(value: string) {
     for (const [oldPath, newPath] of prefixes) {
       if (value === oldPath || value.startsWith(oldPath + sep)) {
         return newPath + value.slice(oldPath.length)
@@ -86,38 +96,28 @@ function rewriter({ source, shared, target }: MigrationRoots) {
     }
     return value
   }
-}
-
-function verifyDatabase(file: string) {
-  const db = new Database(file, { fileMustExist: true })
-  try {
-    if (
-      basename(file) === 'agent-session-domain.db' &&
-      Number(db.pragma('user_version', { simple: true })) > JOURNAL_DOMAIN_SCHEMA_VERSION
-    ) {
-      throw new MigrationError(
-        { reason: 'schema', detail: 'agent-session-domain.db' },
-        'Newer agent-session-domain.db schema. Run pnpm update:my-orca before migrating.'
-      )
-    }
-    if (db.pragma('integrity_check', { simple: true }) !== 'ok') {
-      throw new Error(`SQLite integrity check failed: ${basename(file)}`)
-    }
-    db.pragma('wal_checkpoint(TRUNCATE)')
-  } finally {
-    db.close()
+  return {
+    rewrite,
+    sources: [source, shared].map((path) => JSON.stringify(path).slice(1, -1))
   }
 }
 
 function copyOfficial(
   from: string,
   to: string,
-  rewrite: (value: string) => string,
+  relocation: ReturnType<typeof pathRelocation>,
   config: boolean,
   top = from
 ) {
+  const { rewrite } = relocation
   const stat = lstatSync(from)
   const name = basename(from)
+  if (basename(top) === 'agent-session-attachments' && !stat.isDirectory()) {
+    if (stat.isFile() && parseAgentSessionAttachmentStorePath(top, from)) {
+      copyFileSync(from, to)
+    }
+    return
+  }
   if (excluded.test(name) || /\.(db|sqlite|sqlite3)-(wal|shm|journal)$/i.test(name)) {
     return
   }
@@ -134,12 +134,15 @@ function copyOfficial(
   } else if (stat.isDirectory()) {
     mkdirSync(to, { mode: 0o700 })
     for (const child of readdirSync(from)) {
-      copyOfficial(join(from, child), join(to, child), rewrite, config, top)
+      copyOfficial(join(from, child), join(to, child), relocation, config, top)
     }
   } else if (stat.isFile()) {
-    if (database.test(name) && basename(top) !== 'agent-session-attachments') {
+    if (database.test(name)) {
       copySqliteFamily(from, to)
-      verifyDatabase(to)
+      verifyDatabase(
+        to,
+        from === top && name === 'agent-session-domain.db' ? relocation : undefined
+      )
       return
     }
     if (config && name.endsWith('.json')) {
@@ -151,9 +154,7 @@ function copyOfficial(
             return value
           }
           const next = rewrite(value)
-          if (next !== value) {
-            changed = true
-          }
+          changed ||= next !== value
           return next
         })
         if (changed) {
@@ -163,6 +164,15 @@ function copyOfficial(
       } catch (error) {
         if (!(error instanceof SyntaxError)) {
           throw error
+        }
+        if (['bots', 'threads'].includes(basename(top))) {
+          console.warn('[migration] Preserving non-JSON user file without path changes', name)
+        } else {
+          throw new MigrationError(
+            { reason: 'invalid', detail: name },
+            'Invalid migration configuration',
+            { cause: error }
+          )
         }
       }
     }
@@ -174,14 +184,24 @@ export function stageFiles(
   roots: MigrationRoots,
   stage: string,
   modules: MigrationModule[],
-  restoreFiles?: string[]
+  restoreFiles?: string[],
+  addedProfiles: string[] = []
 ) {
   const { source, target, shared } = roots
   const restore = restoreFiles !== undefined
-  const rewrite = restore ? (value: string) => value : rewriter(roots)
+  const relocation = pathRelocation(roots)
   let staged
   try {
-    staged = stageProfiles({ source, target, stage, modules, rewrite, restore, restoreFiles })
+    staged = stageProfiles({
+      source,
+      target,
+      stage,
+      modules,
+      rewrite: restore ? (value) => value : relocation.rewrite,
+      restore,
+      restoreFiles,
+      addedProfiles
+    })
   } catch (error) {
     throw new MigrationError(
       migrationProblem(error, 'profile'),
@@ -207,13 +227,14 @@ export function stageFiles(
       ...readdirSync(source).filter((name) => recovery.test(name)),
       ...readdirSync(target).filter((name) => recovery.test(name))
     )
-  } else if (!restore && existsSync(join(source, 'agent-session-domain.db'))) {
-    copyOfficial(
-      join(source, 'agent-session-domain.db'),
-      join(stage, 'agent-session-domain.db'),
-      rewrite,
-      false
-    )
+  } else if (
+    !restore &&
+    lstatSync(join(source, 'agent-session-domain.db'), { throwIfNoEntry: false })
+  ) {
+    // Check schema compatibility for every migration without publishing unselected sessions.
+    const copy = join(stage, 'agent-session-domain.db')
+    copySqliteFamily(join(source, 'agent-session-domain.db'), copy)
+    verifyDatabase(copy)
   }
   for (const name of new Set(names)) {
     const home = !restore && (name === 'bots' || name === 'threads')
@@ -235,26 +256,27 @@ export function stageFiles(
     if (
       database.test(name) ? !stat.isFile() || !stat.size : !stat.isDirectory() && !stat.isFile()
     ) {
-      throw new Error(`Unsafe migration source: ${name}`)
+      throw new MigrationError(
+        { reason: 'invalid', detail: name },
+        `Unsafe migration source: ${name}`
+      )
     }
-    if (restore) {
-      if (database.test(name)) {
-        copySqliteFamily(from, to)
-        verifyDatabase(to)
-      } else {
-        cpSync(from, to, { recursive: true, verbatimSymlinks: true })
-      }
-    } else {
+    if (!restore) {
       copyOfficial(
         from,
         to,
-        rewrite,
+        relocation,
         home ||
           name === 'bot-look-around.json' ||
           name === 'mcp-servers' ||
           name === 'skill-installs'
       )
+    } else if (database.test(name)) {
+      copySqliteFamily(from, to)
+      verifyDatabase(to)
+    } else {
+      cpSync(from, to, { recursive: true, verbatimSymlinks: true })
     }
   }
-  return [...files]
+  return { names: [...files], addedProfiles }
 }
