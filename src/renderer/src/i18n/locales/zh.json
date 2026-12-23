@@ -23012,6 +23012,14 @@
       },
       "dismissDeliveryNotice": "关闭",
       "addSelectionToChat": "添加到聊天",
+      "annotation": {
+        "prompt": "输入评语…",
+        "edit": "编辑批注 {{number}}",
+        "delete": "删除批注",
+        "unavailable": "原文暂不可用",
+        "cancel": "取消",
+        "save": "保存"
+      },
       "messageNotSent": "消息未发送",
       "userMessage": {
         "showFull": "显示完整消息",

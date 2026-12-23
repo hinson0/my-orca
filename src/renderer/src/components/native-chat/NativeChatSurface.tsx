@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { AnnotationProvider } from './annotations/AnnotationProvider'
 import { cn } from '@/lib/class-names'
 import { LinkActionPopover } from '@/components/link-actions/LinkActionPopover'
 import {
@@ -20,12 +21,14 @@ import { NativeChatVideoNotesHost } from './media/notes/video/NativeChatVideoNot
  *  the link handler its rows read, and the Session History its composer's `/resume` opens. */
 export function NativeChatSurface({
   surface,
+  annotations,
   working,
   children,
   className,
   ...dataAttributes
 }: {
   surface: NativeChatSurfaceState
+  annotations?: { scopeKey: string; isVisible: boolean }
   working: boolean
   children: ReactNode
   /** Extra root classes, e.g. `relative` for panes with a sliding sheet layer. */
@@ -44,7 +47,7 @@ export function NativeChatSurface({
     closeLinkActions
   } = surface
   const syntaxColorScheme = normalizeSyntaxColorScheme(appearance.colorScheme)
-  return (
+  const content = (
     <div
       ref={rootRef}
       data-native-chat-root="true"
@@ -81,6 +84,13 @@ export function NativeChatSurface({
       <LinkActionPopover request={linkActionRequest} onClose={closeLinkActions} />
       <NativeChatVideoNotesHost root={rootRef} />
     </div>
+  )
+  return annotations ? (
+    <AnnotationProvider rootRef={rootRef} {...annotations}>
+      {content}
+    </AnnotationProvider>
+  ) : (
+    content
   )
 }
 

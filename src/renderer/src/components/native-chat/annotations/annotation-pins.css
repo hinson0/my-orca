@@ -1,0 +1,3 @@
+[data-native-chat-quote-source]::highlight(native-chat-annotation) {
+  background-color: color-mix(in srgb, var(--media-note-halo) 35%, transparent);
+}

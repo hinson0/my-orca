@@ -1,3 +1,4 @@
+import { structuredAgentSessionDraftScopeKey } from './drafts/native-chat-draft-scope'
 import { useNativeChatStructuredSessionController } from './use-native-chat-structured-session-controller'
 import { useBotLinkPrompt } from '@/lib/agent-session/open/bot-link-item-target'
 import { NativeChatPairedServerAskStack } from './paired-server-asks/NativeChatPairedServerAskStack'
@@ -251,7 +252,15 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
   return (
     <NativeChatAntigravityAuthProvider target={install.antigravityAuth}>
       <NativeChatSlackMirrorContext.Provider value={slackMirror}>
-        <NativeChatSurface surface={surface} working={controller.isWorking} className="relative">
+        <NativeChatSurface
+          surface={surface}
+          annotations={{
+            scopeKey: structuredAgentSessionDraftScopeKey(props.sessionId),
+            isVisible: props.isVisible
+          }}
+          working={controller.isWorking}
+          className="relative"
+        >
           <NativeChatSubagentSheetLayer {...subagents.layer}>
             {nativeChatPaneHeader(
               activeProps,

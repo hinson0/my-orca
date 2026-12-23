@@ -1,4 +1,5 @@
 import type { RefObject } from 'react'
+import { readAnnotationAnchor, useAnnotationEditor } from '../annotations/AnnotationProvider'
 import { useTranslate } from '@/i18n/use-translate'
 import type { NativeChatPaneForks } from '../messages/actions/use-native-chat-fork'
 import { copySelectedTextFromUserInput } from '@/lib/clipboard/copy-selected-text-from-user-input'
@@ -53,6 +54,7 @@ export function NativeChatSelectionQuote({
   sideChat?: NativeChatSelectionSideChat
 }): React.JSX.Element {
   const t = useTranslate()
+  const editor = useAnnotationEditor()
   const fork = sideChat?.forks?.fork
   const chat = sideChat?.forks?.sideChat
   const disabledReason =
@@ -64,11 +66,28 @@ export function NativeChatSelectionQuote({
 
   return (
     <SelectionAddToChatPopover
+      key={editor?.scopeKey}
       rootRef={rootRef}
       enabled={enabled}
-      readQuotable={(root) =>
-        composerRef.current?.acceptsText() ? readNativeChatQuotableSelection(root) : null
-      }
+      readQuotable={(root) => {
+        const selection = composerRef.current?.acceptsText()
+          ? readNativeChatQuotableSelection(root)
+          : null
+        if (!selection || !editor) {
+          return selection
+        }
+        const anchor = readAnnotationAnchor(selection.range)
+        return {
+          ...selection,
+          addAction: anchor
+            ? () => {
+                if (composerRef.current?.acceptsText()) {
+                  editor.create(anchor)
+                }
+              }
+            : null
+        }
+      }}
       onSelectionSettled={copyTranscriptSelectionOnSelect}
       sideChat={
         sideChat && {

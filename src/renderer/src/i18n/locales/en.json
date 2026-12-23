@@ -24321,6 +24321,14 @@
       "dismissDeliveryNotice": "Dismiss",
       "editDeliveryNotice": "Edit",
       "addSelectionToChat": "Add to chat",
+      "annotation": {
+        "prompt": "Add a comment…",
+        "edit": "Edit annotation {{number}}",
+        "delete": "Delete annotation",
+        "unavailable": "Original text unavailable",
+        "cancel": "Cancel",
+        "save": "Save"
+      },
       "messageNotSent": "Message not sent",
       "userMessage": {
         "showFull": "Show full message",

@@ -1,4 +1,5 @@
 import { useContext } from 'react'
+import { AnnotationPins } from '../../annotations/AnnotationPins'
 import { NativeChatInSubagentSheet } from '../../subagents/native-chat-subagent-sheet-context'
 import { cn } from '@/lib/class-names'
 import { quietBotAnswer } from '../../../../../../shared/bot-quiet-result'
@@ -121,6 +122,9 @@ export function NativeChatAssistantMessageRow({
           // Only the live turn’s prose frontier can be mid-sentence; structured rows have no per-row streaming flag.
           streaming={streaming}
         />
+      ) : null}
+      {shownWords && message.role === 'assistant' ? (
+        <AnnotationPins messageId={message.id} />
       ) : null}
       {quiet.nothingToReport ? (
         <p className="text-xs text-chat-foreground-faint">

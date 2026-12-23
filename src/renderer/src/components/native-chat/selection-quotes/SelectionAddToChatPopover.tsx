@@ -15,7 +15,12 @@ type QuoteRequest = QuotableSelection & {
   anchor: { getBoundingClientRect: () => DOMRect; contextElement?: Element }
 }
 
-export type QuotableSelection = { text: string; range: Range }
+export type QuotableSelection = {
+  text: string
+  range: Range
+  /** A prepared action specific to this span; null leaves only Side Chat. */
+  addAction?: (() => void) | null
+}
 
 /** Offers "Add to chat" beside a settled selection inside `rootRef` that `readQuotable` accepts. */
 export function SelectionAddToChatPopover({
@@ -39,6 +44,7 @@ export function SelectionAddToChatPopover({
   }
 }): React.JSX.Element {
   const t = useTranslate()
+  const hasSideChat = Boolean(sideChat)
   const [request, setRequest] = useState<QuoteRequest | null>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const virtualRef = useMemo(() => ({ current: request?.anchor ?? null }), [request])
@@ -89,18 +95,17 @@ export function SelectionAddToChatPopover({
       window.clearTimeout(timer)
       timer = window.setTimeout(() => {
         const quotable = readLatestQuotable(root)
-        if (!quotable) {
+        if (!quotable || (quotable.addAction === null && !hasSideChat)) {
           show(null)
           return
         }
-        const { text, range } = quotable
+        const { range } = quotable
         const held = range.getBoundingClientRect()
         const end = [...range.getClientRects()].at(-1) ?? held
         const dx = (point?.x ?? end.right) - held.left
         const dy = (point?.y ?? end.top) - held.top
         show({
-          text,
-          range,
+          ...quotable,
           anchor: {
             getBoundingClientRect: () => {
               const now = range.getBoundingClientRect()
@@ -148,7 +153,7 @@ export function SelectionAddToChatPopover({
       window.removeEventListener('blur', close)
       removeResizeListener()
     }
-  }, [enabled, rootRef])
+  }, [enabled, rootRef, hasSideChat])
 
   return (
     <Popover open={request !== null} onOpenChange={(open) => !open && setRequest(null)}>
@@ -170,24 +175,30 @@ export function SelectionAddToChatPopover({
           data-focus-behavior="page"
         >
           <div className={sideChat ? 'flex items-center gap-0.5 p-0.5' : 'p-0.5'}>
-            <Button
-              variant="ghost"
-              className={sideChat ? 'rounded-full' : undefined}
-              size="xs"
-              onClick={(event) => {
-                // Taken or not (the composer may have locked since), the offer is spent.
-                setRequest(null)
-                onAdd(request.text, event.currentTarget.getBoundingClientRect())
-              }}
-            >
-              <Quote />
-              {sideChat
-                ? t('components.native-chat.sideChat.addSelection', 'Add to chat')
-                : t('components.native-chat.addSelectionToChat', 'Add to chat')}
-            </Button>
+            {request.addAction !== null && (
+              <Button
+                variant="ghost"
+                className={sideChat ? 'rounded-full' : undefined}
+                size="xs"
+                onClick={(event) => {
+                  // Taken or not (the composer may have locked since), the offer is spent.
+                  setRequest(null)
+                  if (request.addAction) {
+                    request.addAction()
+                  } else {
+                    onAdd(request.text, event.currentTarget.getBoundingClientRect())
+                  }
+                }}
+              >
+                <Quote />
+                {sideChat
+                  ? t('components.native-chat.sideChat.addSelection', 'Add to chat')
+                  : t('components.native-chat.addSelectionToChat', 'Add to chat')}
+              </Button>
+            )}
             {sideChat && (
               <>
-                <span aria-hidden className="h-4 w-px bg-border" />
+                {request.addAction !== null && <span aria-hidden className="h-4 w-px bg-border" />}
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
