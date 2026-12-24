@@ -21,9 +21,7 @@ import {
   profile,
   writeIndex,
   seedGroup,
-  seedItem,
-  removeMigrationMode,
-  seedSession
+  removeMigrationMode
 } from './engine-fixture'
 import { migrateJournalDomainSchema } from '../native-chat/agent-session-journal/database/journal-domain-migrations'
 import { hasOfficialOrcaLock } from './official-orca-running'
@@ -111,11 +109,15 @@ it('rolls back every file and database after a destination write conflict', () =
   }
   const db = join(target, 'profiles', 'local', 'profile-state.db')
   const before = readFileSync(db)
+  profile(source, { settings: { pluginIconTheme: 'new', disabledPlugins: ['incoming'] } })
+  writeFileSync(join(source, 'plugins-data', 'extra'), 'incoming')
   migration.queueMigration(['pluginsAndMcp'])
   migration.applyPending()
   expect(migration.status().receipt).toMatchObject({ success: false })
   expect(readFileSync(file, 'utf8')).toBe('old')
   expect(readFileSync(db).equals(before)).toBe(true)
+  expect(existsSync(join(target, 'plugins-data', 'extra'))).toBe(false)
+  expect(existsSync(join(target, 'migration-pending.json'))).toBe(false)
 })
 
 it('restores only migrated settings and files even after unrelated edits and source removal', () => {
@@ -661,100 +663,23 @@ it('merges bot mounts alone, relocating collisions once across profile, files an
     migration.applyPending()
     expect(migration.readReceipt()?.success).toBe(true)
     expect(readdirSync(join(target, 'bots')).sort()).toEqual(['bot', 'bot-2', 'bot-3'])
+    if (i === 0) {
+      writeFileSync(join(bot, 'after'), 'source change')
+      writeFileSync(join(moved, 'config.json'), '{"local":true}')
+    }
+    expect(existsSync(join(moved, 'after'))).toBe(false)
+    expect(readFileSync(join(moved, 'config.json'), 'utf8')).toBe('{"local":true}')
+    expect(profile(target).folderWorkspaces).toContainEqual({
+      id: 'wa',
+      folderPath: moved,
+      projectGroupId: 'g'
+    })
     expect(profile(target).worktreeMeta).toEqual({ [moved]: { path: moved } })
     const copy = new Database(join(target, 'agent-session-domain.db'))
     expect(copy.prepare('SELECT record_json FROM agent_session_records').get()?.record_json).toBe(
       JSON.stringify({ launchDirectory: moved })
     )
     copy.close()
-  }
-})
-
-it('merges session rows, tab positions and PR references idempotently and restores the search snapshot', () => {
-  const migration = setup()
-  const name = 'agent-session-domain.db'
-  for (const [dir, id] of [
-    [target, 'local'],
-    [source, 'new']
-  ]) {
-    const session = new Database(join(dir, name))
-    migrateJournalDomainSchema(session)
-    seedSession(session, id)
-    session.close()
-    mkdirSync(join(dir, 'ai-vault'))
-    writeFileSync(join(dir, 'ai-vault', 'index'), id)
-  }
-  for (let i = 0; i < 2; i++) {
-    migration.queueMigration(['sessions'])
-    migration.applyPending()
-    expect(migration.readReceipt()?.success).toBe(true)
-    const db = new Database(join(target, name))
-    try {
-      expect(
-        db
-          .prepare(
-            'SELECT session_id,position FROM agent_session_tabs JOIN agent_session_records USING(session_id) ORDER BY position'
-          )
-          .all()
-      ).toEqual([
-        { session_id: 'local', position: 0 },
-        { session_id: 'new', position: 1 }
-      ])
-      expect(
-        db
-          .prepare(
-            'SELECT chat_id,pr_key FROM pr_event_deliveries JOIN pr_check_events ON event_id=id ORDER BY id'
-          )
-          .all()
-      ).toEqual([
-        { chat_id: 'local', pr_key: 'local' },
-        { chat_id: 'new', pr_key: 'new' }
-      ])
-      expect(db.pragma('integrity_check', { simple: true })).toBe('ok')
-    } finally {
-      db.close()
-    }
-    expect(existsSync(join(target, 'ai-vault'))).toBe(false)
-    if (i === 0) {
-      migration.queueRestore(migration.status().latestBackup!.id)
-      migration.applyPending()
-      expect(readFileSync(join(target, 'ai-vault', 'index'), 'utf8')).toBe('local')
-      migration.queueMigration(['sessions'])
-      migration.applyPending()
-    }
-  }
-})
-
-it('assigns distinct bot item numbers and preserves event references across repeated imports', () => {
-  const migration = setup()
-  const name = 'bot-items.sqlite'
-  for (const [dir, uid] of [
-    [target, 'mine'],
-    [source, 'theirs']
-  ]) {
-    seedItem(dir, name, uid)
-  }
-  for (let i = 0; i < 2; i++) {
-    migration.queueMigration(['bots'])
-    migration.applyPending()
-    expect(migration.readReceipt()?.success).toBe(true)
-    const db = new Database(join(target, name))
-    try {
-      expect(
-        db
-          .prepare(
-            'SELECT uid,number,id,action FROM items JOIN item_events ON last_event_id=id AND item_events.item_uid=uid JOIN item_links l ON l.item_uid=uid AND l.added_event=id ORDER BY number'
-          )
-          .all()
-      ).toEqual([
-        { uid: 'mine', number: 1, id: 1, action: 1 },
-        { uid: 'theirs', number: 2, id: 2, action: 2 }
-      ])
-      expect(db.prepare('SELECT ask,at FROM item_waiting_asks').get()).toEqual({ ask: 2, at: 2 })
-      expect(db.prepare('SELECT count(*) AS n FROM item_events').get()?.n).toBe(2)
-    } finally {
-      db.close()
-    }
   }
 })
 

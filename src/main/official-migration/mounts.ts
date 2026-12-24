@@ -3,8 +3,25 @@ import { join } from 'node:path'
 import { isRecord } from '../persistence/profile-state/documents/profile-state-document-validation'
 import type { ProfileMigration } from './profiles'
 type State = Record<string, unknown>
-export function records(value: unknown): State[] {
-  return Array.isArray(value) ? value.filter(isRecord) : []
+function records(value: unknown): State[] {
+  if (value === undefined) {
+    return []
+  }
+  if (!Array.isArray(value) || !value.every(isRecord)) {
+    throw new Error('Invalid workspace or group collection')
+  }
+  return value.slice()
+}
+
+const botLists = ['bots', 'botsNewerAgents']
+export function botRecords(state: State) {
+  return botLists.flatMap((key) => {
+    const list = state[key]
+    if (list !== undefined && !Array.isArray(list)) {
+      throw new Error('Invalid bot collection')
+    }
+    return list?.filter(isRecord) ?? []
+  })
 }
 
 export function isRemote(row: State) {
@@ -26,7 +43,7 @@ export function location(row: State, path: unknown) {
 function botHomes(state: State, options: ProfileMigration) {
   const ids = new Set<unknown>()
   const paths = new Set<string>()
-  for (const bot of records(state.bots)) {
+  for (const bot of botRecords(state)) {
     if (bot.folderWorkspaceId) {
       ids.add(bot.folderWorkspaceId)
     }
@@ -43,10 +60,10 @@ function botHomes(state: State, options: ProfileMigration) {
 }
 
 export function mergeMounts(source: State, target: State, options: ProfileMigration) {
-  const { botFolders, modules, restore, rewrite } = options
+  const { botFolders, modules, restoreFiles, rewrite } = options
   const incoming = { ...source }
   const botsOnly = modules.includes('bots') && !modules.includes('workspacesAndSettings')
-  if (restore) {
+  if (restoreFiles) {
     if (botsOnly) {
       const homes = botHomes(target, options)
       const homeIds = new Set(homes.map((w) => w.id))
@@ -66,20 +83,35 @@ export function mergeMounts(source: State, target: State, options: ProfileMigrat
     }
     return incoming
   }
-  if (Array.isArray(source.bots)) {
-    incoming.bots = source.bots.map((bot) =>
-      isRecord(bot) && typeof bot.folder === 'string'
-        ? { ...bot, folder: botFolders.get(bot.folder) ?? bot.folder }
-        : bot
-    )
+  const known = new Set(botRecords(target).map((bot) => bot.id))
+  for (const key of botLists) {
+    const list = source[key]
+    if (!Array.isArray(list)) {
+      continue
+    }
+    incoming[key] = list.flatMap((bot) => {
+      if (!isRecord(bot) || typeof bot.id !== 'string') {
+        return [bot]
+      }
+      if (known.has(bot.id)) {
+        return []
+      }
+      known.add(bot.id)
+      return [
+        typeof bot.folder === 'string'
+          ? { ...bot, folder: botFolders.get(bot.folder) ?? bot.folder }
+          : bot
+      ]
+    })
   }
+  records(target.folderWorkspaces)
   const mounts = records(source.folderWorkspaces)
   const homes = botHomes(source, options)
   const selected = botsOnly ? homes : mounts
   const groups = records(source.projectGroups).filter(
     (g) => !botsOnly || homes.some((w) => w.projectGroupId === g.id)
   )
-  const aliases = new Map<unknown, unknown>()
+  const aliases = new Map<string, string>()
   const groupKind = (g: State) => {
     if (isRemote(g)) {
       return undefined
@@ -104,21 +136,35 @@ export function mergeMounts(source: State, target: State, options: ProfileMigrat
     const kind = groupKind(relocated)
     const match = available.find((g) => g.id === group.id || (kind && kind === groupKind(g)))
     if (match) {
+      if (typeof group.id !== 'string' || typeof match.id !== 'string') {
+        throw new Error('Invalid project group ID')
+      }
       aliases.set(group.id, match.id)
       return false
     }
     available.push(relocated)
     return true
   })
+  function remapGroup(row: State) {
+    const result = { ...row }
+    for (const key of ['projectGroupId', 'parentGroupId']) {
+      const id = row[key]
+      if (typeof id === 'string') {
+        result[key] = aliases.get(id) ?? id
+      }
+    }
+    return result
+  }
+  if (!botsOnly && Array.isArray(source.repos)) {
+    incoming.repos = source.repos.map((repo) => (isRecord(repo) ? remapGroup(repo) : repo))
+  }
   if (added.length || (!botsOnly && source.projectGroups)) {
-    incoming.projectGroups = added
+    incoming.projectGroups = added.map(remapGroup)
   } else {
     delete incoming.projectGroups
   }
   if (selected.length || (!botsOnly && source.folderWorkspaces)) {
-    incoming.folderWorkspaces = selected.map((w) =>
-      aliases.has(w.projectGroupId) ? { ...w, projectGroupId: aliases.get(w.projectGroupId) } : w
-    )
+    incoming.folderWorkspaces = selected.map(remapGroup)
   } else {
     delete incoming.folderWorkspaces
   }

@@ -14,7 +14,8 @@ import { ProfileStateDatabaseOpenError } from '../persistence/profile-state/data
 import { MigrationError } from './protocol'
 import { copySqliteFamily } from './sqlite-copy'
 import { planBotFolders, directoryExists } from './path-relocation'
-import { records } from './mounts'
+import { botRecords } from './mounts'
+import { planWorkspaceAliases, type WorkspaceAliases } from './workspace-aliases'
 import { mergeProfileState } from './profile-domains'
 import {
   importProfileStateJson,
@@ -32,7 +33,7 @@ export type ProfileMigration = {
   stage: string
   modules: MigrationModule[]
   rewrite: (value: string) => string
-  restore: boolean
+  sessionAliases: WorkspaceAliases
   restoreFiles?: string[]
   addedProfiles: string[]
 }
@@ -136,11 +137,12 @@ function stageIndex(
   files: string[],
   ids: string[]
 ) {
-  const { stage, target, modules, restore, restoreFiles } = options
+  const { stage, target, modules, restoreFiles } = options
+  const restore = !!restoreFiles
   const workspaceIndex = modules.includes('workspacesAndSettings') && (restore || !!incoming)
   const replaceProfiles = workspaceIndex && (restore || options.mode === 'overwrite')
-  const includeIndex = restore
-    ? restoreFiles?.includes(indexFile)
+  const includeIndex = restoreFiles
+    ? restoreFiles.includes(indexFile)
     : workspaceIndex || files.length > 0
   if (!includeIndex) {
     return false
@@ -218,12 +220,14 @@ function* localBots(options: ProfileMigration) {
     if (!copyDatabase(join(target, file), copy)) {
       continue
     }
-    yield* records(readCopy(copy, id).bots)
+    yield* botRecords(readCopy(copy, id))
   }
 }
 
 export function stageProfiles(options: ProfileMigration) {
-  const { source, target, stage, modules, restore } = options
+  const { source, target, stage, modules } = options
+  const restore = !!options.restoreFiles
+  const merge = !restore && options.mode === 'merge'
   const files: string[] = []
   directoryExists(join(target, 'profiles'))
   const index = readIndex(source)
@@ -242,7 +246,7 @@ export function stageProfiles(options: ProfileMigration) {
     const state = exists ? readCopy(incoming, id) : {}
     inputs.push({ id, file, state, exists })
   }
-  if (!restore && options.mode === 'merge') {
+  if (merge) {
     planBotFolders(
       options,
       localBots(options),
@@ -250,6 +254,13 @@ export function stageProfiles(options: ProfileMigration) {
     )
   }
   if (modules.every((module) => module === 'sessions')) {
+    if (merge) {
+      for (const { id, file, state } of inputs) {
+        const copy = join(stage, 'input', file)
+        const current = copyDatabase(join(target, file), copy) ? readCopy(copy, id) : {}
+        planWorkspaceAliases(state, current, options)
+      }
+    }
     return { files, includeIndex: false }
   }
   for (const { id, file, state, exists } of inputs) {

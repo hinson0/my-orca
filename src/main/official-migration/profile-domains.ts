@@ -1,6 +1,7 @@
 import type { MigrationModule } from '../../shared/official-migration'
 import { isRecord } from '../persistence/profile-state/documents/profile-state-document-validation'
-import { isRemote, location, mergeMounts, records } from './mounts'
+import { isRemote, location, mergeMounts } from './mounts'
+import { planWorkspaceAliases } from './workspace-aliases'
 import type { ProfileMigration } from './profiles'
 
 type State = Record<string, unknown>
@@ -92,29 +93,21 @@ function owner(domain: string, key: string, from: State, to: State): MigrationMo
 }
 
 function profileRewriter(source: State, target: State, options: ProfileMigration) {
-  const aliases = new Map<string, string>()
-  if (!options.restore && options.mode === 'merge') {
-    const local = new Map(records(target.repos).map((repo) => [location(repo, repo.path), repo.id]))
-    for (const repo of records(source.repos)) {
-      if (typeof repo.path !== 'string' || typeof repo.id !== 'string') {
-        continue
-      }
-      const path = isRemote(repo) ? repo.path : options.rewrite(repo.path)
-      const id = local.get(location(repo, path))
-      if (typeof id === 'string') {
-        aliases.set(repo.id, id)
-      }
-    }
-  }
+  const aliases = planWorkspaceAliases(source, target, options)
+  const keys = new Map([
+    ['sparsePresetsByRepo', aliases.repos],
+    ['retiredWorktreeNamesByRepo', aliases.repos],
+    ['folderWorkspaceDiffComments', aliases.folders]
+  ])
   function rewritePaths(value: unknown, field = '', remote = false): unknown {
     if (typeof value === 'string') {
       if (field === 'repoId' || field === 'sourceRepoIds' || field === 'repoIds') {
-        return aliases.get(value) ?? value
+        return aliases.repos.get(value) ?? value
       }
-      const index = value.indexOf('::')
-      const id = index > 0 ? aliases.get(value.slice(0, index)) : undefined
-      const mapped = id ? id + value.slice(index) : value
-      return remote ? mapped : options.rewrite(mapped)
+      if (field === 'folderWorkspaceId') {
+        return aliases.folders.get(value) ?? value
+      }
+      return aliases.rewrite(value, options.rewrite, remote)
     }
     if (Array.isArray(value)) {
       return value.map((v) => rewritePaths(v, field, remote))
@@ -123,10 +116,10 @@ function profileRewriter(source: State, target: State, options: ProfileMigration
       return value
     }
     const hosted = remote || isRemote(value)
-    const keyedByRepo = field === 'sparsePresetsByRepo' || field === 'retiredWorktreeNamesByRepo'
+    const ids = keys.get(field)
     return Object.fromEntries(
       Object.entries(value).map(([key, item]) => {
-        const mapped = keyedByRepo ? (aliases.get(key) ?? key) : rewritePaths(key, '', hosted)
+        const mapped = ids ? (ids.get(key) ?? key) : rewritePaths(key, '', hosted)
         return [mapped, rewritePaths(item, key, hosted)]
       })
     )
@@ -193,7 +186,8 @@ export function mergeProfileState(
   target: State,
   options: ProfileMigration
 ): State | null {
-  const { modules, restore, mode } = options
+  const { modules, mode } = options
+  const restore = !!options.restoreFiles
   const merging = !restore && mode === 'merge'
   const includeBots = modules.includes('bots')
   const includeWorkspaces = modules.includes('workspacesAndSettings')

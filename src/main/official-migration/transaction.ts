@@ -33,6 +33,7 @@ export function save(path: string, value: unknown) {
   writeFileDurableSync(durableWriteTempPath(path), path, JSON.stringify(value), 0o600)
 }
 
+// Overwrite keeps the pre-mode digest so existing version 2 backups still verify.
 function manifestDigest({ mode, modules, files, addedProfiles, createdAt }: Manifest) {
   return createHash('sha256')
     .update(

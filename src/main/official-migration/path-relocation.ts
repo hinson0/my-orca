@@ -1,7 +1,8 @@
 import { join, sep } from 'node:path'
 import { lstatSync, readdirSync } from 'node:fs'
 import type { MigrationRoots } from './engine'
-import { records } from './mounts'
+import { botRecords } from './mounts'
+import { workspaceAliases } from './workspace-aliases'
 import type { ProfileMigration } from './profiles'
 export function directoryExists(path: string): boolean {
   const entry = lstatSync(path, { throwIfNoEntry: false })
@@ -38,6 +39,7 @@ export function pathRelocation({ source, shared, target }: MigrationRoots) {
   return {
     botFolders,
     skippedFolders,
+    sessionAliases: workspaceAliases(),
     rewrite(value: string) {
       const separator = value.indexOf('::')
       if (separator > 0) {
@@ -66,18 +68,28 @@ export function planBotFolders(
       occupied.add(bot.folder)
     }
   }
-  const incoming = sources.flatMap((state) => records(state.bots))
+  const incoming = sources.flatMap(botRecords)
   const sharedBots = join(shared, 'bots')
-  const reserved = new Set(directoryExists(sharedBots) ? readdirSync(sharedBots) : [])
+  const reserved = new Set(
+    directoryExists(sharedBots) ? readdirSync(sharedBots).map((name) => name.toLowerCase()) : []
+  )
   for (const { folder } of incoming) {
     if (typeof folder === 'string') {
       reserved.add(folder)
     }
   }
+  const owners = new Map<string, string>()
   for (const { id, folder } of incoming) {
     if (typeof id !== 'string' || typeof folder !== 'string') {
       continue
     }
+    if (owners.has(folder)) {
+      if (owners.get(folder) !== id) {
+        throw new Error('Conflicting bot folder owners')
+      }
+      continue
+    }
+    owners.set(folder, id)
     const local = existing.get(id)
     if (
       !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(folder) ||

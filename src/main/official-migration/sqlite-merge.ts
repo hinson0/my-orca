@@ -1,5 +1,7 @@
 import { basename } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { botItemEventId, parseBotItemEventId } from '../../shared/bots/bot-items'
+import { isRecord } from '../persistence/profile-state/documents/profile-state-document-validation'
 import Database from '../sqlite/sync-database'
 import { runJournalTransaction } from '../native-chat/agent-session-journal/database/journal-database'
 import { ensureOpenChatItems } from '../bots/bot-items-open-chat-read'
@@ -71,7 +73,48 @@ function planItems(db: Database.Database) {
       ELSE number END
     FROM pending
   `)
-  return Number(db.prepare('SELECT coalesce(max(id),0) AS last FROM main.item_events').get()?.last)
+  const offset = Number(
+    db.prepare('SELECT coalesce(max(id),0) AS last FROM main.item_events').get()?.last
+  )
+  db.function('relocate_item_data', (table, json) => {
+    if (typeof json !== 'string') {
+      throw new Error('Invalid item data')
+    }
+    const data: unknown = JSON.parse(json)
+    if (!isRecord(data)) {
+      return json
+    }
+    if (table === 'item_events' && typeof data.answers === 'string') {
+      const id = parseBotItemEventId(data.answers)
+      if (id) {
+        data.answers = botItemEventId(id + offset)
+      }
+    }
+    if (table === 'bot_pr_watches') {
+      for (const key of ['ownerEventId', 'scannedEventId']) {
+        const id = data[key]
+        if (typeof id === 'number' && id > 0) {
+          data[key] = id + offset
+        }
+      }
+    }
+    return JSON.stringify(data)
+  })
+  return offset
+}
+
+// Legacy outcomes belong to a session epoch, but their numeric generation is database-local.
+function planOutcomes(db: Database.Database) {
+  db.exec(`
+    CREATE TEMP TABLE imported_generations(original INTEGER PRIMARY KEY, relocated INTEGER UNIQUE);
+    INSERT INTO imported_generations
+    SELECT s.generation, s.generation + (SELECT coalesce(max(generation), 0) FROM main.journal_outcome_generations)
+    FROM incoming.journal_outcome_generations s
+    WHERE NOT EXISTS (
+      SELECT 1 FROM main.journal_outcome_generations t
+      WHERE t.session_id = s.session_id AND t.epoch = s.epoch
+    )
+  `)
 }
 
 function groupSequence(expression: string) {
@@ -113,13 +156,29 @@ function mergeTable(db: Database.Database, table: string, eventOffset?: number) 
       itemKey = 'item_uid'
     }
   }
-  const join = itemKey ? ` JOIN imported_items i ON i.uid=s.${itemKey}` : ''
+  const outcomes = [
+    'journal_outcome_generations',
+    'journal_outcome_epochs',
+    'journal_outcomes'
+  ].includes(table)
+  let join = ''
+  if (itemKey) {
+    join = ` JOIN imported_items i ON i.uid=s.${itemKey}`
+  } else if (outcomes) {
+    join = ' JOIN imported_generations g ON g.original=s.generation'
+  }
   const fields = source
-    .filter((col) => table === 'item_events' || !auto || !col.pk)
+    .filter((col) => outcomes || table === 'item_events' || !auto || !col.pk)
     .map((col) => identifier(col.name))
   const values = fields.map((field) => {
     const column = field.slice(1, -1)
+    if (outcomes && column === 'generation') {
+      return 'g.relocated'
+    }
     if (itemKey) {
+      if (column === 'data' && (table === 'item_events' || table === 'bot_pr_watches')) {
+        return `relocate_item_data('${table}', s.data)`
+      }
       if (column === 'number') {
         return 'i.number'
       }
@@ -169,8 +228,8 @@ export function mergeDatabase(file: string, incoming: string) {
         `)
         .get(table, table)
     if (isBotItems) {
-      if (missing('item_waiting_asks')) {
-        ensureKeptWaitingAsks(db)
+      if (missing('item_waiting_asks') && !ensureKeptWaitingAsks(db)) {
+        throw new Error('Cannot create item_waiting_asks')
       }
       if (missing('open_chat_items')) {
         ensureOpenChatItems(db, true)
@@ -190,6 +249,9 @@ export function mergeDatabase(file: string, incoming: string) {
         .all()
       const eventOffset =
         isBotItems && tables.some((row) => row.name === 'items') ? planItems(db) : undefined
+      if (tables.some((row) => row.name === 'journal_outcome_generations')) {
+        planOutcomes(db)
+      }
       for (const row of tables) {
         const table = String(row.name)
         if (!metadata.has(table)) {

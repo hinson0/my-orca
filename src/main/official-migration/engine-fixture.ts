@@ -1,6 +1,7 @@
 import Database from '../sqlite/sync-database'
 import { ensureBotGroupTables } from '../runtime/orchestration/db/bot-groups/bot-group-store-db'
 import { ensurePRWatchTables } from '../github/pr-watch/pr-watch-tables'
+import { ensureOpenChatItems } from '../bots/bot-items-open-chat-read'
 import { ensureKeptWaitingAsks } from '../bots/bot-item-waiting-ask-keep'
 import { migrateBotItems } from '../bots/bot-items-schema'
 import { openWritableProfileStateDatabase } from '../persistence/profile-state/database/profile-state-database'
@@ -66,6 +67,7 @@ export function seedItem(dir: string, name: string, uid: string) {
   const db = new Database(join(dir, name))
   migrateBotItems(db)
   if (dir === source) {
+    ensureOpenChatItems(db, true)
     ensureKeptWaitingAsks(db)
     db.exec("INSERT INTO item_waiting_asks VALUES('theirs',1,1,'rules')")
   }
@@ -73,6 +75,11 @@ export function seedItem(dir: string, name: string, uid: string) {
  VALUES('${uid}',1,'b','c','{}','test','planned',1,1,1,1,1);
  INSERT INTO item_events(item_uid,kind,actor,data,action,created_at) VALUES('${uid}','made','{}','{}',1,1);
  INSERT INTO item_links VALUES('${uid}','url','${uid}',1)`)
+  if (dir === source) {
+    db.exec(`INSERT INTO item_events(item_uid,kind,actor,data,action,created_at)
+      VALUES('theirs','commented','{}','{"answers":"e1"}',2,2);
+      INSERT INTO bot_pr_watches VALUES('b','repo#1','theirs',NULL,1,'{"ownerEventId":1,"scannedEventId":2}')`)
+  }
   db.close()
 }
 

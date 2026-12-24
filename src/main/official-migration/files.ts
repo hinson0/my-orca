@@ -80,6 +80,7 @@ export function stageFiles(
 ) {
   const { source, target, shared } = roots
   const restore = restoreFiles !== undefined
+  const merge = !restore && mode === 'merge'
   const relocation = pathRelocation(roots)
   let staged
   try {
@@ -93,7 +94,7 @@ export function stageFiles(
       botFolders: relocation.botFolders,
       skippedFolders: relocation.skippedFolders,
       rewrite: restore ? (value) => value : relocation.rewrite,
-      restore,
+      sessionAliases: relocation.sessionAliases,
       restoreFiles,
       addedProfiles
     })
@@ -146,7 +147,6 @@ export function stageFiles(
     for (const path of family(name)) {
       files.add(path)
     }
-    const merge = !restore && mode === 'merge'
     const local = join(target, name)
     if (merge && name === 'ai-vault') {
       continue
@@ -156,7 +156,7 @@ export function stageFiles(
       const incoming = join(stage, 'input', name)
       if (stat) {
         copySqliteFamily(from, incoming)
-        verifyDatabase(incoming, name === 'agent-session-domain.db' ? relocation : undefined)
+        verifyDatabase(incoming, name.startsWith('agent-session-') ? relocation : undefined)
       }
       if (lstatSync(local, { throwIfNoEntry: false })) {
         copySqliteFamily(local, to)
