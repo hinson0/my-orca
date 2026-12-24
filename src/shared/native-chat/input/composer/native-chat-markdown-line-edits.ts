@@ -229,7 +229,8 @@ export function markdownKeyEdit(
   end: number,
   key: MarkdownKey,
   shift: boolean,
-  consecutiveEnter = false
+  consecutiveEnter = false,
+  continueList = shift
 ): MarkdownTextEdit | null {
   if (key === 'Backspace') {
     const shell =
@@ -260,7 +261,7 @@ export function markdownKeyEdit(
       key === 'Tab'
         ? indentCode(text, start, end, block, shift)
         : codeLineBreak(text, start, end, block)
-  } else if (start === end && (key === 'Tab' || shift)) {
+  } else if (start === end && (key === 'Tab' || (key === 'Enter' && continueList))) {
     changes = key === 'Tab' ? indentListItem(text, start, shift) : listLineBreak(text, start)
   }
   if (!changes?.length) {

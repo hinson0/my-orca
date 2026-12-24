@@ -2,6 +2,7 @@ import { getMigrationSearchEntry } from './official-migration-search'
 import { getOfficialMigrationApi } from '@/app-shell/official-migration'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { getGeneralConfirmationSearchEntries } from './general-confirmations-search'
+import { getSettingsFileSearchEntry } from './settings-file-search'
 import { getGeneralSubPageTitle } from './general-sub-pages'
 import { GENERAL_SETTING_ANCHORS, generalSetting } from './general-setting-anchors'
 import type { SettingsSearchEntry } from '../search/settings-search'
@@ -225,6 +226,7 @@ export function getGeneralUpdateSearchEntries(
 type GeneralPaneSearchOptions = GeneralUpdateSearchOptions & {
   includeProjectRuntime?: boolean
   includeDefaultWorktreeHost?: boolean
+  includeSettingsFile?: boolean
 }
 
 export function getGeneralPaneSearchEntries(
@@ -242,6 +244,9 @@ export function getGeneralPaneSearchEntries(
     ...(options.includeProjectRuntime === false ? [] : getGeneralProjectRuntimeSearchEntries()),
     ...getGeneralEditorSearchEntries(),
     ...getGeneralCliSearchEntries(),
+    ...(options.includeSettingsFile && !isWebClientLocation()
+      ? [getSettingsFileSearchEntry()]
+      : []),
     ...getGeneralUpdateSearchEntries(options),
     ...getGeneralSupportSearchEntries()
   ]
