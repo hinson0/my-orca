@@ -138,7 +138,7 @@ function stageIndex(
 ) {
   const { stage, target, modules, restore, restoreFiles } = options
   const workspaceIndex = modules.includes('workspacesAndSettings') && (restore || !!incoming)
-  const workspaces = workspaceIndex && (restore || options.mode === 'overwrite')
+  const replaceProfiles = workspaceIndex && (restore || options.mode === 'overwrite')
   const includeIndex = restore
     ? restoreFiles?.includes(indexFile)
     : workspaceIndex || files.length > 0
@@ -160,7 +160,7 @@ function stageIndex(
   const candidateIds = new Set(candidates.map((p) => p.id))
   const retained = [...existing.values()].filter(({ id }) => {
     if (candidateIds.has(id)) {
-      return !workspaces
+      return !replaceProfiles
     }
     if (restore && options.addedProfiles.includes(id) && !ids.includes(id)) {
       const dir = join(target, 'profiles', id)
@@ -170,14 +170,14 @@ function stageIndex(
   })
   const imported: OrcaProfileSummary[] = []
   for (const profile of candidates) {
-    if (
-      !workspaces &&
-      (existing.has(profile.id) || (!restore && !workspaceIndex && !staged.has(profile.id)))
-    ) {
+    const local = existing.get(profile.id)
+    if (!replaceProfiles && local) {
+      continue
+    }
+    if (!restore && !workspaceIndex && !staged.has(profile.id)) {
       continue
     }
     // Cloud linkage belongs to the local account session, never the official installation.
-    const local = existing.get(profile.id)
     if (!restore && !local) {
       options.addedProfiles.push(profile.id)
     }
@@ -188,12 +188,12 @@ function stageIndex(
   if (!restore && !imported.length) {
     return false
   }
-  const profiles = workspaces ? [...imported, ...retained] : [...retained, ...imported]
+  const profiles = replaceProfiles ? [...imported, ...retained] : [...retained, ...imported]
   if (profiles.length) {
     if (hasConflictingProfileIds(profiles)) {
       throw new Error('Conflicting Orca profile IDs')
     }
-    const preferred = workspaces
+    const preferred = replaceProfiles
       ? incoming?.activeProfileId
       : (current?.activeProfileId ?? incoming?.activeProfileId)
     const activeProfileId = profiles.find((p) => p.id === preferred)?.id ?? profiles[0].id
@@ -221,6 +221,7 @@ function* localBots(options: ProfileMigration) {
     yield* records(readCopy(copy, id).bots)
   }
 }
+
 export function stageProfiles(options: ProfileMigration) {
   const { source, target, stage, modules, restore } = options
   const files: string[] = []

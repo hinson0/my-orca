@@ -1,8 +1,7 @@
-import { mergeMounts, isRemote, records, location } from './mounts'
-import type { ProfileMigration } from './profiles'
-
 import type { MigrationModule } from '../../shared/official-migration'
 import { isRecord } from '../persistence/profile-state/documents/profile-state-document-validation'
+import { isRemote, location, mergeMounts, records } from './mounts'
+import type { ProfileMigration } from './profiles'
 
 type State = Record<string, unknown>
 const botDomains = new Set([
@@ -124,12 +123,10 @@ function profileRewriter(source: State, target: State, options: ProfileMigration
       return value
     }
     const hosted = remote || isRemote(value)
+    const keyedByRepo = field === 'sparsePresetsByRepo' || field === 'retiredWorktreeNamesByRepo'
     return Object.fromEntries(
       Object.entries(value).map(([key, item]) => {
-        const mapped =
-          field === 'sparsePresetsByRepo' || field === 'retiredWorktreeNamesByRepo'
-            ? (aliases.get(key) ?? key)
-            : rewritePaths(key, '', hosted)
+        const mapped = keyedByRepo ? (aliases.get(key) ?? key) : rewritePaths(key, '', hosted)
         return [mapped, rewritePaths(item, key, hosted)]
       })
     )
@@ -137,13 +134,14 @@ function profileRewriter(source: State, target: State, options: ProfileMigration
   return rewritePaths
 }
 
-const viewDomains = new Set(['workspaceSession', 'workspaceSessionsByHostId', 'onboarding'])
 const lists = new Set(['disabledPlugins', 'devPluginPaths', 'botOrder'])
 const maps = new Set([
   'pluginConsents',
   'worktreeMetaByIdentity',
   'worktreeLineageById',
   'workspaceLineageByChildKey',
+  'crossStoreLineageByChildKey',
+  'pairedPortForwards',
   'folderWorkspaceDiffComments',
   'botShares',
   'botOfferDrafts',
@@ -195,12 +193,12 @@ export function mergeProfileState(
   target: State,
   options: ProfileMigration
 ): State | null {
-  const { modules, restore } = options
+  const { modules, restore, mode } = options
+  const merging = !restore && mode === 'merge'
+  const includeBots = modules.includes('bots')
+  const includeWorkspaces = modules.includes('workspacesAndSettings')
   const rewritePaths = profileRewriter(source, target, options)
-  if (
-    options.mode === 'merge' &&
-    (modules.includes('bots') || modules.includes('workspacesAndSettings'))
-  ) {
+  if (mode === 'merge' && (includeBots || includeWorkspaces)) {
     target = { ...target }
     source = mergeMounts(source, target, options)
   }
@@ -210,19 +208,19 @@ export function mergeProfileState(
       const module = owner(domain, key, from, to)
       if (
         !domain &&
-        !restore &&
-        options.mode === 'merge' &&
-        modules.includes('bots') &&
+        merging &&
+        includeBots &&
         ['folderWorkspaces', 'projectGroups'].includes(key)
       ) {
         return true
       }
       return module !== null && modules.includes(module)
     }
-    if (!restore && options.mode === 'merge') {
+    if (merging) {
       const result = { ...to }
       for (const [key, value] of Object.entries(from)) {
-        if (!selected(key) || (!domain && viewDomains.has(key))) {
+        const mergeable = domain || Array.isArray(value) || maps.has(key) || botDomains.has(key)
+        if (!selected(key) || !mergeable) {
           continue
         }
         matched = true
@@ -260,10 +258,10 @@ export function mergeProfileState(
       throw new Error(`Invalid profile domain: ${domain}`)
     }
     const values = merge(domain, from, to)
-    const base = restore || modules.includes('workspacesAndSettings') ? source : target
+    const base = restore || includeWorkspaces ? source : target
     if (Object.keys(values).length || Object.hasOwn(base, domain)) {
       result[domain] = values
     }
   }
-  return !restore && options.mode === 'merge' && !matched ? null : result
+  return merging && !matched ? null : result
 }

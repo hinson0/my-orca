@@ -16,8 +16,9 @@ export function location(row: State, path: unknown) {
   if (typeof path !== 'string') {
     return undefined
   }
+  const connection = typeof row.connectionId === 'string' ? row.connectionId : undefined
   return JSON.stringify([
-    row.executionHostId ?? (row.connectionId ? `ssh:${row.connectionId}` : 'local'),
+    row.executionHostId ?? (connection ? `ssh:${connection}` : 'local'),
     normalizeRuntimePathForComparison(path)
   ])
 }

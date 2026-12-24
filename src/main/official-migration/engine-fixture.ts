@@ -10,7 +10,7 @@ import {
 } from '../persistence/profile-state/documents/profile-state-documents'
 
 import { join } from 'node:path'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { createMigration } from './engine'
 export const root = mkdtempSync(join(tmpdir(), 'official-migration-'))
@@ -54,14 +54,12 @@ export function writeIndex(dir: string, ids: string[], activeProfileId: string) 
   return index
 }
 
-export function seedSession(dir: string, name: string, id: string) {
-  const db = new Database(join(dir, name))
+export function seedSession(db: Database.Database, id: string) {
   ensurePRWatchTables(db)
   db.prepare('INSERT INTO agent_session_records(session_id,record_json) VALUES (?,?)').run(id, '{}')
   db.prepare('INSERT INTO agent_session_tabs VALUES (?,?,0)').run(id, id)
   db.exec(`INSERT INTO pr_check_events VALUES(1,'${id}','sha',1,'passed',1,1,1);
       INSERT INTO pr_event_deliveries VALUES('${id}',1,'pending',NULL)`)
-  db.close()
 }
 
 export function seedItem(dir: string, name: string, uid: string) {
@@ -85,4 +83,15 @@ export function seedGroup(dir: string, name: string, id: string) {
  INSERT INTO bot_group_posted_replies(operation_id,message_id,group_id,thread_id,after_sequence,reply_order)
  VALUES('${id}','${id}','g','t',1,1)`)
   db.close()
+}
+
+export function removeMigrationMode(backupId: string) {
+  for (const path of [
+    join(target, 'migration-receipt.json'),
+    join(target, 'migration-backups', backupId, 'manifest.json')
+  ]) {
+    const legacy = JSON.parse(readFileSync(path, 'utf8'))
+    delete legacy.mode
+    writeFileSync(path, JSON.stringify(legacy))
+  }
 }

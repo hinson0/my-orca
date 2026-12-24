@@ -22,6 +22,7 @@ import {
   writeIndex,
   seedGroup,
   seedItem,
+  removeMigrationMode,
   seedSession
 } from './engine-fixture'
 import { migrateJournalDomainSchema } from '../native-chat/agent-session-journal/database/journal-domain-migrations'
@@ -141,7 +142,10 @@ it('restores only migrated settings and files even after unrelated edits and sou
   profile(target, { settings: { theme: 'light', disabledPlugins: ['y'] } })
   migration.queueMigration(['pluginsAndMcp'], 'overwrite')
   migration.applyPending()
+  removeMigrationMode(migration.status().latestBackup!.id)
   const { receipt, latestBackup } = migration.status()
+  expect(latestBackup?.mode).toBe('overwrite')
+  expect(receipt?.mode).toBe('overwrite')
   expect(receipt?.success).toBe(true)
   expect(receipt?.signInHints).toContain('cloud')
   expect(latestBackup?.modules).toEqual(['pluginsAndMcp'])
@@ -675,8 +679,8 @@ it('merges session rows, tab positions and PR references idempotently and restor
   ]) {
     const session = new Database(join(dir, name))
     migrateJournalDomainSchema(session)
+    seedSession(session, id)
     session.close()
-    seedSession(dir, name, id)
     mkdirSync(join(dir, 'ai-vault'))
     writeFileSync(join(dir, 'ai-vault', 'index'), id)
   }
