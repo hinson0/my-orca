@@ -44,7 +44,8 @@ export function NativeChatSurface({
     find,
     menu,
     linkActionRequest,
-    closeLinkActions
+    closeLinkActions,
+    focusComposer
   } = surface
   const syntaxColorScheme = normalizeSyntaxColorScheme(appearance.colorScheme)
   const content = (
@@ -86,7 +87,7 @@ export function NativeChatSurface({
     </div>
   )
   return annotations ? (
-    <AnnotationProvider rootRef={rootRef} {...annotations}>
+    <AnnotationProvider rootRef={rootRef} focusComposer={focusComposer} {...annotations}>
       {content}
     </AnnotationProvider>
   ) : (
