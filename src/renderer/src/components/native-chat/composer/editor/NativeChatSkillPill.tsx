@@ -1,6 +1,9 @@
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react'
 import { Package } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
+import { createNativeChatFileHref } from '../../../../../../shared/native-chat/file-access/native-chat-href-routing'
+import { firstAbsoluteChatPath } from '../../../../../../shared/native-chat/input/composer/native-chat-picker-items'
+import { useNativeChatFileOpen } from '../../links/actions/native-chat-link-click-context'
 import { NativeChatPromptPill } from './NativeChatPromptPill'
 
 function titleWords(name: string): string {
@@ -23,19 +26,41 @@ export function skillLabel(token: string): string {
 
 export function NativeChatSkillPill({ node, selected }: NodeViewProps): React.JSX.Element {
   const t = useTranslate()
+  const fileOpen = useNativeChatFileOpen()
   const token = String(node.attrs.token)
   const label = skillLabel(token)
+  const filePath = firstAbsoluteChatPath([node.attrs.filePath, node.attrs.path])
+  const openTarget = fileOpen && filePath ? { fileOpen, filePath } : null
+  const pill = (
+    <NativeChatPromptPill
+      icon={Package}
+      label={label}
+      spokenLabel={t('components.native-chat.composer.skillPillLabel', 'Skill: {{name}}', {
+        name: label
+      })}
+      selected={selected}
+      title={openTarget?.filePath}
+      data-native-chat-skill={token}
+    />
+  )
   return (
     <NodeViewWrapper as="span" className="inline" contentEditable={false}>
-      <NativeChatPromptPill
-        icon={Package}
-        label={label}
-        spokenLabel={t('components.native-chat.composer.skillPillLabel', 'Skill: {{name}}', {
-          name: label
-        })}
-        selected={selected}
-        data-native-chat-skill={token}
-      />
+      {openTarget ? (
+        <button
+          type="button"
+          className="inline max-w-full cursor-pointer text-left"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            openTarget.fileOpen.open(createNativeChatFileHref(openTarget.filePath, 'literal'), {
+              destination: 'editor'
+            })
+          }}
+        >
+          {pill}
+        </button>
+      ) : (
+        pill
+      )}
     </NodeViewWrapper>
   )
 }

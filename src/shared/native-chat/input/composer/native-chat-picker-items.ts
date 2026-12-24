@@ -11,6 +11,7 @@ import {
 } from './native-chat-picker-skill-selection'
 import { getMatchRank } from './native-chat-picker-match-rank'
 import { toComposedSearchQuery } from '../../../quick-open/quick-open-path-search'
+import { isAbsoluteChatPath } from '../../attachments/native-chat-text-attachment-references'
 
 export type NativeChatPickerItem =
   | {
@@ -51,6 +52,27 @@ export type NativeChatSkillDiscoverySnapshot = {
   status: 'idle' | 'loading' | 'ready' | 'error'
   skills: readonly DiscoveredSkill[]
   errorKind?: 'unavailable' | 'timeout' | 'host' | 'unknown'
+}
+
+/** Return the first trimmed absolute chat path in input order, or undefined. */
+export function firstAbsoluteChatPath(candidates: readonly unknown[]): string | undefined {
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string') {
+      continue
+    }
+    const trimmed = candidate.trim()
+    if (trimmed && isAbsoluteChatPath(trimmed)) {
+      return trimmed
+    }
+  }
+  return undefined
+}
+
+/** Prefer absolute `item.path`, then first absolute `sources` entry (input order assumed priority-sorted). */
+export function resolveNativeChatSkillFilePath(
+  item: Pick<Extract<NativeChatPickerItem, { kind: 'skill' }>, 'path' | 'sources'>
+): string | undefined {
+  return firstAbsoluteChatPath([item.path, ...item.sources.map((source) => source.skillFilePath)])
 }
 
 /** Only unclassify namesake commands a scanned skill can replace. Never override host-owned dispatch (/compact).

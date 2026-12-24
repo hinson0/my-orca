@@ -6,6 +6,8 @@ import { expect, it } from 'vitest'
 import { createNativeChatPromptInput } from './native-chat-prompt-input-adapter'
 import { createPromptTextPositionTracking } from './native-chat-prompt-text-position'
 import { nativeChatPromptExtensions } from './native-chat-prompt-extensions'
+import { promptSkillRefs } from './native-chat-prompt-document'
+import { openingPromptContent } from './native-chat-prompt-document-text'
 
 function promptInput(editor: Editor) {
   return createNativeChatPromptInput({
@@ -62,4 +64,42 @@ it('replaces only the empty shell when staging a paste and restores it on undo',
   editor.commands.undo()
   expect(input.value).toBe('a\n```ts\n\n```\nb')
   expect(input.selectionStart).toBe(8)
+})
+
+it('keeps discovered filePath on the skill pill across reload without leaking it into promptSkillRefs', ({
+  onTestFinished
+}) => {
+  const editor = new Editor({ extensions: nativeChatPromptExtensions() })
+  onTestFinished(() => editor.destroy())
+  const input = promptInput(editor)
+  const globalSkillPath = '/Users/alice/.agents/skills/my-interview/SKILL.md'
+  input.insertSkill!(0, 0, '/my-interview', { filePath: globalSkillPath })
+
+  const saved = editor.getJSON()
+  expect(promptSkillRefs(saved)).toEqual([])
+
+  const reloaded = new Editor({
+    extensions: nativeChatPromptExtensions(),
+    content: openingPromptContent(saved, input.value)
+  })
+  onTestFinished(() => reloaded.destroy())
+  const node = reloaded.state.doc.child(0).firstChild
+  expect(node?.type.name).toBe('nativeChatSkill')
+  expect(node?.attrs.path).toBe('')
+  expect(node?.attrs.filePath).toBe(globalSkillPath)
+  expect(promptSkillRefs(reloaded.getJSON())).toEqual([])
+})
+
+it('preserves agent-reported path in promptSkillRefs distinctly from filePath', ({
+  onTestFinished
+}) => {
+  const editor = new Editor({ extensions: nativeChatPromptExtensions() })
+  onTestFinished(() => editor.destroy())
+  const input = promptInput(editor)
+  const reportedPath = '/reported/.claude/skills/foo/SKILL.md'
+  const openedFilePath = '/workspace/.agents/skills/foo/SKILL.md'
+  input.insertSkill!(0, 0, '/foo', { path: reportedPath, filePath: openedFilePath })
+
+  expect(promptSkillRefs(editor.getJSON())).toEqual([{ name: 'foo', path: reportedPath }])
+  expect(editor.state.doc.child(0).firstChild?.attrs.filePath).toBe(openedFilePath)
 })
