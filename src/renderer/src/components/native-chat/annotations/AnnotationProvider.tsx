@@ -102,10 +102,9 @@ export function AnnotationProvider({
   }, [])
   useLayoutEffect(() => {
     return () => {
-      pendingComposerFocusRef.current = false
-      setRequest(null)
+      close()
     }
-  }, [scopeKey, isVisible])
+  }, [close, scopeKey, isVisible])
   useLayoutEffect(() => {
     // Run after AnnotationBubble and its Radix FocusScope unmount so focus restore cannot race.
     if (request !== null || !pendingComposerFocusRef.current) {
