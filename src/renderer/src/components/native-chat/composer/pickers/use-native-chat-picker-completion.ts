@@ -107,13 +107,10 @@ export function useNativeChatPickerCompletion(args: {
       const result = applyPickerSuggestion(text, at, item)
       const from = result.caret - result.insertedToken.length - 1
       if (item.kind === 'skill' && textareaRef.current?.insertSkill) {
-        textareaRef.current.insertSkill(
-          from,
-          result.replacedEnd,
-          result.insertedToken,
-          item.path,
-          resolveNativeChatSkillFilePath(item)
-        )
+        textareaRef.current.insertSkill(from, result.replacedEnd, result.insertedToken, {
+          path: item.path,
+          filePath: resolveNativeChatSkillFilePath(item)
+        })
       }
       commitCompletion({
         textareaRef,

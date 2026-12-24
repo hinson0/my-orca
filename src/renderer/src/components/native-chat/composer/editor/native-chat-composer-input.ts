@@ -28,6 +28,13 @@ export type AttachmentInsertion = {
   image: (id: string) => boolean
 }
 
+export type NativeChatSkillInsertOptions = {
+  /** Agent-reported skill selection path; only this field enters AgentJournalSkillRef. */
+  path?: string
+  /** SKILL.md path opened on click; never sent as AgentJournalSkillRef. */
+  filePath?: string
+}
+
 /** Text coordinates keep transport, attachments, and picker logic independent of the editor. */
 export type NativeChatComposerInput = Pick<
   HTMLTextAreaElement,
@@ -47,7 +54,12 @@ export type NativeChatComposerInput = Pick<
   scrollCaretIntoView?: () => void
   clearValueAndResetUndoHistory?: () => void
   insertText?: (text: string) => void
-  insertSkill?: (from: number, to: number, token: string, path?: string, filePath?: string) => void
+  insertSkill?: (
+    from: number,
+    to: number,
+    token: string,
+    options?: NativeChatSkillInsertOptions
+  ) => void
   /** Replaces `from`..`to` with `lead`, a picked mention's token and a space, a bot's token as its
    *  pill; an agent goes in as its own pill, whose text is the token. */
   insertMention?: (

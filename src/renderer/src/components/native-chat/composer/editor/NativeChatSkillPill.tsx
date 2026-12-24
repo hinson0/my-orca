@@ -1,8 +1,8 @@
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react'
 import { Package } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
-import { isAbsoluteChatPath } from '../../../../../../shared/native-chat/attachments/native-chat-text-attachment-references'
 import { createNativeChatFileHref } from '../../../../../../shared/native-chat/file-access/native-chat-href-routing'
+import { firstAbsoluteChatPath } from '../../../../../../shared/native-chat/input/composer/native-chat-picker-items'
 import { useNativeChatFileOpen } from '../../links/actions/native-chat-link-click-context'
 import { NativeChatPromptPill } from './NativeChatPromptPill'
 
@@ -24,22 +24,13 @@ export function skillLabel(token: string): string {
     : titleWords(name)
 }
 
-export function resolveSkillPillOpenPath(attrs: Readonly<Record<string, unknown>>): string | null {
-  const filePath = typeof attrs.filePath === 'string' ? attrs.filePath.trim() : ''
-  if (filePath && isAbsoluteChatPath(filePath)) {
-    return filePath
-  }
-  const path = typeof attrs.path === 'string' ? attrs.path.trim() : ''
-  return path && isAbsoluteChatPath(path) ? path : null
-}
-
 export function NativeChatSkillPill({ node, selected }: NodeViewProps): React.JSX.Element {
   const t = useTranslate()
   const fileOpen = useNativeChatFileOpen()
   const token = String(node.attrs.token)
   const label = skillLabel(token)
-  const filePath = resolveSkillPillOpenPath(node.attrs)
-  const canOpen = Boolean(fileOpen && filePath)
+  const filePath = firstAbsoluteChatPath([node.attrs.filePath, node.attrs.path])
+  const openTarget = fileOpen && filePath ? { fileOpen, filePath } : null
   const pill = (
     <NativeChatPromptPill
       icon={Package}
@@ -48,19 +39,19 @@ export function NativeChatSkillPill({ node, selected }: NodeViewProps): React.JS
         name: label
       })}
       selected={selected}
-      title={canOpen ? (filePath ?? undefined) : undefined}
+      title={openTarget?.filePath}
       data-native-chat-skill={token}
     />
   )
   return (
     <NodeViewWrapper as="span" className="inline" contentEditable={false}>
-      {canOpen && fileOpen && filePath ? (
+      {openTarget ? (
         <button
           type="button"
           className="inline max-w-full cursor-pointer text-left"
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
-            fileOpen.open(createNativeChatFileHref(filePath, 'literal'), {
+            openTarget.fileOpen.open(createNativeChatFileHref(openTarget.filePath, 'literal'), {
               destination: 'editor'
             })
           }}

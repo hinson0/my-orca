@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { DiscoveredSkill } from '../../../skills/discovery/skills'
 import {
   buildNativeChatPickerItems,
+  firstAbsoluteChatPath,
   preferredNativeChatPickerIndex,
   resolveNativeChatSkillFilePath
 } from './native-chat-picker-items'
@@ -93,8 +94,24 @@ describe('resolveNativeChatSkillFilePath', () => {
     ).toBe('\\\\server\\share\\demo\\SKILL.md')
   })
 
-  it('returns undefined when neither path nor sources carry a file path', () => {
+  it('skips non-absolute or blank entries before picking the first absolute path', () => {
+    expect(
+      resolveNativeChatSkillFilePath({
+        path: 'relative-alias',
+        sources: [
+          { sourceKind: 'repo', skillFilePath: '  ' },
+          { sourceKind: 'repo', skillFilePath: 'relative/SKILL.md' },
+          { sourceKind: 'home', skillFilePath: '/Users/me/.agents/skills/demo/SKILL.md' }
+        ]
+      })
+    ).toBe('/Users/me/.agents/skills/demo/SKILL.md')
+    expect(firstAbsoluteChatPath(['relative/SKILL.md', '/abs/SKILL.md'])).toBe('/abs/SKILL.md')
+    expect(firstAbsoluteChatPath([undefined, '', 'relative/SKILL.md'])).toBeUndefined()
+  })
+
+  it('returns undefined when neither path nor sources carry an absolute file path', () => {
     expect(resolveNativeChatSkillFilePath({ path: undefined, sources: [] })).toBeUndefined()
     expect(resolveNativeChatSkillFilePath({ path: '   ', sources: [] })).toBeUndefined()
+    expect(resolveNativeChatSkillFilePath({ path: 'relative-alias', sources: [] })).toBeUndefined()
   })
 })

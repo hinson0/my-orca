@@ -30,6 +30,14 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import type { AgentJournalSkillRef } from '../../../../../../shared/agent-session/journal/agent-session-journal-types'
 import { parseAgentSessionInteractionCommand } from '../../../../../../shared/agent-session/options/permissions/agent-session-interaction-mode'
 
+export type NativeChatSkillAttrs = {
+  token: string
+  /** Agent-reported skill selection path; only this field enters AgentJournalSkillRef. */
+  path: string
+  /** SKILL.md path opened on click; never sent as AgentJournalSkillRef. */
+  filePath: string
+}
+
 export const NativeChatSkill = Node.create({
   name: SKILL_NODE,
   group: 'inline',
@@ -37,8 +45,6 @@ export const NativeChatSkill = Node.create({
   atom: true,
   selectable: true,
   addNodeView: () => ReactNodeViewRenderer(NativeChatSkillPill),
-  // `path`: the file the agent selects the skill by, when it reported one; the text stays the token.
-  // `filePath`: local/discovered SKILL.md path opened on click; never sent as AgentJournalSkillRef.
   addAttributes: () => ({
     token: { default: '' },
     path: { default: '' },

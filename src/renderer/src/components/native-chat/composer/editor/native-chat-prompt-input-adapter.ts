@@ -22,7 +22,8 @@ import {
   pastePromptContent,
   promptText,
   promptTextOffset,
-  promptTextPosition
+  promptTextPosition,
+  type NativeChatSkillAttrs
 } from './native-chat-prompt-document'
 import { openingPromptContent, promptTextContent } from './native-chat-prompt-document-text'
 import {
@@ -227,17 +228,19 @@ export function createNativeChatPromptInput({
     }),
     applyTextEdit: (edit) =>
       isNativeChatComposerEditorDisposed(editor) ? false : applyPromptTextChanges(editor, edit),
-    insertSkill: whenLive((from, to, token, path, filePath) => {
+    insertSkill: whenLive((from, to, token, options) => {
       const { doc } = editor.state
       const range = { from: promptTextPosition(doc, from), to: promptTextPosition(doc, to) }
+      const attrs: NativeChatSkillAttrs = {
+        token,
+        path: options?.path ?? '',
+        filePath: options?.filePath ?? ''
+      }
       editor.view.dispatch(closeHistory(editor.state.tr))
       editor
         .chain()
         .insertContentAt(range, [
-          {
-            type: 'nativeChatSkill',
-            attrs: { token, path: path ?? '', filePath: filePath ?? '' }
-          },
+          { type: 'nativeChatSkill', attrs },
           { type: 'text', text: ' ' }
         ])
         .run()

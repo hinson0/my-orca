@@ -8,7 +8,6 @@ import { createPromptTextPositionTracking } from './native-chat-prompt-text-posi
 import { nativeChatPromptExtensions } from './native-chat-prompt-extensions'
 import { promptSkillRefs } from './native-chat-prompt-document'
 import { openingPromptContent } from './native-chat-prompt-document-text'
-import { resolveSkillPillOpenPath } from './NativeChatSkillPill'
 
 function promptInput(editor: Editor) {
   return createNativeChatPromptInput({
@@ -74,7 +73,7 @@ it('keeps discovered filePath on the skill pill across reload without leaking it
   onTestFinished(() => editor.destroy())
   const input = promptInput(editor)
   const globalSkillPath = '/Users/alice/.agents/skills/my-interview/SKILL.md'
-  input.insertSkill!(0, 0, '/my-interview', undefined, globalSkillPath)
+  input.insertSkill!(0, 0, '/my-interview', { filePath: globalSkillPath })
 
   const saved = editor.getJSON()
   expect(promptSkillRefs(saved)).toEqual([])
@@ -91,41 +90,16 @@ it('keeps discovered filePath on the skill pill across reload without leaking it
   expect(promptSkillRefs(reloaded.getJSON())).toEqual([])
 })
 
-it('preserves agent-reported path in promptSkillRefs alongside filePath', ({ onTestFinished }) => {
+it('preserves agent-reported path in promptSkillRefs distinctly from filePath', ({
+  onTestFinished
+}) => {
   const editor = new Editor({ extensions: nativeChatPromptExtensions() })
   onTestFinished(() => editor.destroy())
   const input = promptInput(editor)
-  const repoSkillPath = '/repo/.claude/skills/foo/SKILL.md'
-  input.insertSkill!(0, 0, '/foo', repoSkillPath, repoSkillPath)
+  const reportedPath = '/reported/.claude/skills/foo/SKILL.md'
+  const openedFilePath = '/workspace/.agents/skills/foo/SKILL.md'
+  input.insertSkill!(0, 0, '/foo', { path: reportedPath, filePath: openedFilePath })
 
-  expect(promptSkillRefs(editor.getJSON())).toEqual([{ name: 'foo', path: repoSkillPath }])
-})
-
-it('resolves openable skill pill paths preferring filePath over path across POSIX and Windows', () => {
-  expect(
-    resolveSkillPillOpenPath({
-      filePath: '/workspace/.agents/skills/demo/SKILL.md',
-      path: '/global/.agents/skills/demo/SKILL.md'
-    })
-  ).toBe('/workspace/.agents/skills/demo/SKILL.md')
-  expect(
-    resolveSkillPillOpenPath({
-      filePath: '',
-      path: '/Users/alice/.claude/skills/review/SKILL.md'
-    })
-  ).toBe('/Users/alice/.claude/skills/review/SKILL.md')
-  expect(
-    resolveSkillPillOpenPath({
-      filePath: 'C:\\Users\\alice\\.agents\\skills\\demo\\SKILL.md',
-      path: ''
-    })
-  ).toBe('C:\\Users\\alice\\.agents\\skills\\demo\\SKILL.md')
-  expect(
-    resolveSkillPillOpenPath({
-      filePath: '\\\\server\\share\\skills\\demo\\SKILL.md',
-      path: ''
-    })
-  ).toBe('\\\\server\\share\\skills\\demo\\SKILL.md')
-  expect(resolveSkillPillOpenPath({ filePath: 'relative/SKILL.md', path: '' })).toBeNull()
-  expect(resolveSkillPillOpenPath({ filePath: '  ', path: '' })).toBeNull()
+  expect(promptSkillRefs(editor.getJSON())).toEqual([{ name: 'foo', path: reportedPath }])
+  expect(editor.state.doc.child(0).firstChild?.attrs.filePath).toBe(openedFilePath)
 })

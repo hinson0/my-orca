@@ -305,7 +305,7 @@ describe('queued edit draft disposal lifecycle', () => {
       staleInput.select()
       staleInput.setSelectionRange(0, 1)
       staleInput.insertText!('abc')
-      staleInput.insertSkill!(0, 0, '/skill', '/path')
+      staleInput.insertSkill!(0, 0, '/skill', { path: '/path' })
       staleInput.insertMention!(0, 0, '@file')
       staleInput.insertFileReferences!(['foo.ts'])
       staleInput.insertAgentReferences!([
