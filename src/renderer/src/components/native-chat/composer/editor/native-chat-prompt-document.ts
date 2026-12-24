@@ -38,7 +38,12 @@ export const NativeChatSkill = Node.create({
   selectable: true,
   addNodeView: () => ReactNodeViewRenderer(NativeChatSkillPill),
   // `path`: the file the agent selects the skill by, when it reported one; the text stays the token.
-  addAttributes: () => ({ token: { default: '' }, path: { default: '' } }),
+  // `filePath`: local/discovered SKILL.md path opened on click; never sent as AgentJournalSkillRef.
+  addAttributes: () => ({
+    token: { default: '' },
+    path: { default: '' },
+    filePath: { default: '' }
+  }),
   renderText: ({ node }) => node.attrs.token,
   renderHTML: ({ node }) => [
     'span',

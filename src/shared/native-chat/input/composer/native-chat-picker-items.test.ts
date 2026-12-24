@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { DiscoveredSkill } from '../../../skills/discovery/skills'
 import {
   buildNativeChatPickerItems,
-  preferredNativeChatPickerIndex
+  preferredNativeChatPickerIndex,
+  resolveNativeChatSkillFilePath
 } from './native-chat-picker-items'
 
 function skill(name: string, folder: string, description: string | null = null): DiscoveredSkill {
@@ -53,5 +54,47 @@ describe('buildNativeChatPickerItems', () => {
     const decomposed = '한글'.normalize('NFD')
     const items = buildNativeChatPickerItems([{ name: decomposed }], [], '한글', '/')
     expect(items.map((item) => item.token)).toEqual([`/${decomposed}`])
+  })
+})
+
+describe('resolveNativeChatSkillFilePath', () => {
+  it('prefers agent-reported absolute path over discovered sources', () => {
+    expect(
+      resolveNativeChatSkillFilePath({
+        path: '/reported/SKILL.md',
+        sources: [{ sourceKind: 'repo', skillFilePath: '/repo/.agents/skills/demo/SKILL.md' }]
+      })
+    ).toBe('/reported/SKILL.md')
+  })
+
+  it('falls back to the highest-priority absolute discovered source across POSIX and Windows', () => {
+    expect(
+      resolveNativeChatSkillFilePath({
+        path: undefined,
+        sources: [
+          { sourceKind: 'repo', skillFilePath: '/repo/.agents/skills/demo/SKILL.md' },
+          { sourceKind: 'home', skillFilePath: '/Users/me/.agents/skills/demo/SKILL.md' }
+        ]
+      })
+    ).toBe('/repo/.agents/skills/demo/SKILL.md')
+    expect(
+      resolveNativeChatSkillFilePath({
+        path: 'relative-alias',
+        sources: [
+          { sourceKind: 'home', skillFilePath: 'C:\\Users\\me\\.agents\\skills\\demo\\SKILL.md' }
+        ]
+      })
+    ).toBe('C:\\Users\\me\\.agents\\skills\\demo\\SKILL.md')
+    expect(
+      resolveNativeChatSkillFilePath({
+        path: undefined,
+        sources: [{ sourceKind: 'home', skillFilePath: '\\\\server\\share\\demo\\SKILL.md' }]
+      })
+    ).toBe('\\\\server\\share\\demo\\SKILL.md')
+  })
+
+  it('returns undefined when neither path nor sources carry a file path', () => {
+    expect(resolveNativeChatSkillFilePath({ path: undefined, sources: [] })).toBeUndefined()
+    expect(resolveNativeChatSkillFilePath({ path: '   ', sources: [] })).toBeUndefined()
   })
 })

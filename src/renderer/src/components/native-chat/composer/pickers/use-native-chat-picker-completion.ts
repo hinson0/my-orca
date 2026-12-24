@@ -1,7 +1,10 @@
 import { useCallback, type Dispatch, type RefObject, type SetStateAction } from 'react'
 import type { AgentType } from '../../../../../../shared/agent-status/contracts/agent-status-types'
 import type { ComposerAutocomplete } from '../../../../../../shared/native-chat/input/composer/native-chat-composer-autocomplete'
-import type { NativeChatPickerItem } from '../../../../../../shared/native-chat/input/composer/native-chat-picker-items'
+import {
+  resolveNativeChatSkillFilePath,
+  type NativeChatPickerItem
+} from '../../../../../../shared/native-chat/input/composer/native-chat-picker-items'
 import { applyPickerSuggestion } from '../../../../../../shared/native-chat/input/composer/native-chat-picker-triggers'
 import {
   isNativeChatCommandPosition,
@@ -104,7 +107,13 @@ export function useNativeChatPickerCompletion(args: {
       const result = applyPickerSuggestion(text, at, item)
       const from = result.caret - result.insertedToken.length - 1
       if (item.kind === 'skill' && textareaRef.current?.insertSkill) {
-        textareaRef.current.insertSkill(from, result.replacedEnd, result.insertedToken, item.path)
+        textareaRef.current.insertSkill(
+          from,
+          result.replacedEnd,
+          result.insertedToken,
+          item.path,
+          resolveNativeChatSkillFilePath(item)
+        )
       }
       commitCompletion({
         textareaRef,
