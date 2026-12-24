@@ -3,7 +3,11 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '../../shared/app-lifecycle/identity/product-identity'
-import type { MigrationModule, MigrationReceipt } from '../../shared/official-migration'
+import type {
+  MigrationMode,
+  MigrationModule,
+  MigrationReceipt
+} from '../../shared/official-migration'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import {
   currentWorkerEntryLayout,
@@ -81,7 +85,8 @@ export function officialMigration() {
     status: () => run({ method: 'status' }),
     readReceipt: async () =>
       unsavedReceipt ?? ((await hasFile(RECEIPT_FILE)) ? run({ method: 'readReceipt' }) : null),
-    queueMigration: (modules: MigrationModule[]) => run({ method: 'queueMigration', modules }),
+    queueMigration: (modules: MigrationModule[], mode?: MigrationMode) =>
+      run({ method: 'queueMigration', modules, mode }),
     queueRestore: (backupId: string) => run({ method: 'queueRestore', backupId }),
     cancelPending: () => run({ method: 'cancelPending' }),
     clearReceipt: async () => {

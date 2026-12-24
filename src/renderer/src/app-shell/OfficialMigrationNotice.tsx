@@ -27,7 +27,11 @@ export function OfficialMigrationNotice(): null {
       }
       const restore = receipt.action === 'restore'
       const names = migrationModuleNames(t)
-      const description = receipt.modules.map((key) => names[key]).join(' · ')
+      const mode =
+        receipt.mode === 'merge'
+          ? t('migration.merge', 'Merge into MyOrca')
+          : t('migration.overwrite', 'Overwrite MyOrca')
+      const description = [mode, ...receipt.modules.map((key) => names[key])].join(' · ')
       if (restore && receipt.success && !receipt.signInHints.length) {
         toast.success(t('migration.restored', 'Backup restored'), { description })
         await api.clearReceipt()

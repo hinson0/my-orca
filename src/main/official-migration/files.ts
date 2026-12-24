@@ -1,22 +1,12 @@
-import {
-  symlinkSync,
-  readlinkSync,
-  realpathSync,
-  copyFileSync,
-  cpSync,
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  writeFileSync
-} from 'node:fs'
-import { basename, dirname, resolve, join, sep } from 'node:path'
-import type { MigrationModule } from '../../shared/official-migration'
+import { cpSync, lstatSync, readdirSync, writeFileSync, existsSync } from 'node:fs'
+import { dirname, join, sep } from 'node:path'
+import { copyOfficial } from './copy-official'
+import { pathRelocation } from './path-relocation'
+import type { MigrationMode, MigrationModule } from '../../shared/official-migration'
 import { profileStateDatabaseFiles } from '../persistence/profile-state/database/profile-state-storage-classification'
 import { indexFile, stageProfiles } from './profiles'
 import { MigrationError, migrationProblem } from './protocol'
-import { parseAgentSessionAttachmentStorePath } from '../native-chat/agent-session-attachments/agent-session-attachment-references'
+import { mergeDatabase } from './sqlite-merge'
 import { copySqliteFamily, verifyDatabase } from './sqlite-copy'
 import type { MigrationRoots } from './engine'
 
@@ -52,8 +42,6 @@ const rootsByModule: Record<MigrationModule, string[]> = {
 }
 const recovery = /^agent-session-recovery[\w.-]*\.json$/
 const database = /\.(?:db|sqlite|sqlite3)$/i
-const excluded =
-  /^(?:Singleton.*|.*\.(?:sock|lock|tmp|enc|sealed)|daemon|daemon-host|provider-processes|Cache|Code Cache|GPUCache|Dawn.*|Graphite.*|Crashpad|logs|orca-secret-protection\.json|browser-passwords|browser-session-cookies|Cookies(?:-journal)?|Local State|bot-tool-credentials|antigravity-oauth-token.*|mcp_oauth_tokens\.json)$/i
 const profileFile =
   /^profiles[/\\][a-zA-Z0-9][a-zA-Z0-9_-]{0,127}[/\\]profile-state\.db(?:-wal|-shm|-journal|\.authority)?$/
 
@@ -82,108 +70,11 @@ export function allowedFile(file: string, modules: MigrationModule[]) {
   )
 }
 
-function pathRelocation({ source, shared, target }: MigrationRoots) {
-  const prefixes = [
-    [join(shared, 'bots'), join(target, 'bots')],
-    [join(shared, 'threads'), join(target, 'threads')],
-    [source, target]
-  ]
-  function rewrite(value: string) {
-    for (const [oldPath, newPath] of prefixes) {
-      if (value === oldPath || value.startsWith(oldPath + sep)) {
-        return newPath + value.slice(oldPath.length)
-      }
-    }
-    return value
-  }
-  return {
-    rewrite,
-    sources: [source, shared].map((path) => JSON.stringify(path).slice(1, -1))
-  }
-}
-
-function copyOfficial(
-  from: string,
-  to: string,
-  relocation: ReturnType<typeof pathRelocation>,
-  config: boolean,
-  top = from
-) {
-  const { rewrite } = relocation
-  const stat = lstatSync(from)
-  const name = basename(from)
-  if (basename(top) === 'agent-session-attachments' && !stat.isDirectory()) {
-    if (stat.isFile() && parseAgentSessionAttachmentStorePath(top, from)) {
-      copyFileSync(from, to)
-    }
-    return
-  }
-  if (excluded.test(name) || /\.(db|sqlite|sqlite3)-(wal|shm|journal)$/i.test(name)) {
-    return
-  }
-  if (stat.isSymbolicLink()) {
-    const link = resolve(dirname(from), readlinkSync(from))
-    if (link.startsWith(top + sep)) {
-      symlinkSync(rewrite(link), to, process.platform === 'win32' ? 'junction' : undefined)
-    } else if (basename(top) === 'bot-linked-skills' && existsSync(link)) {
-      const external = realpathSync(link)
-      if (external === rewrite(external) && !external.split(sep).includes('.orca')) {
-        symlinkSync(external, to, process.platform === 'win32' ? 'junction' : 'dir')
-      }
-    }
-  } else if (stat.isDirectory()) {
-    mkdirSync(to, { mode: 0o700 })
-    for (const child of readdirSync(from)) {
-      copyOfficial(join(from, child), join(to, child), relocation, config, top)
-    }
-  } else if (stat.isFile()) {
-    if (database.test(name)) {
-      copySqliteFamily(from, to)
-      verifyDatabase(
-        to,
-        from === top && name === 'agent-session-domain.db' ? relocation : undefined
-      )
-      return
-    }
-    if (config && name.endsWith('.json')) {
-      const text = readFileSync(from, 'utf8')
-      let changed = false
-      try {
-        const parsed = JSON.parse(text, (_, value) => {
-          if (typeof value !== 'string') {
-            return value
-          }
-          const next = rewrite(value)
-          changed ||= next !== value
-          return next
-        })
-        if (changed) {
-          writeFileSync(to, JSON.stringify(parsed), { mode: 0o600 })
-          return
-        }
-      } catch (error) {
-        if (!(error instanceof SyntaxError)) {
-          throw error
-        }
-        if (['bots', 'threads'].includes(basename(top))) {
-          console.warn('[migration] Preserving non-JSON user file without path changes', name)
-        } else {
-          throw new MigrationError(
-            { reason: 'invalid', detail: name },
-            'Invalid migration configuration',
-            { cause: error }
-          )
-        }
-      }
-    }
-    copyFileSync(from, to)
-  }
-}
-
 export function stageFiles(
   roots: MigrationRoots,
   stage: string,
   modules: MigrationModule[],
+  mode: MigrationMode,
   restoreFiles?: string[],
   addedProfiles: string[] = []
 ) {
@@ -197,6 +88,10 @@ export function stageFiles(
       target,
       stage,
       modules,
+      mode,
+      shared,
+      botFolders: relocation.botFolders,
+      skippedFolders: relocation.skippedFolders,
       rewrite: restore ? (value) => value : relocation.rewrite,
       restore,
       restoreFiles,
@@ -250,6 +145,32 @@ export function stageFiles(
     for (const path of family(name)) {
       files.add(path)
     }
+    const merge = !restore && mode === 'merge'
+    const local = join(target, name)
+    if (merge && name === 'ai-vault') {
+      continue
+    }
+    if (merge && database.test(name)) {
+      const incoming = join(stage, 'input', name)
+      if (stat) {
+        copySqliteFamily(from, incoming)
+        verifyDatabase(incoming, name === 'agent-session-domain.db' ? relocation : undefined)
+      }
+      if (lstatSync(local, { throwIfNoEntry: false })) {
+        copySqliteFamily(local, to)
+        verifyDatabase(to)
+        if (stat) {
+          mergeDatabase(to, incoming)
+          verifyDatabase(to)
+        }
+      } else if (stat) {
+        copySqliteFamily(incoming, to)
+      }
+      continue
+    }
+    if (merge && lstatSync(local, { throwIfNoEntry: false })) {
+      cpSync(local, to, { recursive: true, verbatimSymlinks: true })
+    }
     if (!stat) {
       continue
     }
@@ -269,7 +190,8 @@ export function stageFiles(
         home ||
           name === 'bot-look-around.json' ||
           name === 'mcp-servers' ||
-          name === 'skill-installs'
+          name === 'skill-installs',
+        merge
       )
     } else if (database.test(name)) {
       copySqliteFamily(from, to)

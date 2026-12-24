@@ -40,7 +40,7 @@ function execute({ roots, request }: MigrationJob) {
   })
   switch (request.method) {
     case 'queueMigration':
-      return migration.queueMigration(request.modules)
+      return migration.queueMigration(request.modules, request.mode)
     case 'queueRestore':
       return migration.queueRestore(request.backupId)
     case 'applyPending':

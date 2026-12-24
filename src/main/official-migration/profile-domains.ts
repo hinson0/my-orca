@@ -1,13 +1,10 @@
+import { mergeMounts } from './mounts'
+import type { ProfileMigration } from './profiles'
+import { normalize } from 'node:path'
 import type { MigrationModule } from '../../shared/official-migration'
 import { isRecord } from '../persistence/profile-state/documents/profile-state-document-validation'
 
 type State = Record<string, unknown>
-type MergeOptions = {
-  modules: MigrationModule[]
-  rewrite: (value: string) => string
-  restore: boolean
-}
-
 const botDomains = new Set([
   'bots',
   'botsNewerAgents',
@@ -95,7 +92,7 @@ function owner(domain: string, key: string, from: State, to: State): MigrationMo
   return 'workspacesAndSettings'
 }
 
-function rewritePaths(value: unknown, rewrite: MergeOptions['rewrite']): unknown {
+function rewritePaths(value: unknown, rewrite: ProfileMigration['rewrite']): unknown {
   if (typeof value === 'string') {
     return rewrite(value)
   }
@@ -110,12 +107,107 @@ function rewritePaths(value: unknown, rewrite: MergeOptions['rewrite']): unknown
   )
 }
 
-export function mergeProfileState(source: State, target: State, options: MergeOptions): State {
+const viewDomains = new Set(['workspaceSession', 'workspaceSessionsByHostId', 'onboarding'])
+const lists = new Set(['disabledPlugins', 'devPluginPaths', 'botOrder'])
+const maps = new Set([
+  'pluginConsents',
+  'worktreeMetaByIdentity',
+  'worktreeLineageById',
+  'workspaceLineageByChildKey',
+  'folderWorkspaceDiffComments',
+  'botShares',
+  'botOfferDrafts',
+  'worktreeMeta',
+  'worktreeIdentityAliases',
+  'retiredWorktreeNamesByRepo',
+  'retiredWorktreeNamesByNamespace',
+  'sparsePresetsByRepo',
+  'botOrder'
+])
+
+function appendMissing(key: string, current: unknown, incoming: unknown) {
+  if (isRecord(incoming) && isRecord(current) && maps.has(key)) {
+    return { ...incoming, ...current }
+  }
+  if (!Array.isArray(incoming) || !Array.isArray(current)) {
+    return current
+  }
+  const seen = new Set<unknown>()
+  function add(value: unknown) {
+    const keys: unknown[] = []
+    if (isRecord(value)) {
+      if (value.id) {
+        keys.push(value.id)
+      }
+      const path =
+        key === 'repos' ? value.path : key === 'folderWorkspaces' ? value.folderPath : null
+      if (typeof path === 'string') {
+        keys.push(
+          JSON.stringify([
+            value.connectionId,
+            value.executionHostId,
+            normalize(path).replace(/[/\\]+$/, '')
+          ])
+        )
+      }
+    }
+    if (!keys.length) {
+      keys.push(JSON.stringify(value))
+    }
+    if (keys.some((k) => seen.has(k))) {
+      return false
+    }
+    for (const k of keys) {
+      seen.add(k)
+    }
+    return true
+  }
+  current.forEach(add)
+  return [...current, ...incoming.filter(add)]
+}
+
+export function mergeProfileState(source: State, target: State, options: ProfileMigration): State {
   const { modules, rewrite, restore } = options
+  if (
+    options.mode === 'merge' &&
+    (modules.includes('bots') || modules.includes('workspacesAndSettings'))
+  ) {
+    target = { ...target }
+    source = mergeMounts(source, target, options)
+  }
   function merge(domain: string, from: State, to: State): State {
     const selected = (key: string) => {
       const module = owner(domain, key, from, to)
+      if (
+        !domain &&
+        !restore &&
+        options.mode === 'merge' &&
+        modules.includes('bots') &&
+        ['folderWorkspaces', 'projectGroups'].includes(key)
+      ) {
+        return true
+      }
       return module !== null && modules.includes(module)
+    }
+    if (!restore && options.mode === 'merge') {
+      const result = { ...to }
+      for (const [key, value] of Object.entries(from)) {
+        if (!selected(key) || (!domain && viewDomains.has(key))) {
+          continue
+        }
+        const next = rewritePaths(value, rewrite)
+        if (!Object.hasOwn(to, key)) {
+          Object.defineProperty(result, key, {
+            value: next,
+            enumerable: true,
+            configurable: true,
+            writable: true
+          })
+        } else if (!domain || lists.has(key) || maps.has(key)) {
+          result[key] = appendMissing(key, to[key], next)
+        }
+      }
+      return result
     }
     const kept = Object.entries(to).filter(([key]) => !selected(key))
     const incoming = Object.entries(from)

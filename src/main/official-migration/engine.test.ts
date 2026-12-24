@@ -1,9 +1,3 @@
-import { openWritableProfileStateDatabase } from '../persistence/profile-state/database/profile-state-database'
-import {
-  readProfileStateParsedSnapshot,
-  importProfileStateJson
-} from '../persistence/profile-state/documents/profile-state-documents'
-
 import {
   readdirSync,
   renameSync,
@@ -20,6 +14,8 @@ import Database from '../sqlite/sync-database'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, afterEach } from 'vitest'
+import { profile, writeIndex } from './profile-fixture'
+import { migrateBotItems } from '../bots/bot-items-schema'
 import { migrateJournalDomainSchema } from '../native-chat/agent-session-journal/database/journal-domain-migrations'
 import { hasOfficialOrcaLock } from './official-orca-running'
 import { createMigration, OfficialOrcaRunningError } from './engine'
@@ -53,18 +49,6 @@ it('blocks a running source at both queue time and startup', () => {
   expect(migration.status().latestBackup).toBeNull()
 })
 
-function profile(dir: string, state?: unknown, id = 'local') {
-  const { db } = openWritableProfileStateDatabase(join(dir, 'profiles', id, 'profile-state.db'), id)
-  try {
-    if (state) {
-      importProfileStateJson(db, JSON.stringify(state))
-    }
-    return readProfileStateParsedSnapshot(db).state
-  } finally {
-    db.close()
-  }
-}
-
 it('moves bot state and roots in isolation, preserving source and unrelated preferences', () => {
   const migration = setup()
   const bot = join(shared, 'bots', 'a')
@@ -88,7 +72,7 @@ it('moves bot state and roots in isolation, preserving source and unrelated pref
   })
   const path = join(source, 'profiles', 'local', 'profile-state.db')
   const before = readFileSync(path)
-  migration.queueMigration(['bots'])
+  migration.queueMigration(['bots'], 'overwrite')
   migration.applyPending()
   expect(migration.status().receipt?.success).toBe(true)
   const moved = join(target, 'bots', 'a')
@@ -157,7 +141,7 @@ it('restores only migrated settings and files even after unrelated edits and sou
     settings: { theme: 'dark', disabledPlugins: ['x'], pluginConsents: { x: 'v1' } }
   })
   profile(target, { settings: { theme: 'light', disabledPlugins: ['y'] } })
-  migration.queueMigration(['pluginsAndMcp'])
+  migration.queueMigration(['pluginsAndMcp'], 'overwrite')
   migration.applyPending()
   const { receipt, latestBackup } = migration.status()
   expect(receipt?.success).toBe(true)
@@ -230,24 +214,6 @@ it('copies committed WAL without connecting to the official files or inheriting 
     current.close()
   }
 })
-
-function writeIndex(dir: string, ids: string[], activeProfileId: string) {
-  const index = {
-    schemaVersion: 1,
-    activeProfileId,
-    profiles: ids.map((id) => ({
-      id,
-      name: id,
-      kind: 'local',
-      createdAt: 1,
-      updatedAt: 1,
-      lastOpenedAt: 1,
-      avatar: { kind: 'initials', initials: 'A', color: 'neutral' }
-    }))
-  }
-  writeFileSync(join(dir, 'orca-profile-index.json'), JSON.stringify(index))
-  return index
-}
 
 it('indexes only missing bot profiles as local and keeps the current MyOrca profile', () => {
   const migration = setup()
@@ -348,7 +314,7 @@ it('finishes a blocked rollback on the next startup before admitting profile rea
   })
   writeFileSync(join(source, 'bot-look-around.json'), '{}')
   writeFileSync(destination, 'original')
-  migration.queueMigration(['bots'])
+  migration.queueMigration(['bots'], 'overwrite')
   expect(() => migration.applyPending()).toThrow(
     expect.objectContaining({
       code: 'ENOENT',
@@ -416,7 +382,7 @@ it('completes rollback and releases staging even when the failure receipt cannot
   writeFileSync(destination, 'original')
   writeFileSync(join(source, 'bot-look-around.json'), '{}')
   mkdirSync(join(target, 'migration-receipt.json'))
-  migration.queueMigration(['bots'])
+  migration.queueMigration(['bots'], 'overwrite')
   expect(migration.applyPending()).toMatchObject({ success: false, action: 'migrate' })
   expect(readFileSync(destination, 'utf8')).toBe('original')
   expect(migration.status().receipt).toBeNull()
@@ -576,4 +542,256 @@ it('never interprets a migration as a restore when a pending record mixes the tw
   expect(() => migration.applyPending()).toThrow()
   expect(existsSync(join(target, 'plugins-data'))).toBe(true)
   expect(migration.status().latestBackup?.id).toBe(id)
+})
+
+it('defaults to merging workspace identities without replacing preferences or open tabs', () => {
+  const migration = setup()
+  writeIndex(target, ['local', 'mine'], 'mine')
+  writeIndex(source, ['local', 'other'], 'local')
+  profile(target, {
+    repos: [{ id: 'mine', path: '/repo' }],
+    projects: [{ id: 'home2' }],
+    settings: { theme: 'dark' },
+    ui: { zoom: 1 },
+    workspaceSession: { tabs: ['mine'] }
+  })
+  profile(source, {
+    repos: [
+      { id: 'same', path: '/repo/' },
+      { id: 'new', path: '/new' }
+    ],
+    projects: [{ id: 'home' }],
+    settings: { theme: 'light', fontSize: 12, httpProxyUrl: 'secret' },
+    ui: { zoom: 3 },
+    workspaceSession: { tabs: ['foreign'] },
+    workspaceSessionsByHostId: { a: {} }
+  })
+  for (let pass = 0; pass < 2; pass++) {
+    migration.queueMigration(['workspacesAndSettings'])
+    migration.applyPending()
+    expect(migration.status()).toMatchObject({
+      receipt: { success: true, mode: 'merge' },
+      latestBackup: { mode: 'merge' }
+    })
+    expect(profile(target)).toEqual({
+      repos: [
+        { id: 'mine', path: '/repo' },
+        { id: 'new', path: '/new' }
+      ],
+      projects: [{ id: 'home2' }, { id: 'home' }],
+      settings: { theme: 'dark', fontSize: 12 },
+      ui: { zoom: 1 },
+      workspaceSession: { tabs: ['mine'] }
+    })
+    expect(JSON.parse(readFileSync(join(target, 'orca-profile-index.json'), 'utf8'))).toMatchObject(
+      { activeProfileId: 'mine', profiles: [{ id: 'local' }, { id: 'mine' }, { id: 'other' }] }
+    )
+  }
+})
+
+it('merges bot mounts alone, relocating collisions once across profile, files and sessions', () => {
+  const migration = setup()
+  const bot = join(shared, 'bots', 'bot')
+  const local = join(target, 'bots', 'bot')
+  const moved = join(target, 'bots', 'bot-3')
+  for (const path of [bot, local, `${bot}-2`]) {
+    mkdirSync(path, { recursive: true })
+    writeFileSync(join(path, 'soul'), path)
+  }
+  writeFileSync(join(bot, 'config.json'), JSON.stringify({ root: bot }))
+  const original = {
+    bots: [{ id: 'mine', folder: 'bot' }],
+    projectGroups: [{ id: 'g', parentPath: join(target, 'bots') }],
+    folderWorkspaces: [{ id: 'w', folderPath: local, projectGroupId: 'g' }]
+  }
+  profile(target, original)
+  profile(source, {
+    bots: [
+      { id: 'a', folder: 'bot', folderWorkspaceId: 'wa' },
+      { id: 'b', folder: 'bot-2' }
+    ],
+    projectGroups: [{ id: 'src', parentPath: join(shared, 'bots') }],
+    folderWorkspaces: [
+      { id: 'wa', folderPath: bot, projectGroupId: 'src' },
+      { id: 'other', folderPath: '/other' }
+    ],
+    worktreeMeta: { [bot]: { path: bot } }
+  })
+  const db = new Database(join(source, 'agent-session-domain.db'))
+  migrateJournalDomainSchema(db)
+  db.prepare('INSERT INTO agent_session_records VALUES (?,?)').run(
+    'a',
+    JSON.stringify({ launchDirectory: bot })
+  )
+  db.close()
+  migration.queueMigration(['bots'])
+  migration.applyPending()
+  expect(profile(target)).toEqual({
+    ...original,
+    bots: [
+      ...original.bots,
+      { id: 'a', folder: 'bot-3', folderWorkspaceId: 'wa' },
+      { id: 'b', folder: 'bot-2' }
+    ],
+    folderWorkspaces: [
+      ...original.folderWorkspaces,
+      { id: 'wa', folderPath: moved, projectGroupId: 'g' }
+    ]
+  })
+  expect(readFileSync(join(local, 'soul'), 'utf8')).toBe(local)
+  expect(readFileSync(join(moved, 'config.json'), 'utf8')).toBe(JSON.stringify({ root: moved }))
+  migration.queueRestore(migration.status().latestBackup!.id)
+  migration.applyPending()
+  expect(profile(target)).toEqual(original)
+  expect(readdirSync(join(target, 'bots'))).toEqual(['bot'])
+  for (let i = 0; i < 2; i++) {
+    migration.queueMigration(['bots', 'sessions', 'workspacesAndSettings'])
+    migration.applyPending()
+    expect(migration.readReceipt()?.success).toBe(true)
+    expect(readdirSync(join(target, 'bots')).sort()).toEqual(['bot', 'bot-2', 'bot-3'])
+    expect(profile(target).worktreeMeta).toEqual({ [moved]: { path: moved } })
+    const copy = new Database(join(target, 'agent-session-domain.db'))
+    expect(copy.prepare('SELECT record_json FROM agent_session_records').get()?.record_json).toBe(
+      JSON.stringify({ launchDirectory: moved })
+    )
+    copy.close()
+  }
+})
+
+it('merges session rows, tab positions and PR references idempotently and restores the search snapshot', () => {
+  const migration = setup()
+  const name = 'agent-session-domain.db'
+  for (const [dir, id] of [
+    [target, 'local'],
+    [source, 'new']
+  ]) {
+    const db = new Database(join(dir, name))
+    migrateJournalDomainSchema(db)
+    db.prepare('INSERT INTO agent_session_records(session_id,record_json) VALUES (?,?)').run(
+      id,
+      '{}'
+    )
+    db.prepare('INSERT INTO agent_session_tabs VALUES (?,?,0)').run(id, id)
+    db.exec(`CREATE TABLE pr_check_events(id INTEGER PRIMARY KEY AUTOINCREMENT,pr_key TEXT,head_sha TEXT,occurrence INTEGER,UNIQUE(pr_key,head_sha,occurrence));
+ CREATE TABLE pr_event_deliveries(chat_id TEXT,event_id INTEGER,PRIMARY KEY(chat_id,event_id));
+ INSERT INTO pr_check_events VALUES(1,'${id}','sha',1);
+ INSERT INTO pr_event_deliveries VALUES('${id}',1)`)
+    db.close()
+    mkdirSync(join(dir, 'ai-vault'))
+    writeFileSync(join(dir, 'ai-vault', 'index'), id)
+  }
+  for (let i = 0; i < 2; i++) {
+    migration.queueMigration(['sessions'])
+    migration.applyPending()
+    expect(migration.readReceipt()?.success).toBe(true)
+    const db = new Database(join(target, name))
+    try {
+      expect(
+        db
+          .prepare(
+            'SELECT session_id,position FROM agent_session_tabs JOIN agent_session_records USING(session_id) ORDER BY position'
+          )
+          .all()
+      ).toEqual([
+        { session_id: 'local', position: 0 },
+        { session_id: 'new', position: 1 }
+      ])
+      expect(
+        db
+          .prepare(
+            'SELECT chat_id,pr_key FROM pr_event_deliveries JOIN pr_check_events ON event_id=id ORDER BY id'
+          )
+          .all()
+      ).toEqual([
+        { chat_id: 'local', pr_key: 'local' },
+        { chat_id: 'new', pr_key: 'new' }
+      ])
+      expect(db.pragma('integrity_check', { simple: true })).toBe('ok')
+    } finally {
+      db.close()
+    }
+    expect(existsSync(join(target, 'ai-vault'))).toBe(false)
+    if (i === 0) {
+      migration.queueRestore(migration.status().latestBackup!.id)
+      migration.applyPending()
+      expect(readFileSync(join(target, 'ai-vault', 'index'), 'utf8')).toBe('local')
+      migration.queueMigration(['sessions'])
+      migration.applyPending()
+    }
+  }
+})
+
+it('assigns distinct bot item numbers and preserves event references across repeated imports', () => {
+  const migration = setup()
+  const name = 'bot-items.sqlite'
+  for (const [dir, uid] of [
+    [target, 'mine'],
+    [source, 'theirs']
+  ]) {
+    const db = new Database(join(dir, name))
+    migrateBotItems(db)
+    db.exec(`INSERT INTO items(uid,number,owner_bot_id,chat_id,source,title,status,version,last_event_id,last_activity_at,created_at,updated_at)
+ VALUES('${uid}',1,'b','c','{}','test','planned',1,1,1,1,1);
+ INSERT INTO item_events(item_uid,kind,actor,data,action,created_at) VALUES('${uid}','made','{}','{}',1,1);
+ INSERT INTO item_links VALUES('${uid}','url','${uid}',1)`)
+    db.close()
+  }
+  for (let i = 0; i < 2; i++) {
+    migration.queueMigration(['bots'])
+    migration.applyPending()
+    expect(migration.readReceipt()?.success).toBe(true)
+    const db = new Database(join(target, name))
+    try {
+      expect(
+        db
+          .prepare(
+            'SELECT uid,number,id,action FROM items JOIN item_events ON last_event_id=id AND item_events.item_uid=uid JOIN item_links l ON l.item_uid=uid AND l.added_event=id ORDER BY number'
+          )
+          .all()
+      ).toEqual([
+        { uid: 'mine', number: 1, id: 1, action: 1 },
+        { uid: 'theirs', number: 2, id: 2, action: 2 }
+      ])
+      expect(db.prepare('SELECT count(*) AS n FROM item_events').get()?.n).toBe(2)
+    } finally {
+      db.close()
+    }
+  }
+})
+
+it('keeps installed plugins intact and adds only new lock records and missing data', () => {
+  const migration = setup()
+  for (const dir of [target, source]) {
+    mkdirSync(join(dir, 'plugins', 'same'), { recursive: true })
+    mkdirSync(join(dir, 'plugins-data'))
+    writeFileSync(join(dir, 'plugins', 'same', dir === target ? 'mine' : 'foreign'), 'code')
+    writeFileSync(join(dir, 'plugins-data', 'keep'), dir)
+    writeFileSync(
+      join(dir, 'plugins', 'plugins.lock.json'),
+      JSON.stringify({
+        version: 1,
+        plugins: dir === target ? { same: 'mine' } : { same: 'foreign', extra: 'new' }
+      })
+    )
+    writeFileSync(
+      join(dir, 'bot-look-around.json'),
+      JSON.stringify(dir === target ? { same: 1 } : { same: 2, extra: 3 })
+    )
+  }
+  mkdirSync(join(source, 'plugins', 'extra'))
+  writeFileSync(join(source, 'plugins-data', 'extra'), 'ok')
+  migration.queueMigration(['pluginsAndMcp', 'bots'])
+  migration.applyPending()
+  expect(migration.readReceipt()?.success).toBe(true)
+  expect(readdirSync(join(target, 'plugins', 'same'))).toEqual(['mine'])
+  expect(existsSync(join(target, 'plugins', 'extra'))).toBe(true)
+  expect(
+    JSON.parse(readFileSync(join(target, 'plugins', 'plugins.lock.json'), 'utf8')).plugins
+  ).toEqual({ same: 'mine', extra: 'new' })
+  expect(readFileSync(join(target, 'plugins-data', 'keep'), 'utf8')).toBe(target)
+  expect(readFileSync(join(target, 'plugins-data', 'extra'), 'utf8')).toBe('ok')
+  expect(JSON.parse(readFileSync(join(target, 'bot-look-around.json'), 'utf8'))).toEqual({
+    same: 1,
+    extra: 3
+  })
 })
