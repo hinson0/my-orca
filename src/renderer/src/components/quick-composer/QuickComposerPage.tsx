@@ -41,6 +41,32 @@ const NO_COMMAND_CAUSES = {
   retry: false
 } as const
 
+async function runGuardedQuickComposerSend(args: {
+  sendingRef: { current: boolean }
+  setSending: (sending: boolean) => void
+  reportComposerError: (error: null) => void
+  text: string
+  attachments: Parameters<NativeChatStructuredComposerTransport['send']>[1]
+  request: Parameters<NativeChatStructuredComposerTransport['send']>[2]
+}): Promise<boolean> {
+  if (args.sendingRef.current) {
+    return false
+  }
+  args.sendingRef.current = true
+  args.setSending(true)
+  args.reportComposerError(null)
+  try {
+    return await submitQuickComposerMessage({
+      text: args.text,
+      attachments: args.attachments,
+      request: args.request
+    })
+  } finally {
+    args.sendingRef.current = false
+    args.setSending(false)
+  }
+}
+
 export default function QuickComposerPage(): React.JSX.Element {
   const t = useTranslate()
   const appearanceStyle = useNativeChatStoreAppearanceStyle()
@@ -100,20 +126,15 @@ export default function QuickComposerPage(): React.JSX.Element {
       text: string,
       attachments: Parameters<NativeChatStructuredComposerTransport['send']>[1],
       request: Parameters<NativeChatStructuredComposerTransport['send']>[2]
-    ) => {
-      if (sendingRef.current) {
-        return false
-      }
-      sendingRef.current = true
-      setSending(true)
-      reportComposerError(null)
-      try {
-        return await submitQuickComposerMessage({ text, attachments, request })
-      } finally {
-        sendingRef.current = false
-        setSending(false)
-      }
-    },
+    ) =>
+      runGuardedQuickComposerSend({
+        sendingRef,
+        setSending,
+        reportComposerError,
+        text,
+        attachments,
+        request
+      }),
     [reportComposerError]
   )
 

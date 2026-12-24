@@ -38,8 +38,8 @@ export type QuickComposerContextSnapshot = {
   activeWorkspaceExecutionHostId: ExecutionHostId | null
   repos: readonly Repo[]
   projectGroups: readonly ProjectGroup[]
-  folderWorkspaces: readonly FolderWorkspace[]
-  worktreesByRepo: Readonly<Record<string, readonly Worktree[]>>
+  folders: readonly FolderWorkspace[]
+  repoWorktrees: Readonly<Record<string, readonly Worktree[]>>
   bots: readonly BotHomeOwner[]
   botGroupFolderIds: ReadonlySet<string>
 }
@@ -125,7 +125,7 @@ export function resolveQuickComposerDefaultTarget(
 
   const parsed = parseWorkspaceKey(activeKey)
   if (parsed?.type === 'folder') {
-    const folder = state.folderWorkspaces.find((row) => row.id === parsed.folderWorkspaceId)
+    const folder = state.folders.find((row) => row.id === parsed.folderWorkspaceId)
     if (!folder || folder.isArchived) {
       return homeTarget(state.activeWorkspaceExecutionHostId)
     }
@@ -150,7 +150,7 @@ export function resolveQuickComposerDefaultTarget(
 
   const worktreeId = state.activeWorktreeId ?? activeKey
   const wt = findWorktreeAcrossRepos(
-    state.worktreesByRepo,
+    state.repoWorktrees,
     worktreeId,
     state.activeWorkspaceExecutionHostId
   )
@@ -178,6 +178,50 @@ export function resolveQuickComposerDefaultTarget(
     repoId: repo.id,
     mode: 'new',
     ...(repo.worktreeBaseRef ? { baseBranch: repo.worktreeBaseRef } : {})
+  }
+}
+
+export type QuickComposerProjectTarget = Exclude<QuickComposerTarget, { kind: 'home' }>
+
+export type QuickComposerHomeToggleInput = {
+  target: QuickComposerTarget
+  lastProjectTarget: QuickComposerProjectTarget | null
+  sessionOptions: Readonly<Record<string, string>>
+}
+
+export type QuickComposerHomeToggleResult = {
+  target: QuickComposerTarget
+  lastProjectTarget: QuickComposerProjectTarget | null
+  sessionOptions: Readonly<Record<string, string>>
+  notice: 'home-host-fallback' | null
+}
+
+export function toggleQuickComposerHomeTarget(
+  state: QuickComposerHomeToggleInput
+): QuickComposerHomeToggleResult {
+  if (state.target.kind !== 'home') {
+    const resolved = resolveQuickComposerHostForHome(state.target.hostId)
+    return {
+      target: { kind: 'home', hostId: resolved.hostId },
+      lastProjectTarget: state.target,
+      sessionOptions: resolved.hostId === state.target.hostId ? state.sessionOptions : {},
+      notice: resolved.fellBackToLocal ? 'home-host-fallback' : null
+    }
+  }
+  if (state.lastProjectTarget) {
+    const restored = state.lastProjectTarget
+    return {
+      target: restored,
+      lastProjectTarget: null,
+      sessionOptions: restored.hostId === state.target.hostId ? state.sessionOptions : {},
+      notice: null
+    }
+  }
+  return {
+    target: state.target,
+    lastProjectTarget: null,
+    sessionOptions: state.sessionOptions,
+    notice: null
   }
 }
 

@@ -6,6 +6,7 @@ import type { Repo } from '../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../shared/worktree/types'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { HostCombobox, type HostComboboxOption } from '@/components/host-picker/HostCombobox'
 import {
   Command,
   CommandEmpty,
@@ -52,11 +53,32 @@ export function QuickComposerTargetBar({
   onSelectTarget
 }: Props): React.JSX.Element {
   const t = useTranslate()
-  const [hostOpen, setHostOpen] = useState(false)
   const [projectOpen, setProjectOpen] = useState(false)
   const [targetOpen, setTargetOpen] = useState(false)
 
-  const selectedHost = hostOptions.find((h) => h.id === target.hostId) ?? hostOptions[0]
+  const hostHeading = t('quickComposer.hostHeading', 'Host')
+  const hostSupportsHomeLabel = t('quickComposer.hostSupportsHome', 'Supports Home')
+  const hostProjectOnlyLabel = t('quickComposer.hostProjectOnly', 'Project workspaces only')
+  const hostComboboxOptions = useMemo<HostComboboxOption[]>(
+    () =>
+      hostOptions.map((option) => ({
+        id: option.id,
+        label: option.label,
+        group: hostHeading,
+        detail: option.supportsHome ? hostSupportsHomeLabel : hostProjectOnlyLabel,
+        triggerContent: (
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+            {option.kind === 'local' ? (
+              <Laptop className="size-3.5 text-muted-foreground" />
+            ) : (
+              <Server className="size-3.5 text-muted-foreground" />
+            )}
+            <span>{option.label}</span>
+          </span>
+        )
+      })),
+    [hostHeading, hostOptions, hostProjectOnlyLabel, hostSupportsHomeLabel]
+  )
   const selectedProject = useMemo(() => {
     if (target.kind === 'home') {
       return null
@@ -115,61 +137,27 @@ export function QuickComposerTargetBar({
       ) : null}
 
       <div className="flex flex-wrap items-center gap-1.5 px-0.5">
-        <Popover open={hostOpen} onOpenChange={setHostOpen}>
-          <PopoverTrigger asChild>
-            <Button variant="outline" size="xs">
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium">
-                {selectedHost?.kind === 'local' ? (
-                  <Laptop className="size-3.5 text-muted-foreground" />
-                ) : (
-                  <Server className="size-3.5 text-muted-foreground" />
-                )}
-                <span>{selectedHost?.label ?? target.hostId}</span>
-                <ChevronDown className="size-3 text-muted-foreground" />
-              </span>
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-64">
-            <Command density="menu">
-              <CommandList>
-                <CommandGroup heading={t('quickComposer.hostHeading', 'Host')}>
-                  {hostOptions.map((option) => (
-                    <CommandItem
-                      key={option.id}
-                      value={`${option.label} ${option.id}`}
-                      onSelect={() => {
-                        const firstOnHost = projectOptions.find((p) => p.hostId === option.id)
-                        const compatible =
-                          !isHostSupportedForHome(option.id) || target.kind !== 'home'
-                            ? firstOnHost
-                              ? projectOptionToDefaultTarget(firstOnHost, worktreesByRepo)
-                              : null
-                            : null
-                        onSelectHost(option.id, compatible)
-                        setHostOpen(false)
-                      }}
-                    >
-                      <Check
-                        className={cn(
-                          'size-3.5',
-                          option.id === target.hostId ? 'opacity-100' : 'opacity-0'
-                        )}
-                      />
-                      <div className="flex min-w-0 flex-col">
-                        <span className="truncate">{option.label}</span>
-                        <span className="text-3xs text-muted-foreground">
-                          {option.supportsHome
-                            ? t('quickComposer.hostSupportsHome', 'Supports Home')
-                            : t('quickComposer.hostProjectOnly', 'Project workspaces only')}
-                        </span>
-                      </div>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              </CommandList>
-            </Command>
-          </PopoverContent>
-        </Popover>
+        <HostCombobox
+          inline
+          value={target.hostId}
+          options={hostComboboxOptions}
+          searchFrom={8}
+          ariaLabel={hostHeading}
+          onChange={(nextHostId) => {
+            const option = hostOptions.find((item) => item.id === nextHostId)
+            if (!option) {
+              return
+            }
+            const firstOnHost = projectOptions.find((p) => p.hostId === option.id)
+            const compatible =
+              !isHostSupportedForHome(option.id) || target.kind !== 'home'
+                ? firstOnHost
+                  ? projectOptionToDefaultTarget(firstOnHost, worktreesByRepo)
+                  : null
+                : null
+            onSelectHost(option.id, compatible)
+          }}
+        />
 
         <span className="text-xs text-muted-foreground/60">/</span>
 
