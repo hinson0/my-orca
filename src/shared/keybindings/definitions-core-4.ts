@@ -252,5 +252,24 @@ export const KEYBINDING_DEFINITION_CORE_4: readonly KeybindingDefinition[] = [
     searchKeywords: ['shortcut', 'editor', 'symbol', 'workspace', 'outline', 'jump', 'search'],
     // Why: editor-pane-only shortcut so Mod+T stays `tab.newTerminal` across the app.
     defaultBindings: platformBindings(['Mod+Shift+S'])
+  },
+  {
+    id: 'composer.quickNew',
+    title: 'Quick Composer',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: [
+      'shortcut',
+      'global',
+      'composer',
+      'quick',
+      'new chat',
+      'new thread',
+      'blank',
+      'home',
+      'cross project'
+    ],
+    // Unbound by default so users can opt into Cmd+N without replacing workspace.create.
+    defaultBindings: platformBindings([])
   }
 ]

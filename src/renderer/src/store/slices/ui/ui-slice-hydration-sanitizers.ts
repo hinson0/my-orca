@@ -141,6 +141,10 @@ export function sanitizeHydratedActiveView(
   if (value === 'plugins' && webClient) {
     return 'terminal'
   }
+  // Quick Composer is transient and never persisted as the startup view.
+  if (value === 'quick-composer') {
+    return 'terminal'
+  }
   return value
 }
 

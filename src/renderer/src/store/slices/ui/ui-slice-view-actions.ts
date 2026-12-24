@@ -163,6 +163,23 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
         activeView: state.previousViewBeforeArtifacts,
         worktreeNavHistoryIndex: rewindHistoryIndexPastView(state, 'artifacts')
       })),
+    openQuickComposerPage: () => {
+      get().recordViewVisit('quick-composer')
+      set((state) => ({
+        activeView: 'quick-composer',
+        activeModal: 'none',
+        modalData: {},
+        previousViewBeforeQuickComposer:
+          state.activeView === 'quick-composer'
+            ? state.previousViewBeforeQuickComposer
+            : state.activeView
+      }))
+    },
+    closeQuickComposerPage: () =>
+      set((state) => ({
+        activeView: state.previousViewBeforeQuickComposer,
+        worktreeNavHistoryIndex: rewindHistoryIndexPastView(state, 'quick-composer')
+      })),
     openMobilePage: () => {
       if (!isMainWindow()) {
         routeAppViewToMainWindow({ view: 'mobile' })

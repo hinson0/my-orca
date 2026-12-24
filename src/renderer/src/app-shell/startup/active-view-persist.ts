@@ -11,7 +11,8 @@ type ActiveViewUnloadState = {
 export function selectPersistedActiveView(
   state: Pick<ActiveViewUnloadState, 'activeView' | 'appRailPreview'>
 ): TopLevelView {
-  return state.appRailPreview?.activeView ?? state.activeView
+  const view = state.appRailPreview?.activeView ?? state.activeView
+  return view === 'quick-composer' ? 'terminal' : view
 }
 
 export function buildActiveViewUnloadPatch(

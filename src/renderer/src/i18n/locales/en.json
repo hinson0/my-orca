@@ -30225,7 +30225,8 @@
       "pageSearch": "Search this page",
       "editorNavigateBack": "Navigate back",
       "editorNavigateForward": "Navigate forward",
-      "editorGoToSymbolInWorkspace": "Go to symbol in workspace"
+      "editorGoToSymbolInWorkspace": "Go to symbol in workspace",
+      "composerQuickNew": "Quick Composer"
     },
     "group": {
       "global": "Global",
@@ -36452,5 +36453,41 @@
     "noticeSettingsLink": "Settings › Agents",
     "turnOff": "Turn off",
     "gotIt": "Got it"
+  },
+  "quickComposer": {
+    "localHost": "Local",
+    "existingFolder": "Existing folder",
+    "newFolderWorkspace": "New folder workspace",
+    "existingWorktree": "Existing worktree",
+    "newWorktreeSuffix": "new worktree",
+    "homeHostFallback": "No project (Home) only supports Local and Orca Server hosts. Switched to Local.",
+    "hostHeading": "Host",
+    "hostSupportsHome": "Supports Home",
+    "hostProjectOnly": "Project workspaces only",
+    "noProject": "No project",
+    "searchProjects": "Search projects…",
+    "noMatchingProjects": "No matching projects",
+    "noProjectHome": "No project (Home)",
+    "homeLocalHint": "Local and Orca Server only",
+    "projectsHeading": "Projects",
+    "gitProjectCount": "{{count}} worktrees",
+    "folderProject": "Folder project",
+    "baseBranchHeading": "New worktree from branch",
+    "worktreeTargetHeading": "Worktree target",
+    "folderTargetHeading": "Folder target",
+    "newWorktree": "New worktree",
+    "reuseWorktree": "Existing worktrees",
+    "reuseFolder": "Existing folders",
+    "homeFolderHint": "threads/home",
+    "directLaunchAttachmentsUnsupported": "Attachments and skills are currently only supported when creating a new Git worktree.",
+    "invalidHost": "The selected host is unavailable.",
+    "launchCancelled": "Could not open the selected workspace.",
+    "launchRefused": "Could not start the agent in this workspace.",
+    "launchFailed": "Failed to start the chat session.",
+    "homeHostUnsupported": "No project (Home) is only available on local and Orca Server hosts.",
+    "homeCreateFailed": "Could not open Home.",
+    "folderHostUnsupported": "Creating a folder workspace is only supported on local and Orca Server hosts.",
+    "folderCreateFailed": "Could not create folder workspace.",
+    "projectMissing": "Selected project is no longer available."
   }
 }
