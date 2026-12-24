@@ -24665,6 +24665,7 @@
         "detachedCommit": "Commit {{head}} (dal değil)",
         "openDirectory": "{{name}} klasörünü {{manager}} ile aç",
         "openDirectoryFailed": "Çalışma alanı klasörü açılamadı.",
+        "openDirectoryUnconfirmed": "Klasör hâlâ açılıyor olabilir. Biraz bekleyin.",
         "turnWorking": "Bu sohbet turunun bitmesini bekleyin."
       },
       "explicitChatWindows": "Bu ajanın sohbeti henüz Windows'ta kullanılamıyor. Bunun yerine bir terminalde açın.",

@@ -1,8 +1,10 @@
-import { isAbsolute, normalize, resolve, win32 } from 'node:path'
+import { posix, win32 } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseRoutableExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { isPathInsideOrEqual } from '../../../shared/file-access/cross-platform-path'
 import { extractUncShareHost } from '../../../shared/file-access/unc-host'
+import { usesWindowsPaths } from '../../filesystem/windows-entry-name'
+import { resolveWindowsDirectoryTarget } from './windows-directory-target'
 import { statWithoutArchiveLock } from '../../filesystem/asar-transparent-fs'
 import type { ShellOpenLocalPathFailureReason } from '../../../shared/shell/opening/shell-open-types'
 import { resolveWindowsPathAccess } from '../../windows/windows-path-access-host'
@@ -25,12 +27,13 @@ export async function pathExists(pathValue: string): Promise<boolean> {
 
 async function isPermittedLocalUncTarget(
   targetPath: string,
+  windows: boolean,
   store?: RuntimeStore
 ): Promise<boolean> {
-  if (isDeviceNamespacePath(targetPath)) {
+  if (isDeviceNamespacePath(targetPath, windows)) {
     return false
   }
-  if (!isNetworkSharePath(targetPath)) {
+  if (!isNetworkSharePath(targetPath, windows)) {
     return true
   }
   const host = extractUncShareHost(targetPath)
@@ -40,7 +43,7 @@ async function isPermittedLocalUncTarget(
   if (!store) {
     return false
   }
-  const resolvedTarget = resolve(targetPath)
+  const resolvedTarget = win32.resolve(targetPath)
   const roots = await getAllowedRoots(store)
   return roots.some((root) => isPathInsideOrEqual(root, resolvedTarget))
 }
@@ -48,17 +51,28 @@ async function isPermittedLocalUncTarget(
 export async function validateLocalPathTarget(
   pathValue: string,
   // Injectable path rules allow checking Windows-only WSL UNC paths.
-  pathApi: { normalize: (path: string) => string; isAbsolute: (path: string) => boolean } = {
-    normalize,
-    isAbsolute
-  },
-  store?: RuntimeStore
+  pathApi = usesWindowsPaths() ? win32 : posix,
+  store?: RuntimeStore,
+  purpose: 'item' | 'directory' = 'item'
 ): Promise<{ ok: true; path: string } | { ok: false; reason: 'not-absolute' | 'not-found' }> {
   const normalizedPath = pathApi.normalize(pathValue)
   if (!pathApi.isAbsolute(normalizedPath)) {
     return { ok: false, reason: 'not-absolute' }
   }
-  if (!(await isPermittedLocalUncTarget(normalizedPath, store))) {
+  if (purpose === 'directory') {
+    const path =
+      pathApi === win32
+        ? await resolveWindowsDirectoryTarget(normalizedPath, (candidate) =>
+            isPermittedLocalUncTarget(candidate, true, store)
+          )
+        : normalizedPath
+    if (!path) {
+      return { ok: false, reason: 'not-found' }
+    }
+    await statWithoutArchiveLock(path)
+    return { ok: true, path }
+  }
+  if (!(await isPermittedLocalUncTarget(normalizedPath, pathApi === win32, store))) {
     return { ok: false, reason: 'not-found' }
   }
   if (!(await pathExists(normalizedPath))) {
@@ -78,10 +92,11 @@ export function isLocallyOwned(ownerHostId: unknown): boolean {
 export async function resolveOwnedPathTarget(
   pathValue: string,
   ownerHostId: unknown,
-  store?: RuntimeStore
+  store?: RuntimeStore,
+  purpose: 'item' | 'directory' = 'item'
 ): Promise<{ ok: true; path: string } | { ok: false; reason: ShellOpenLocalPathFailureReason }> {
   if (isLocallyOwned(ownerHostId)) {
-    return validateLocalPathTarget(pathValue, { normalize, isAbsolute }, store)
+    return validateLocalPathTarget(pathValue, undefined, store, purpose)
   }
   const access = await resolveWindowsPathAccess(ownerHostId)
   if (!access) {
@@ -89,7 +104,7 @@ export async function resolveOwnedPathTarget(
   }
   const windowsPath = access.toWindows(pathValue)
   return windowsPath
-    ? validateLocalPathTarget(windowsPath, win32, store)
+    ? validateLocalPathTarget(windowsPath, win32, store, purpose)
     : { ok: false, reason: 'not-absolute' }
 }
 

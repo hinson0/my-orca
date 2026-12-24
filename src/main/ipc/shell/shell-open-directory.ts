@@ -1,37 +1,77 @@
 import type { ShellOpenDirectoryResult } from '../../../shared/shell/opening/shell-open-types'
 import { stat } from '../../filesystem/asar-transparent-fs'
 import type { RuntimeStore } from '../../runtime/construction/runtime-store-contract'
-import { openPathWithSystemDefault } from '../../system-default-open-path'
-import { isBrowsableMacDirectory } from './linked-file-inspection'
+import {
+  LINUX_OPEN_PATH_UNCONFIRMED,
+  openPathWithSystemDefault
+} from '../../system-default-open-path'
+import { resolveBrowsableMacDirectory } from './linked-file-inspection'
 import { resolveOwnedPathTarget } from './shell-owned-path-target'
 
+type Stage = 'input' | 'resolve' | 'package' | 'stat' | 'launch'
+type Failure = Extract<ShellOpenDirectoryResult, { ok: false }>
+
+function failure(stage: Stage, reason: Failure['reason'], error?: unknown): Failure {
+  const code =
+    error instanceof Error &&
+    'code' in error &&
+    typeof error.code === 'string' &&
+    /^E[A-Z0-9_]{1,40}$/.test(error.code)
+      ? error.code
+      : undefined
+  const unexpected =
+    (error !== undefined && code !== 'ENOENT' && code !== 'ENOTDIR') || reason === 'launch-failed'
+  const log = unexpected ? console.warn : console.info
+  log('[shell:openDirectoryInFileManager]', { stage, reason, code })
+  return { ok: false, reason }
+}
+
 export async function openDirectoryInFileManager(
-  pathValue: string,
+  pathValue: unknown,
   ownerHostId: unknown,
   store?: RuntimeStore
 ): Promise<ShellOpenDirectoryResult> {
-  const target = await resolveOwnedPathTarget(pathValue, ownerHostId, store)
-  if (!target.ok) {
-    return target
+  if (typeof pathValue !== 'string') {
+    return failure('input', 'not-absolute')
   }
-
-  // Electron's patched stat can present an ASAR file as a directory.
-  const stats = await stat(target.path).catch(() => null)
-  if (!stats) {
-    return { ok: false, reason: 'not-found' }
-  }
-  if (!stats.isDirectory()) {
-    return { ok: false, reason: 'not-directory' }
-  }
-  // macOS launches application bundles even though they are directories.
-  if (process.platform === 'darwin' && !(await isBrowsableMacDirectory(target.path))) {
-    return { ok: false, reason: 'not-directory' }
-  }
-
+  let stage: Stage = 'resolve'
   try {
-    const error = await openPathWithSystemDefault(target.path)
-    return error === '' ? { ok: true } : { ok: false, reason: 'launch-failed' }
-  } catch {
-    return { ok: false, reason: 'launch-failed' }
+    const target = await resolveOwnedPathTarget(pathValue, ownerHostId, store, 'directory')
+    if (!target.ok) {
+      return failure(stage, target.reason)
+    }
+    let path = target.path
+    if (process.platform === 'darwin') {
+      stage = 'package'
+      const resolved = await resolveBrowsableMacDirectory(path)
+      if (!resolved) {
+        return failure(stage, 'not-directory')
+      }
+      path = resolved
+    }
+
+    // Electron's patched stat can present an ASAR file as a directory.
+    stage = 'stat'
+    if (!(await stat(path)).isDirectory()) {
+      return failure(stage, 'not-directory')
+    }
+
+    stage = 'launch'
+    const error = await openPathWithSystemDefault(path)
+    if (error === '') {
+      return { ok: true }
+    }
+    return failure(
+      stage,
+      process.platform === 'linux' && error === LINUX_OPEN_PATH_UNCONFIRMED
+        ? 'launch-unconfirmed'
+        : 'launch-failed'
+    )
+  } catch (error) {
+    return failure(
+      stage,
+      stage === 'launch' ? 'launch-failed' : stage === 'package' ? 'not-directory' : 'not-found',
+      error
+    )
   }
 }

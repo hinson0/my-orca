@@ -25882,8 +25882,9 @@
         "copyFailed": "Falha ao copiar",
         "copyIdentity": "Copiar {{value0}}",
         "detachedCommit": "Commit {{head}} (não é uma branch)",
-        "openDirectory": "Abrir {{name}} em {{manager}}",
+        "openDirectory": "Abrir a pasta “{{name}}” ({{manager}})",
         "openDirectoryFailed": "Não foi possível abrir a pasta do espaço de trabalho.",
+        "openDirectoryUnconfirmed": "A pasta ainda pode estar sendo aberta. Aguarde um momento.",
         "turnWorking": "Aguarde este turno terminar."
       },
       "explicitChatWindows": "O chat deste agente ainda não está disponível no Windows. Abra-o em um terminal.",

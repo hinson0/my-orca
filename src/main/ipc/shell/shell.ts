@@ -174,7 +174,7 @@ export function registerShellHandlers(
       openInFileManager(store, path, ownerHostId)
   )
 
-  ipc.handle('shell:openDirectoryInFileManager', (_event, path: string, ownerHostId: unknown) =>
+  ipc.handle('shell:openDirectoryInFileManager', (_event, path: unknown, ownerHostId: unknown) =>
     openDirectoryInFileManager(path, ownerHostId, store)
   )
 

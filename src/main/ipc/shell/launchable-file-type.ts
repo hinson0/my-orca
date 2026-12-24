@@ -73,9 +73,11 @@ function fileExtension(name: string, platform: NodeJS.Platform): string {
   return posix.extname(posix.basename(name)).slice(1).toLowerCase()
 }
 
+const MACOS_PACKAGE_EXTENSIONS = new Set([...MACOS_BUNDLE_EXTENSIONS, 'appex', 'bundle', 'plugin'])
+
 /** A directory named after a script (e.g. next.js) is still browsable. */
 export function isMacBundlePath(name: string): boolean {
-  return MACOS_BUNDLE_EXTENSIONS.has(fileExtension(name, 'darwin'))
+  return MACOS_PACKAGE_EXTENSIONS.has(fileExtension(name, 'darwin'))
 }
 
 function isLaunchableExtension(

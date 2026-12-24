@@ -1,4 +1,5 @@
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../../shared/workspace/identity/floating-workspace-id'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../../../shared/worktree/types'
 import { getDefaultSettings } from '../../../../../../shared/orca-profiles/constants'
@@ -11,6 +12,7 @@ function workspaceFixture({
   width = 640,
   hostId = 'local',
   folder = false,
+  floating = false,
   checkout = 'orca',
   directoryName = 'orca',
   isMainWorktree = true,
@@ -22,6 +24,7 @@ function workspaceFixture({
   width?: number
   hostId?: 'local' | `runtime:${string}` | `ssh:${string}`
   folder?: boolean
+  floating?: boolean
   checkout?: string
   directoryName?: string
   isMainWorktree?: boolean
@@ -59,19 +62,21 @@ function workspaceFixture({
     sortOrder: 0,
     lastActivityAt: 1
   }
+  const worktreeId = floating ? FLOATING_TERMINAL_WORKTREE_ID : workspace.id
   return defineFixture({
     width,
     store: {
+      floatingWorkspacePath: floating ? '/preview/unpinned' : null,
       repos: [repo],
       worktreesByRepo: { [repo.id]: [workspace] },
       unifiedTabsByWorktree: {
-        [workspace.id]: [
+        [worktreeId]: [
           {
             id: 'composer-preview-tab',
             entityId: 'composer-preview-session',
             contentType: 'agent-session',
             agentSessionAgent: 'codex',
-            worktreeId: workspace.id,
+            worktreeId,
             groupId: 'preview',
             executionHostId: hostId,
             label: 'Chat',
@@ -127,7 +132,7 @@ function workspaceFixture({
       ) {
         throw new Error('Remote and pending directories must be non-focusable text')
       }
-      if (folder) {
+      if (folder || floating) {
         const row = directory.closest<HTMLElement>('[class~="@container"]')
         if (
           !row ||
@@ -222,6 +227,11 @@ export const renamedWorktree = workspaceFixture({
   checkout: 'Chore diagnose bug',
   directoryName: 'merrow',
   isMainWorktree: false
+})
+export const awaitingFloatingDirectory = workspaceFixture({
+  floating: true,
+  checkout: 'Floating workspace',
+  directoryName: ''
 })
 export const pendingFolder = workspaceFixture({
   folder: true,

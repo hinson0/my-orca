@@ -5,6 +5,8 @@ import { withTimeout } from '../shared/concurrency/promise-timeout-fallback'
 
 // Electron's Linux shell.openPath drops its completion callback.
 export const LINUX_OPEN_PATH_SETTLE_BOUND_MS = 1_500
+export const LINUX_OPEN_PATH_UNCONFIRMED =
+  'The system opener has not confirmed the file was opened. It may still open.'
 
 /** Linux opens must reply without treating an unknown launcher outcome as success. */
 export function openPathWithSystemDefault(
@@ -53,7 +55,7 @@ export function openPathWithSystemDefault(
     null
   ).then((result) => {
     if (result === null) {
-      return 'The system opener has not confirmed the file was opened. It may still open.'
+      return LINUX_OPEN_PATH_UNCONFIRMED
     }
     if ('error' in result) {
       throw result.error

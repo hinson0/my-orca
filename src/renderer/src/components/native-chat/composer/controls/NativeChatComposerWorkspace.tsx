@@ -48,9 +48,10 @@ export function NativeChatComposerWorkspace({
         hasTransport
           ? { worktreeId, runtimeEnvironmentId: runtimeEnvironmentId ?? null }
           : undefined,
-        creationId
+        creationId,
+        t
       ),
-    [terminalTabId, worktreeId, runtimeEnvironmentId, hasTransport, creationId]
+    [terminalTabId, worktreeId, runtimeEnvironmentId, hasTransport, creationId, t]
   )
   const {
     worktreeId: rowWorktreeId,
@@ -228,8 +229,17 @@ function WorkspaceDirectory({
           if (result.ok) {
             return
           }
+          if (result.reason === 'launch-unconfirmed') {
+            toast.info(
+              t(
+                'components.native-chat.composerWorkspace.openDirectoryUnconfirmed',
+                'The folder may still be opening. Wait a moment.'
+              )
+            )
+            return
+          }
         } catch {
-          // IPC failures and launcher failures have the same recovery.
+          console.warn('[shell:openDirectoryInFileManager] IPC request failed')
         }
         toast.error(
           t(

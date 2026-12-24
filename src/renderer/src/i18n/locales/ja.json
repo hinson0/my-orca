@@ -23609,6 +23609,7 @@
         "detachedCommit": "コミット {{head}}（ブランチではありません）",
         "openDirectory": "{{manager}}で「{{name}}」を開く",
         "openDirectoryFailed": "ワークスペースのフォルダーを開けませんでした。",
+        "openDirectoryUnconfirmed": "フォルダーを開いている可能性があります。しばらくお待ちください。",
         "turnWorking": "このターンの完了を待ってください。"
       },
       "creationChatNotOpened": "ワークツリーの準備はできましたが、チャットを開けませんでした。メッセージを含めてチャットを開くには、再試行してください。",
