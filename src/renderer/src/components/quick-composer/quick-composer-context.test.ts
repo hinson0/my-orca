@@ -11,6 +11,7 @@ import {
   isQuickComposerDraftNonEmpty,
   resolveQuickComposerDefaultTarget,
   resolveQuickComposerHostForHome,
+  toggleQuickComposerHomeTarget,
   type QuickComposerContextSnapshot
 } from './quick-composer-context'
 
@@ -108,7 +109,7 @@ function makeSnapshot(
         createdFrom: 'thread-home'
       })
     ],
-    folderWorkspaces: [
+    folders: [
       makeFolder({
         id: 'fw-docs',
         projectGroupId: 'group-docs',
@@ -128,7 +129,7 @@ function makeSnapshot(
         folderPath: '/tmp/bot'
       })
     ],
-    worktreesByRepo: {
+    repoWorktrees: {
       'repo-a': [
         makeWorktree({
           id: 'wt-a',
@@ -285,5 +286,89 @@ describe('quick-composer-context', () => {
     const next = appendHistoryEntry(initial, 'quick-composer')
     expect(next.worktreeNavHistory).toEqual(['wt-a', 'quick-composer'])
     expect(next.worktreeNavHistoryIndex).toBe(1)
+  })
+
+  it('toggles between project targets and Home with host fallback and idempotent Home', () => {
+    const opts = { model: 'o3' }
+    const localGit = {
+      kind: 'git' as const,
+      hostId: 'local' as const,
+      repoId: 'repo-a',
+      mode: 'new' as const,
+      baseBranch: 'main'
+    }
+    const toLocalHome = toggleQuickComposerHomeTarget({
+      target: localGit,
+      lastProjectTarget: null,
+      sessionOptions: opts
+    })
+    expect(toLocalHome).toEqual({
+      target: { kind: 'home', hostId: 'local' },
+      lastProjectTarget: localGit,
+      sessionOptions: opts,
+      notice: null
+    })
+    expect(toggleQuickComposerHomeTarget(toLocalHome)).toEqual({
+      target: localGit,
+      lastProjectTarget: null,
+      sessionOptions: opts,
+      notice: null
+    })
+
+    const sshGit = {
+      kind: 'git' as const,
+      hostId: 'ssh:dev-box' as const,
+      repoId: 'repo-a',
+      mode: 'new' as const
+    }
+    const toFallbackHome = toggleQuickComposerHomeTarget({
+      target: sshGit,
+      lastProjectTarget: null,
+      sessionOptions: opts
+    })
+    expect(toFallbackHome).toEqual({
+      target: { kind: 'home', hostId: 'local' },
+      lastProjectTarget: sshGit,
+      sessionOptions: {},
+      notice: 'home-host-fallback'
+    })
+    expect(toggleQuickComposerHomeTarget(toFallbackHome)).toEqual({
+      target: sshGit,
+      lastProjectTarget: null,
+      sessionOptions: {},
+      notice: null
+    })
+
+    const runtimeFolder = {
+      kind: 'folder-group' as const,
+      hostId: 'runtime:env-1' as const,
+      projectGroupId: 'group-docs',
+      mode: 'new' as const
+    }
+    expect(
+      toggleQuickComposerHomeTarget({
+        target: runtimeFolder,
+        lastProjectTarget: null,
+        sessionOptions: opts
+      })
+    ).toEqual({
+      target: { kind: 'home', hostId: 'runtime:env-1' },
+      lastProjectTarget: runtimeFolder,
+      sessionOptions: opts,
+      notice: null
+    })
+
+    expect(
+      toggleQuickComposerHomeTarget({
+        target: { kind: 'home', hostId: 'local' },
+        lastProjectTarget: null,
+        sessionOptions: opts
+      })
+    ).toEqual({
+      target: { kind: 'home', hostId: 'local' },
+      lastProjectTarget: null,
+      sessionOptions: opts,
+      notice: null
+    })
   })
 })
