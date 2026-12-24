@@ -44,3 +44,7 @@ _Avoid_: Right Sidebar, drawer panel
 
 **Draft-Seeded Fork**:
 Launching a **Side Chat** with a quoted selection pre-filled and focused in its composer as an unsent draft rather than immediately dispatching the first message.
+
+**Quick Composer**:
+A blank, main-area conversation entry opened via a user-bound global shortcut to start a new native chat without first opening the workspace-creation dialog, supporting switching between no project (Home), existing workspaces, or creating a new worktree on send while silently preserving unsent drafts across navigation history.
+_Avoid_: Create-worktree modal, scratchpad drawer
