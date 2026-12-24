@@ -1,4 +1,5 @@
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../../shared/workspace/identity/floating-workspace-id'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../../../shared/worktree/types'
 import { getDefaultSettings } from '../../../../../../shared/orca-profiles/constants'
@@ -11,11 +12,11 @@ function workspaceFixture({
   width = 640,
   hostId = 'local',
   folder = false,
+  floating = false,
   checkout = 'orca',
-  expectedCheckout = checkout,
+  directoryName = 'orca',
   isMainWorktree = true,
   openBranchPicker = false,
-  folderName = 'notes',
   machineName = '',
   fontSize
 }: {
@@ -23,17 +24,17 @@ function workspaceFixture({
   width?: number
   hostId?: 'local' | `runtime:${string}` | `ssh:${string}`
   folder?: boolean
+  floating?: boolean
   checkout?: string
-  expectedCheckout?: string
+  directoryName?: string
   isMainWorktree?: boolean
   openBranchPicker?: boolean
-  folderName?: string
   machineName?: string
   fontSize?: number
 } = {}) {
   const repo: Repo = {
     id: 'composer-preview',
-    path: '/preview/orca',
+    path: directoryName ? `/preview/${directoryName}` : '',
     displayName: 'orca',
     badgeColor: '',
     addedAt: 1,
@@ -46,7 +47,7 @@ function workspaceFixture({
     hostId,
     instanceId: 'composer-preview-instance',
     path: repo.path,
-    displayName: folder ? folderName : checkout,
+    displayName: checkout,
     branch: folder ? '' : branch,
     head: folder ? '' : 'a1b2c3d4e5f6',
     isBare: false,
@@ -61,19 +62,21 @@ function workspaceFixture({
     sortOrder: 0,
     lastActivityAt: 1
   }
+  const worktreeId = floating ? FLOATING_TERMINAL_WORKTREE_ID : workspace.id
   return defineFixture({
     width,
     store: {
+      floatingWorkspacePath: floating ? '/preview/unpinned' : null,
       repos: [repo],
       worktreesByRepo: { [repo.id]: [workspace] },
       unifiedTabsByWorktree: {
-        [workspace.id]: [
+        [worktreeId]: [
           {
             id: 'composer-preview-tab',
             entityId: 'composer-preview-session',
             contentType: 'agent-session',
             agentSessionAgent: 'codex',
-            worktreeId: workspace.id,
+            worktreeId,
             groupId: 'preview',
             executionHostId: hostId,
             label: 'Chat',
@@ -107,26 +110,37 @@ function workspaceFixture({
           throw new Error('The large-text case must include the visible machine context')
         }
       }
-      if (folder) {
-        const folderButton = frame.querySelector<HTMLButtonElement>(
-          `[aria-label="Copy ${folderName}"]`
-        )
-        if (!folderButton) {
-          throw new Error('The folder chip must be present')
-        }
-        if (folderButton.textContent !== folderName) {
-          throw new Error('The folder chip must show only the folder name, with no kind suffix')
-        }
-        const name = folderButton.querySelector('span')
-        const row = folderButton.closest<HTMLElement>('[class~="@container"]')
+      const name = Array.from(frame.querySelectorAll('span')).find(
+        (span) => span.childElementCount === 0 && span.textContent === (directoryName || checkout)
+      )
+      const directory = name?.parentElement
+      if (!name || !directory || directory.textContent !== name.textContent) {
+        throw new Error('The workspace must show only the directory name or its pending label')
+      }
+      if (hostId === 'local' && directoryName) {
+        const action = directory.getAttribute('aria-label')
         if (
-          !name ||
+          !(directory instanceof HTMLButtonElement) ||
+          !action?.startsWith(`Open ${directoryName} in `)
+        ) {
+          throw new Error('A local directory must open in the system file manager')
+        }
+      } else if (
+        !(directory instanceof HTMLSpanElement) ||
+        directory.tabIndex >= 0 ||
+        directory.closest('button')
+      ) {
+        throw new Error('Remote and pending directories must be non-focusable text')
+      }
+      if (folder || floating) {
+        const row = directory.closest<HTMLElement>('[class~="@container"]')
+        if (
           !row ||
-          folderButton.getBoundingClientRect().right > row.getBoundingClientRect().right + 1
+          directory.getBoundingClientRect().right > row.getBoundingClientRect().right + 1
         ) {
           throw new Error('The folder chip must fit inside the composer footer')
         }
-        if (folderName.length > 40 && name.scrollWidth <= name.clientWidth) {
+        if (directoryName.length > 40 && name.scrollWidth <= name.clientWidth) {
           throw new Error('A long folder name must truncate in a narrow composer')
         }
         return
@@ -173,26 +187,9 @@ function workspaceFixture({
         ) {
           throw new Error('The branch control must have room for its icon')
         }
-        const checkoutButton = frame.querySelector<HTMLButtonElement>(
-          `[aria-label="Copy ${expectedCheckout}"]`
-        )
-        if (expectedCheckout !== checkout) {
-          const checkoutLabel = checkoutButton?.querySelector('span')
-          if (!checkoutButton || checkoutLabel?.textContent !== expectedCheckout) {
-            throw new Error(
-              `The checkout chip must display "${expectedCheckout}" instead of duplicating the branch`
-            )
-          }
-        }
-        const checkoutName = checkoutButton?.querySelector('span')
-        if (checkoutButton && checkoutButton.textContent !== checkoutName?.textContent) {
-          throw new Error('The checkout chip must show only the checkout name, with no kind suffix')
-        }
         if (
-          checkoutButton &&
-          checkoutName &&
-          checkoutButton.getBoundingClientRect().width > 0 &&
-          checkoutName.getBoundingClientRect().right > button.getBoundingClientRect().left
+          directory.getBoundingClientRect().width > 0 &&
+          name.getBoundingClientRect().right > button.getBoundingClientRect().left
         ) {
           throw new Error('The checkout label must not overlap the branch control')
         }
@@ -225,22 +222,35 @@ function workspaceFixture({
 }
 
 export const shortBranch = workspaceFixture()
+export const renamedWorktree = workspaceFixture({
+  branch: 'chore/diagnose-bug',
+  checkout: 'Chore diagnose bug',
+  directoryName: 'merrow',
+  isMainWorktree: false
+})
+export const awaitingFloatingDirectory = workspaceFixture({
+  floating: true,
+  checkout: 'Floating workspace',
+  directoryName: ''
+})
+export const pendingFolder = workspaceFixture({
+  folder: true,
+  checkout: 'Pending workspace',
+  directoryName: ''
+})
 export const branchNamedWorktree = workspaceFixture({
   branch: 'worktree-branch-name',
   checkout: 'worktree-branch-name',
-  expectedCheckout: 'orca',
   isMainWorktree: false
 })
 export const branchNamedMainCheckout = workspaceFixture({
   branch: 'main',
   checkout: 'main',
-  expectedCheckout: 'orca',
   isMainWorktree: true
 })
 export const branchNamedWorktreePicker = workspaceFixture({
   branch: 'worktree-branch-name',
   checkout: 'worktree-branch-name',
-  expectedCheckout: 'orca',
   isMainWorktree: false,
   openBranchPicker: true
 })
@@ -259,25 +269,29 @@ export const constrainedLongBranch = workspaceFixture({
 export const largeTextContext = workspaceFixture({
   width: 584,
   fontSize: 20,
-  checkout: 'workspace-with-a-long-checkout-name',
+  directoryName: 'workspace-with-a-long-checkout-name',
   machineName: 'Brennans-development-machine-with-a-long-name'
 })
 export const longCheckout = workspaceFixture({
-  checkout: 'feature-keep-the-composer-branch-button-within-a-narrow-pane'
+  directoryName: 'feature-keep-the-composer-branch-button-within-a-narrow-pane'
 })
 export const largeTextLongBranch = workspaceFixture({
   width: 584,
   fontSize: 20,
   branch: 'feature/keep-the-composer-branch-button-within-a-narrow-pane',
-  checkout: 'workspace-with-a-long-checkout-name',
+  directoryName: 'workspace-with-a-long-checkout-name',
   machineName: 'Brennans-development-machine-with-a-long-name'
 })
 export const remoteBranch = workspaceFixture({ hostId: 'runtime:preview-server' })
 export const sshBranch = workspaceFixture({ hostId: 'ssh:preview-server' })
 export const detachedCommit = workspaceFixture({ branch: '' })
-export const folderWorkspace = workspaceFixture({ folder: true, width: 320 })
+export const folderWorkspace = workspaceFixture({
+  folder: true,
+  directoryName: 'notes',
+  width: 320
+})
 export const narrowLongFolder = workspaceFixture({
   folder: true,
   width: 260,
-  folderName: 'quarterly-planning-notes-and-research-for-the-design-team'
+  directoryName: 'quarterly-planning-notes-and-research-for-the-design-team'
 })

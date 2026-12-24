@@ -1,6 +1,7 @@
 import type { RepoIconPickResult } from '../../../shared/repository/appearance/repo-icon-pick-failure-copy'
 import { ipcRenderer } from 'electron'
 import type {
+  ShellOpenDirectoryResult,
   ShellOpenExternalEditorRequest,
   ShellOpenExternalEditorResult,
   ShellOpenFileResult,
@@ -24,6 +25,12 @@ export const shellApi = {
     ownerHostId: ExecutionHostId
   ): Promise<ShellOpenLocalPathResult> =>
     ipcRenderer.invoke('shell:openInFileManager', path, ownerHostId),
+
+  openDirectoryInFileManager: (
+    path: string,
+    ownerHostId: ExecutionHostId
+  ): Promise<ShellOpenDirectoryResult> =>
+    ipcRenderer.invoke('shell:openDirectoryInFileManager', path, ownerHostId),
 
   openInExternalEditor: (
     request: ShellOpenExternalEditorRequest

@@ -24632,6 +24632,9 @@
         "copyFailed": "Kopieren fehlgeschlagen",
         "copyIdentity": "{{value0}} kopieren",
         "detachedCommit": "Commit {{head}} (kein Branch)",
+        "openDirectory": "Ordner „{{name}}“ öffnen ({{manager}})",
+        "openDirectoryFailed": "Der Arbeitsbereichsordner konnte nicht geöffnet werden.",
+        "openDirectoryUnconfirmed": "Der Ordner wird möglicherweise noch geöffnet. Warte einen Moment.",
         "turnWorking": "Warte, bis dieser Durchgang fertig ist."
       },
       "creationChatNotOpened": "Dein Worktree ist bereit, aber der Chat konnte nicht geöffnet werden. Erneut versuchen, um ihn mit deiner Nachricht zu öffnen.",

@@ -6,13 +6,13 @@ function toBackslashes(filePath: string): string {
 }
 
 /** A Windows device-namespace path (`\\?\`, `\\.\`), which can name devices and shares alike. */
-export function isDeviceNamespacePath(filePath: string): boolean {
-  return usesWindowsPaths() && /^\\\\[?.]\\/.test(toBackslashes(filePath))
+export function isDeviceNamespacePath(filePath: string, windows = usesWindowsPaths()): boolean {
+  return windows && /^\\\\[?.]\\/.test(toBackslashes(filePath))
 }
 
 /** WSL UNC paths stay on this machine and are excluded from network shares. */
-export function isNetworkSharePath(filePath: string): boolean {
-  if (!usesWindowsPaths() || isDeviceNamespacePath(filePath)) {
+export function isNetworkSharePath(filePath: string, windows = usesWindowsPaths()): boolean {
+  if (!windows || isDeviceNamespacePath(filePath, windows)) {
     return false
   }
   const normalized = toBackslashes(filePath)

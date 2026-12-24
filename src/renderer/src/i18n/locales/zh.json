@@ -23528,6 +23528,9 @@
         "copyFailed": "复制失败",
         "copyIdentity": "复制 {{value0}}",
         "detachedCommit": "提交 {{head}}（非分支）",
+        "openDirectory": "在{{manager}}中打开目录“{{name}}”",
+        "openDirectoryFailed": "无法打开工作区目录。",
+        "openDirectoryUnconfirmed": "尚未确认目录是否打开，请稍候。",
         "turnWorking": "请等待此聊天回合完成"
       },
       "explicitChatWindows": "此智能体的聊天暂不支持 Windows。请改为在终端中打开",

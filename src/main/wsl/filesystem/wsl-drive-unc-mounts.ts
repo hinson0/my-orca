@@ -9,22 +9,47 @@ import { normalizeRuntimePathForComparison } from '../../../shared/file-access/c
 import { buildWslExecArgs } from '../../../shared/shell/wsl/wsl-login-shell-command'
 import { wslUncPathToLinux } from '../../../shared/file-access/wsl-paths'
 import { parseWindowsDriveMountInfo, type WindowsDriveMount } from './wsl-guest-drive-mountinfo'
-import { resolveWslInteropSpawnCwd } from '../execution/wsl-interop-spawn-directory'
-import { resolveWslExecutablePath } from '../execution/wsl-executable-path'
+import {
+  resolveWslInteropSpawnCwd,
+  resolveWslInteropSpawnCwdAsync
+} from '../execution/wsl-interop-spawn-directory'
+import {
+  resolveWslExecutablePath,
+  resolveWslExecutablePathAsync
+} from '../execution/wsl-executable-path'
 import { signalWslDistroLaunched } from '../discovery/wsl-distro-launch-signal'
 
 const READ_TIMEOUT_MS = 10_000
 
-/** Read inside the distro: WSL denies Windows the UNC spelling of its drive folders. Null when unreadable. */
+/** The existing project conversion entry point probes the launcher synchronously. */
 export async function readWslDistroDriveMounts(
   distro: string
 ): Promise<WindowsDriveMount[] | null> {
+  return readDriveMounts(distro, resolveWslExecutablePath(), resolveWslInteropSpawnCwd())
+}
+
+export async function readWslDistroDriveMountsAsync(
+  distro: string
+): Promise<WindowsDriveMount[] | null> {
+  const [program, cwd] = await Promise.all([
+    resolveWslExecutablePathAsync(),
+    resolveWslInteropSpawnCwdAsync()
+  ])
+  return readDriveMounts(distro, program, cwd)
+}
+
+/** Read inside the distro: WSL denies Windows the UNC spelling of its drive folders. Null when unreadable. */
+async function readDriveMounts(
+  distro: string,
+  program: string,
+  cwd: string | undefined
+): Promise<WindowsDriveMount[] | null> {
   const fence = buildPosixStdoutFence('cat /proc/self/mountinfo', 'WSL')
   const result = await runProcess({
-    program: resolveWslExecutablePath(),
+    program,
     args: buildWslExecArgs(distro, ['sh', '-c', fence.command]),
     env: { ...process.env, WSL_UTF8: '1' },
-    cwd: resolveWslInteropSpawnCwd(),
+    cwd,
     timeoutMs: READ_TIMEOUT_MS,
     maxOutputBytes: 1_048_576
   })

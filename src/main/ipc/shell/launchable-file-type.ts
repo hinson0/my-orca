@@ -1,5 +1,8 @@
 import { posix, win32 } from 'node:path'
-import { PLUGIN_SAVE_AS_BLOCKED_EXTENSIONS } from '../../../shared/plugins/frames/plugin-save-as-extensions'
+import {
+  MACOS_BUNDLE_EXTENSIONS,
+  PLUGIN_SAVE_AS_BLOCKED_EXTENSIONS
+} from '../../../shared/plugins/frames/plugin-save-as-extensions'
 
 /** What a link click may do with a local file: hand it to the OS, show it as text in Orca, or reveal it. */
 export type LinkedFileAction = 'open' | 'view-as-text' | 'reveal'
@@ -68,6 +71,13 @@ function fileExtension(name: string, platform: NodeJS.Platform): string {
     return win32.extname(base).slice(1).toLowerCase()
   }
   return posix.extname(posix.basename(name)).slice(1).toLowerCase()
+}
+
+const MACOS_PACKAGE_EXTENSIONS = new Set([...MACOS_BUNDLE_EXTENSIONS, 'appex', 'bundle', 'plugin'])
+
+/** A directory named after a script (e.g. next.js) is still browsable. */
+export function isMacBundlePath(name: string): boolean {
+  return MACOS_PACKAGE_EXTENSIONS.has(fileExtension(name, 'darwin'))
 }
 
 function isLaunchableExtension(

@@ -23896,6 +23896,9 @@
         "copyFailed": "No se pudo copiar",
         "copyIdentity": "Copiar {{value0}}",
         "detachedCommit": "Commit {{head}} (no es una rama)",
+        "openDirectory": "Abrir la carpeta «{{name}}» ({{manager}})",
+        "openDirectoryFailed": "No se pudo abrir la carpeta del espacio de trabajo.",
+        "openDirectoryUnconfirmed": "Puede que la carpeta aún se esté abriendo. Espera un momento.",
         "turnWorking": "Espera a que termine este turno."
       },
       "creationChatNotOpened": "Tu worktree está listo, pero no se pudo abrir el chat. Reintenta para abrirlo con tu mensaje.",

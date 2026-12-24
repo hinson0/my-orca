@@ -24679,6 +24679,9 @@
         "copyFailed": "複製失敗",
         "copyIdentity": "複製 {{value0}}",
         "detachedCommit": "提交 {{head}}（非分支）",
+        "openDirectory": "在{{manager}}中開啟資料夾「{{name}}」",
+        "openDirectoryFailed": "無法開啟工作區資料夾。",
+        "openDirectoryUnconfirmed": "尚未確認資料夾是否開啟，請稍候。",
         "turnWorking": "請等待此聊天回合完成。"
       },
       "creationChatNotOpened": "你的工作樹已就緒，但無法開啟聊天。請重試，以帶著你的訊息開啟聊天。",
