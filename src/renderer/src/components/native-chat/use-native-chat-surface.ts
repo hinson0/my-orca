@@ -20,6 +20,7 @@ import {
 import { useNativeChatLinkActions } from './links/actions/use-native-chat-link-actions'
 import { useNativeChatPasteBridge } from './paste/use-native-chat-paste-bridge'
 import { useNativeChatRootInputRouting } from './composer/focus/use-native-chat-root-input-routing'
+import { nativeChatComposerDestinationIn } from './composer/focus/native-chat-composer-destination'
 import { useNativeChatFind } from './viewport/find/use-native-chat-find'
 import { useNativeChatFontSize } from './appearance/use-native-chat-font-size'
 import { useNativeChatStoreAppearanceStyle } from './appearance/use-native-chat-store-appearance-style'
@@ -141,8 +142,11 @@ export function useNativeChatSurface({
     [keybindings, onSplit]
   )
   const focusComposer = useCallback(() => {
-    composerRef.current?.focus()
-  }, [composerRef])
+    const root = rootRef.current
+    if (root) {
+      nativeChatComposerDestinationIn(root)?.handle.focus()
+    }
+  }, [])
   const rootProps = {
     onPointerDownCapture: (event: ReactPointerEvent<HTMLDivElement>) => {
       contextMenu.onPointerDownCapture(event)

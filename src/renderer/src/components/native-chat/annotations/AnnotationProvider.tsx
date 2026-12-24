@@ -4,7 +4,6 @@ import {
   useContext,
   useLayoutEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
   type RefObject
@@ -18,7 +17,11 @@ import {
   type InlineAnnotation
 } from './inline-annotation'
 import { useInlineAnnotations } from './use-inline-annotations'
-import { AnnotationBubble, type AnnotationBubbleMode } from './AnnotationBubble'
+import {
+  AnnotationBubble,
+  type AnnotationBubbleCloseOptions,
+  type AnnotationBubbleMode
+} from './AnnotationBubble'
 
 export const ANNOTATION_SOURCE = '[data-native-chat-quote-source][data-native-chat-find-entry]'
 
@@ -50,6 +53,12 @@ export function useAnnotationEditor(): Editor | null {
 type Request =
   | { readonly kind: 'create'; readonly anchor: AnnotationAnchor }
   | { readonly kind: 'edit'; readonly id: string; readonly card?: HTMLElement }
+
+type BubbleState =
+  | { readonly kind: 'closed'; readonly returnFocus: boolean }
+  | { readonly kind: 'open'; readonly request: Request }
+
+const CLOSED_BUBBLE: BubbleState = { kind: 'closed', returnFocus: false }
 
 type AnnotationBubbleTarget =
   | { readonly kind: 'create'; readonly anchor: AnnotationAnchor }
@@ -94,25 +103,25 @@ export function AnnotationProvider({
   children: ReactNode
 }): React.JSX.Element {
   const saved = useInlineAnnotations(scopeKey)
-  const [request, setRequest] = useState<Request | null>(null)
-  const pendingComposerFocusRef = useRef(false)
-  const close = useCallback((returnFocus = false) => {
-    pendingComposerFocusRef.current = returnFocus
-    setRequest(null)
+  const [bubbleState, setBubbleState] = useState<BubbleState>(CLOSED_BUBBLE)
+  const request = bubbleState.kind === 'open' ? bubbleState.request : null
+  const close = useCallback((options?: AnnotationBubbleCloseOptions) => {
+    const returnFocus = options?.returnFocus === true
+    setBubbleState((prev) => (prev.kind === 'open' ? { kind: 'closed', returnFocus } : prev))
   }, [])
   useLayoutEffect(() => {
     return () => {
-      close()
+      setBubbleState((prev) => (prev.kind === 'open' || prev.returnFocus ? CLOSED_BUBBLE : prev))
     }
-  }, [close, scopeKey, isVisible])
+  }, [scopeKey, isVisible])
   useLayoutEffect(() => {
-    // Run after AnnotationBubble and its Radix FocusScope unmount so focus restore cannot race.
-    if (request !== null || !pendingComposerFocusRef.current) {
+    // Focus after unmount; AnnotationBubble suppresses Radix FocusScope's deferred restore via onCloseAutoFocus.
+    if (bubbleState.kind !== 'closed' || !bubbleState.returnFocus) {
       return
     }
-    pendingComposerFocusRef.current = false
+    setBubbleState(CLOSED_BUBBLE)
     focusComposer?.()
-  }, [request, focusComposer])
+  }, [bubbleState, focusComposer])
   const editor = useMemo<Editor>(() => {
     const savedPins: AnnotationPinItem[] = saved.map((annotation) => ({
       kind: 'saved',
@@ -126,10 +135,10 @@ export function AnnotationProvider({
           : savedPins,
       create: (anchor) => {
         rootRef.current?.ownerDocument.getSelection()?.removeAllRanges()
-        setRequest({ kind: 'create', anchor })
+        setBubbleState({ kind: 'open', request: { kind: 'create', anchor } })
       },
-      openPin: (id) => setRequest({ kind: 'edit', id }),
-      openCard: (id, card) => setRequest({ kind: 'edit', id, card })
+      openPin: (id) => setBubbleState({ kind: 'open', request: { kind: 'edit', id } }),
+      openCard: (id, card) => setBubbleState({ kind: 'open', request: { kind: 'edit', id, card } })
     }
   }, [scopeKey, saved, request, rootRef])
   const editedAnnotation =
@@ -168,7 +177,7 @@ function RevealAnnotation({
   scopeKey: string
   bubble: AnnotationBubbleTarget
   card?: HTMLElement
-  close: (returnFocus?: boolean) => void
+  close: (options?: AnnotationBubbleCloseOptions) => void
 }): React.JSX.Element | null {
   const [target, setTarget] = useState<HTMLElement | null>(null)
   const messageId = bubble.kind === 'create' ? bubble.anchor.messageId : bubble.annotation.messageId

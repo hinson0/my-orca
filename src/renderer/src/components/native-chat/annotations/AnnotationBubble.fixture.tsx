@@ -7,7 +7,7 @@ import type { AnnotationAnchor, InlineAnnotation } from './inline-annotation'
 const anchor: AnnotationAnchor = {
   messageId: 'fixture-msg',
   startOffset: 0,
-  endOffset: 18,
+  endOffset: 19,
   quote: 'Retry after timeout'
 }
 
@@ -50,10 +50,13 @@ function setTextareaValue(frame: HTMLElement, value: string): void {
     '[data-annotation-bubble] textarea'
   )
   if (!textarea) {
-    return
+    throw new Error('Expected AnnotationBubble textarea to be mounted')
   }
   const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
-  setter?.call(textarea, value)
+  if (!setter) {
+    throw new Error('Missing native HTMLTextAreaElement value setter')
+  }
+  setter.call(textarea, value)
   textarea.dispatchEvent(new Event('input', { bubbles: true }))
 }
 

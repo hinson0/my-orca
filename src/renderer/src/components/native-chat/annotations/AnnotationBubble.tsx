@@ -14,6 +14,8 @@ import {
   removeInlineAnnotation
 } from './use-inline-annotations'
 
+export type AnnotationBubbleCloseOptions = { readonly returnFocus?: boolean }
+
 export type AnnotationBubbleMode =
   | { readonly kind: 'create'; readonly anchor: AnnotationAnchor }
   | { readonly kind: 'edit'; readonly annotation: InlineAnnotation; readonly fallback: boolean }
@@ -27,7 +29,7 @@ export function AnnotationBubble({
   scopeKey: string
   mode: AnnotationBubbleMode
   target: HTMLElement
-  close: (returnFocus?: boolean) => void
+  close: (options?: AnnotationBubbleCloseOptions) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const editing = mode.kind === 'edit'
@@ -39,7 +41,7 @@ export function AnnotationBubble({
   const prompt = t('components.native-chat.annotation.prompt', 'Add a comment…')
   useLayoutEffect(() => {
     if (editing) {
-      focusAtEnd(inputRef.current)
+      focusAtEnd(inputRef.current, { preventScroll: true })
     }
   }, [editing])
   const submit = (): void => {
@@ -51,7 +53,7 @@ export function AnnotationBubble({
     } else {
       addInlineAnnotation(scopeKey, mode.anchor, comment)
     }
-    close(true)
+    close({ returnFocus: true })
   }
   return (
     <Popover open onOpenChange={(open) => !open && close()}>
@@ -67,6 +69,7 @@ export function AnnotationBubble({
         tone="panel"
         aria-label={prompt}
         className="w-80 max-w-[calc(100vw-1rem)]"
+        // Suppress Radix's deferred restore so close({ returnFocus: true }) can focus the composer.
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
         {fallback && (
@@ -114,7 +117,7 @@ export function AnnotationBubble({
                       data-annotation-delete=""
                       onClick={() => {
                         removeInlineAnnotation(scopeKey, mode.annotation.id)
-                        close(true)
+                        close({ returnFocus: true })
                       }}
                     >
                       <Trash2 className="size-3.5" />
