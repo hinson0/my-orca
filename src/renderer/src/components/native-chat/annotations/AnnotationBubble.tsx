@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { cn } from '@/lib/class-names'
+import { focusAtEnd } from '@/lib/text-input/focus/editable-target'
 import { ImeTextarea } from '@/lib/text-input/ime/ime-text-field'
 import { useTranslate } from '@/i18n/use-translate'
 import type { AnnotationAnchor, InlineAnnotation } from './inline-annotation'
@@ -37,11 +38,9 @@ export function AnnotationBubble({
   const remove = t('components.native-chat.annotation.delete', 'Delete annotation')
   const prompt = t('components.native-chat.annotation.prompt', 'Add a comment…')
   useLayoutEffect(() => {
-    if (!editing || !inputRef.current) {
-      return
+    if (editing) {
+      focusAtEnd(inputRef.current)
     }
-    const end = inputRef.current.value.length
-    inputRef.current.setSelectionRange(end, end)
   }, [editing])
   const submit = (): void => {
     if (!comment.trim()) {
@@ -92,9 +91,6 @@ export function AnnotationBubble({
             value={comment}
             onChange={(event) => setComment(event.target.value)}
             onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing || event.keyCode === 229) {
-                return
-              }
               if (event.key === 'Enter' && !event.shiftKey) {
                 event.preventDefault()
                 event.stopPropagation()
@@ -124,7 +120,9 @@ export function AnnotationBubble({
                       <Trash2 className="size-3.5" />
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent side="top">{remove}</TooltipContent>
+                  <TooltipContent side="top" sideOffset={4}>
+                    {remove}
+                  </TooltipContent>
                 </Tooltip>
                 <Button
                   type="button"
@@ -149,7 +147,9 @@ export function AnnotationBubble({
                   <Check className="size-3.5" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="top">{save}</TooltipContent>
+              <TooltipContent side="top" sideOffset={4}>
+                {save}
+              </TooltipContent>
             </Tooltip>
           </div>
         </form>
