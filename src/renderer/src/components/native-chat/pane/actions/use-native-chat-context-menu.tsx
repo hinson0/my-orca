@@ -6,7 +6,7 @@ import {
   type PointerEventHandler,
   type RefObject
 } from 'react'
-import { createPortal, flushSync } from 'react-dom'
+import { flushSync } from 'react-dom'
 import {
   nativeChatSelectionText,
   shadowTreeSelection
@@ -18,9 +18,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuTrigger
+  DropdownMenuShortcut
 } from '@/components/ui/dropdown-menu'
+import { DropdownMenuPointAnchor } from '@/components/ui/dropdown-menu-point-anchor'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   copyNativeChatImage,
@@ -260,18 +260,7 @@ export function useNativeChatContextMenu({
           enabled={enabled && !(state.open && hasItems)}
           sideChat={selectionSideChat}
         />
-        {/* Portal to body so viewport-relative clientX/clientY coordinates are unaffected by container-type:size on NativeChatSurface. */}
-        {createPortal(
-          <DropdownMenuTrigger asChild>
-            <button
-              aria-hidden
-              tabIndex={-1}
-              className="pointer-events-none fixed size-px opacity-0"
-              style={{ left: state.point.x, top: state.point.y }}
-            />
-          </DropdownMenuTrigger>,
-          document.body
-        )}
+        <DropdownMenuPointAnchor {...state.point} />
         <DropdownMenuContent
           data-native-chat-context-menu=""
           className="min-w-56"
