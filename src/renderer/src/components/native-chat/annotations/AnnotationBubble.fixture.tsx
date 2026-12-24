@@ -58,7 +58,9 @@ function setTextareaValue(frame: HTMLElement, value: string): void {
 }
 
 function nextFrames(): Promise<void> {
-  return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  return new Promise((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+  )
 }
 
 export const createSingle = defineFixture({
