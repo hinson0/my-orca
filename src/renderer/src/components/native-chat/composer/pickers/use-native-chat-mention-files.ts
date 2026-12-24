@@ -18,6 +18,7 @@ export type NativeChatMentionFiles = {
   highlight?: { index: number; move: (index: number) => void }
   options?: ReadonlyMap<string, MentionOption>
   retry?: () => void
+  categoriesOnly?: boolean
   categories?: readonly MentionCategory[]
   activeCategory?: { category: MentionCategory; back: () => void }
   /** Pickable keys in display order. A plain file list uses its paths directly. */

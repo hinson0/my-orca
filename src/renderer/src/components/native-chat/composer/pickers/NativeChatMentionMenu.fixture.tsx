@@ -1,4 +1,6 @@
 import { useMemo } from 'react'
+import { useTranslate } from '@/i18n/use-translate'
+import { nativeChatMentionCategories, topLevelMentionQuery } from './native-chat-mention-categories'
 import { Users } from 'lucide-react'
 import { BotMentionHostText } from '@/components/bots/BotMentionHostBadge'
 import type { NativeChatRoomMention } from '../native-chat-composer-types'
@@ -68,17 +70,27 @@ function MentionPicker({
   query,
   members = MEMBERS,
   withFiles = true,
+  workspaceFiles,
   textSize
 }: {
   query: string
   members?: Member[]
   withFiles?: boolean
+  workspaceFiles?: string[]
   textSize?: number
 }): React.JSX.Element {
-  const { rows, files, room } = useMemo(
-    () => rankedRoom(query, members, withFiles),
-    [query, members, withFiles]
-  )
+  const t = useTranslate()
+  const { mention, room } = useMemo(() => {
+    if (workspaceFiles) {
+      const top = topLevelMentionQuery(query, nativeChatMentionCategories(true), t)
+      return {
+        mention: top.list({ files: workspaceFiles, loading: false, failed: false }),
+        room: null
+      }
+    }
+    const { rows, files, room } = rankedRoom(query, members, withFiles)
+    return { mention: { files, keys: rows, loading: false, failed: false }, room }
+  }, [query, members, withFiles, workspaceFiles, t])
   return (
     <div
       className="native-chat-appearance bg-background px-4 pb-4"
@@ -90,7 +102,7 @@ function MentionPicker({
       <NativeChatRoomContext.Provider value={room}>
         <div className="relative">
           <NativeChatMentionMenu
-            mention={{ files, keys: rows, loading: false, failed: false }}
+            mention={mention}
             activeIndex={0}
             listboxId="mentions"
             onChoose={() => {}}
@@ -104,6 +116,19 @@ function MentionPicker({
     </div>
   )
 }
+
+const topLevelPicker = (query: string, files: string[]) =>
+  defineFixture({
+    width: 390,
+    render: () => <MentionPicker query={query} workspaceFiles={files} />
+  })
+
+export const topLevelBare = topLevelPicker('', [])
+export const topLevelMixed = topLevelPicker('conv', ['conversion/', 'src/conversation/index.ts'])
+export const topLevelFiles = topLevelPicker('agn', [
+  'src/agent-host-name.ts',
+  'src/agent-hook-notice.ts'
+])
 
 const picker = (query: string) =>
   defineFixture({ width: 560, render: () => <MentionPicker query={query} /> })

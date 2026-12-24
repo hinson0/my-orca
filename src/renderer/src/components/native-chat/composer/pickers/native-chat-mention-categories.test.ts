@@ -3,7 +3,8 @@ import { matchMentionTrigger } from '../../../../../../shared/native-chat/input/
 import {
   changeMentionCategory,
   mentionCategory,
-  nativeChatMentionCategories
+  nativeChatMentionCategories,
+  topLevelMentionQuery
 } from './native-chat-mention-categories'
 
 it('only drills into available categories after a complete prefix, including beside CJK', () => {
@@ -34,4 +35,38 @@ it('returns from a filtered category to the same @, keeping surrounding text and
     changes: [{ from: 3, to: 15, text: '' }],
     selection: { start: 3, end: 3 }
   })
+})
+
+it('matches only available categories by prefix, translated label or alias', () => {
+  const matches = (query: string, hasBots = true) =>
+    topLevelMentionQuery(query, nativeChatMentionCategories(hasBots), (_, label) =>
+      label === 'Sessions' ? 'Sitzungen' : label
+    ).categories.map(({ prefix }) => prefix)
+
+  expect(matches('')).toEqual(['session:', 'bots:'])
+  expect(matches('se')).toEqual(['session:'])
+  expect(matches('SiTz')).toEqual(['session:'])
+  expect(matches('CONV')).toEqual(['session:'])
+  expect(matches('会')).toEqual(['session:'])
+  expect(matches('bot')).toEqual(['bots:'])
+  expect(matches('bot', false)).toEqual([])
+  expect(matches('agn')).toEqual([])
+})
+
+it('disables files at bare @ and keeps the keyboard list in display order while filtering', () => {
+  const top = (query: string) =>
+    topLevelMentionQuery(query, nativeChatMentionCategories(true), (_, label) => label)
+  const results = { files: ['conversion/', 'conversation/'], loading: false, failed: false }
+  const bare = top('')
+  expect(bare.fileQuery).toBeNull()
+  expect(bare.list(results)).toMatchObject({ keys: ['\0session:', '\0bots:'], files: [] })
+
+  const filtered = top('Conv')
+  expect(filtered.fileQuery).toBe('Conv')
+  expect(filtered.list(results).keys).toEqual(['\0session:', 'conversion/', 'conversation/'])
+  expect(changeMentionCategory(2, 7, filtered.categories[0])).toEqual({
+    changes: [{ from: 3, to: 7, text: 'session:' }],
+    selection: { start: 11, end: 11 }
+  })
+  expect(top('agn').list({ ...results, files: ['agent.ts'] }).keys).toEqual(['agent.ts'])
 })
