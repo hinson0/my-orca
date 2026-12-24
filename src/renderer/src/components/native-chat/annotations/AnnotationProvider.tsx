@@ -4,6 +4,7 @@ import {
   useContext,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
   type RefObject
@@ -81,19 +82,38 @@ function revealPin(pin: HTMLElement): void {
 
 export function AnnotationProvider({
   rootRef,
+  focusComposer,
   scopeKey,
   isVisible,
   children
 }: {
   rootRef: RefObject<HTMLElement | null>
+  focusComposer?: () => void
   scopeKey: string
   isVisible: boolean
   children: ReactNode
 }): React.JSX.Element {
   const saved = useInlineAnnotations(scopeKey)
   const [request, setRequest] = useState<Request | null>(null)
-  const close = useCallback(() => setRequest(null), [])
-  useLayoutEffect(close, [close, scopeKey, isVisible])
+  const pendingComposerFocusRef = useRef(false)
+  const close = useCallback((returnFocus = false) => {
+    pendingComposerFocusRef.current = returnFocus
+    setRequest(null)
+  }, [])
+  useLayoutEffect(() => {
+    return () => {
+      pendingComposerFocusRef.current = false
+      setRequest(null)
+    }
+  }, [scopeKey, isVisible])
+  useLayoutEffect(() => {
+    // Run after AnnotationBubble and its Radix FocusScope unmount so focus restore cannot race.
+    if (request !== null || !pendingComposerFocusRef.current) {
+      return
+    }
+    pendingComposerFocusRef.current = false
+    focusComposer?.()
+  }, [request, focusComposer])
   const editor = useMemo<Editor>(() => {
     const savedPins: AnnotationPinItem[] = saved.map((annotation) => ({
       kind: 'saved',
@@ -149,7 +169,7 @@ function RevealAnnotation({
   scopeKey: string
   bubble: AnnotationBubbleTarget
   card?: HTMLElement
-  close: () => void
+  close: (returnFocus?: boolean) => void
 }): React.JSX.Element | null {
   const [target, setTarget] = useState<HTMLElement | null>(null)
   const messageId = bubble.kind === 'create' ? bubble.anchor.messageId : bubble.annotation.messageId

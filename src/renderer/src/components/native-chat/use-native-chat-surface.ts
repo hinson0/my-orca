@@ -140,6 +140,9 @@ export function useNativeChatSurface({
     },
     [keybindings, onSplit]
   )
+  const focusComposer = useCallback(() => {
+    composerRef.current?.focus()
+  }, [composerRef])
   const rootProps = {
     onPointerDownCapture: (event: ReactPointerEvent<HTMLDivElement>) => {
       contextMenu.onPointerDownCapture(event)
@@ -166,7 +169,8 @@ export function useNativeChatSurface({
     linkActionRequest,
     closeLinkActions,
     menu: contextMenu.menu,
-    sessionHistory
+    sessionHistory,
+    focusComposer
   }
 }
 
