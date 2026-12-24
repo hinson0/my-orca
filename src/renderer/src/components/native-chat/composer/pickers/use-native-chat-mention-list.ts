@@ -1,3 +1,4 @@
+import { useTranslate } from '@/i18n/use-translate'
 import {
   useContext,
   useMemo,
@@ -29,6 +30,7 @@ import {
   changeMentionCategory,
   mentionCategory,
   nativeChatMentionCategories,
+  topLevelMentionQuery,
   type MentionCategory
 } from './native-chat-mention-categories'
 
@@ -97,7 +99,15 @@ export function useNativeChatMentionList({
   const room =
     ownRoom ??
     (!navigation || drill.open || (source && 'members' in source) ? botChatRoom : undefined)
-  const categories = !drill.open && raw === '' ? navigation?.categories : undefined
+  const t = useTranslate()
+  const topLevel = useMemo(
+    () =>
+      navigation && !drill.open && !category && raw !== null
+        ? topLevelMentionQuery(raw, navigation.categories, t)
+        : null,
+    [navigation, drill.open, category, raw, t]
+  )
+  const categories = topLevel?.categories
   const from = drill.parent?.from ?? (raw === null ? null : caret - raw.length - 1)
   const navigate = useCallback(
     (next?: MentionCategory) => {
@@ -113,7 +123,8 @@ export function useNativeChatMentionList({
     opened?.()
   }, [opened])
   const recent = useNativeChatRecentMentions()
-  const fileQuery = query !== null && /\s/.test(query) ? null : query
+  const directFileQuery = query !== null && /\s/.test(query) ? null : query
+  const fileQuery = topLevel ? topLevel.fileQuery : directFileQuery
   const workspaceFiles = useNativeChatMentionFiles({
     ...files,
     query: category || drill.open || (room && !room.withFiles) ? null : fileQuery
@@ -138,12 +149,8 @@ export function useNativeChatMentionList({
         activeCategory: { category, back: () => navigate() }
       }
     }
-    if (categories?.length) {
-      return {
-        ...workspaceFiles,
-        categories,
-        keys: [...categories.map(categoryKey), ...workspaceFiles.files]
-      }
+    if (topLevel) {
+      return topLevel.list(workspaceFiles)
     }
     if (!room) {
       return workspaceFiles
@@ -154,7 +161,7 @@ export function useNativeChatMentionList({
         : { ...workspaceFiles, keys: [...pickable, ...workspaceFiles.files] }
     }
     return query === null ? NO_MATCHES : { ...NO_MATCHES, keys: pickable }
-  }, [room, query, fileQuery, pickable, workspaceFiles, categories, category, navigate, options])
+  }, [room, query, fileQuery, pickable, workspaceFiles, topLevel, category, navigate, options])
   const chooseCategory = useCallback(
     (value: string) => {
       const target = categories?.find((entry) => categoryKey(entry) === value)

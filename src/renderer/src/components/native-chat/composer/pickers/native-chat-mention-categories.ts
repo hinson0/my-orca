@@ -6,6 +6,7 @@ import {
   sessionMentionToken
 } from '../../../../../../shared/native-chat/session-mention'
 import { aiVaultAgentLabel } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
+import type { NativeChatWorkspaceFiles } from './use-native-chat-mention-files'
 import type { SessionOption, SessionTarget } from './native-chat-session-options'
 import type { NativeChatBotChatRoom } from '../../native-chat-room-context'
 
@@ -33,6 +34,7 @@ export type MentionOptionSource = {
 export type MentionCategory = {
   prefix: `${string}:`
   label: (t: Translate) => string
+  aliases: readonly string[]
   icon: LucideIcon
   source:
     | MentionOptionSource
@@ -57,6 +59,7 @@ function sessionMentionOption(row: SessionOption): MentionOption {
 const sessions: MentionCategory = {
   prefix: 'session:',
   label: (t) => t('components.native-chat.composer.sessions', 'Sessions'),
+  aliases: ['conversation', '会话'],
   icon: MessagesSquare,
   source: {
     async load(target, signal, publish) {
@@ -78,12 +81,43 @@ const sessions: MentionCategory = {
 const bots: MentionCategory = {
   prefix: 'bots:',
   label: (t) => t('components.native-chat.composer.bots', 'Bots'),
+  aliases: ['bot'],
   icon: Bot,
   source: { members: true, serialize: (value, room) => room?.token?.(value) }
 }
 
 export function nativeChatMentionCategories(hasBots: boolean): readonly MentionCategory[] {
   return hasBots ? [sessions, bots] : [sessions]
+}
+
+export function topLevelMentionQuery(
+  query: string,
+  categories: readonly MentionCategory[],
+  t: Translate
+) {
+  const needle = query.toLowerCase()
+  const matches = needle
+    ? categories.filter(({ prefix, label, aliases }) => {
+        const terms = [prefix.slice(0, -1), label(t), ...aliases]
+        return terms.some((term) => term.toLowerCase().includes(needle))
+      })
+    : categories
+  const fileQuery = query || null
+  return {
+    categories: matches,
+    fileQuery,
+    list({ files, loading, failed, retry }: NativeChatWorkspaceFiles) {
+      const results = fileQuery
+        ? { files, loading, failed, retry }
+        : { files: [], loading: false, failed: false }
+      return {
+        ...results,
+        categories: matches,
+        categoriesOnly: fileQuery === null,
+        keys: [...matches.map(categoryKey), ...results.files]
+      }
+    }
+  }
 }
 
 export function mentionCategory(query: string, categories: readonly MentionCategory[]) {

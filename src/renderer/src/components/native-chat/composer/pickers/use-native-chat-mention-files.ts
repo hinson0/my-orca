@@ -14,17 +14,21 @@ import type { MentionOption, MentionCategory } from './native-chat-mention-categ
 const MENTION_FILE_LIMIT = 20
 const NO_FILES: readonly string[] = []
 
-export type NativeChatMentionFiles = {
+export type NativeChatWorkspaceFiles = {
+  files: readonly string[]
+  loading: boolean
+  failed: boolean
+  retry?: () => void
+}
+
+export type NativeChatMentionFiles = NativeChatWorkspaceFiles & {
   highlight?: { index: number; move: (index: number) => void }
   options?: ReadonlyMap<string, MentionOption>
-  retry?: () => void
+  categoriesOnly?: boolean
   categories?: readonly MentionCategory[]
   activeCategory?: { category: MentionCategory; back: () => void }
   /** Pickable keys in display order. A plain file list uses its paths directly. */
   keys?: readonly string[]
-  files: readonly string[]
-  loading: boolean
-  failed: boolean
 }
 
 /** `query` is null while no `@` token is open. */
@@ -32,7 +36,7 @@ export function useNativeChatMentionFiles(args: {
   query: string | null
   terminalTabId: string
   structuredWorktreeId?: string
-}): NativeChatMentionFiles {
+}): NativeChatWorkspaceFiles {
   const { query, terminalTabId, structuredWorktreeId } = args
   const enabled = query !== null
   // Closed is the common state, so the tab scan only runs while a token is open.

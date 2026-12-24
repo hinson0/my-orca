@@ -114,7 +114,9 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
         ? keys.length
           ? null
           : list.empty(t)
-        : files.length || (room && (keys.length || (room.withFiles && room.unavailable.length)))
+        : mention.categoriesOnly ||
+            files.length ||
+            (room && (keys.length || (room.withFiles && room.unavailable.length)))
           ? null
           : nativeChatMentionEmptyText(room !== null, room?.query)
   const status =
@@ -180,7 +182,7 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
   const botsHeaded = (grouped && !activeCategory) || agentCount > 0 || recent > 0
   // Paused bots belong to the group but never count as pickable.
   const pausedListed = grouped && (room?.unavailable.length ?? 0) > 0
-  const headed = grouped || agentCount > 0 || categoryCount > 0
+  const headed = grouped || agentCount > 0 || categories !== undefined
   const option = (path: string, index: number) => {
     const member = room ? memberOf(path) : undefined
     const selected = index === selectedIndex
