@@ -97,11 +97,10 @@ export function topLevelMentionQuery(
 ) {
   const needle = query.toLowerCase()
   const matches = needle
-    ? categories.filter(({ prefix, label, aliases }) =>
-        [prefix.slice(0, -1), label(t), ...aliases].some((word) =>
-          word.toLowerCase().includes(needle)
-        )
-      )
+    ? categories.filter(({ prefix, label, aliases }) => {
+        const terms = [prefix.slice(0, -1), label(t), ...aliases]
+        return terms.some((term) => term.toLowerCase().includes(needle))
+      })
     : categories
   return {
     categories: matches,
