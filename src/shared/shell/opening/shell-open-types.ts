@@ -32,6 +32,10 @@ export type ShellOpenLocalPathResult =
   | { ok: true }
   | { ok: false; reason: ShellOpenLocalPathFailureReason }
 
+export type ShellOpenDirectoryResult =
+  | { ok: true }
+  | { ok: false; reason: ShellOpenLocalPathFailureReason | 'not-directory' }
+
 export type ShellOpenExternalEditorResult =
   | { ok: true }
   | {

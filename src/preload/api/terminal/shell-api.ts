@@ -2,6 +2,7 @@ import type { RepoIconPickResult } from '../../../shared/repository/appearance/r
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { ShellPathExistence } from '../../../shared/file-access/path-existence-batch'
 import type {
+  ShellOpenDirectoryResult,
   ShellOpenExternalEditorRequest,
   ShellOpenExternalEditorResult,
   ShellOpenFileResult,
@@ -20,6 +21,10 @@ export type ShellApi = {
     path: string,
     ownerHostId: ExecutionHostId
   ) => Promise<ShellOpenLocalPathResult>
+  openDirectoryInFileManager: (
+    path: string,
+    ownerHostId: ExecutionHostId
+  ) => Promise<ShellOpenDirectoryResult>
   openInExternalEditor: (
     request: ShellOpenExternalEditorRequest
   ) => Promise<ShellOpenExternalEditorResult>

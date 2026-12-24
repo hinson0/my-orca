@@ -24552,6 +24552,8 @@
         "copyFailed": "Échec de la copie",
         "copyIdentity": "Copier {{value0}}",
         "detachedCommit": "Commit {{head}} (pas une branche)",
+        "openDirectory": "Ouvrir « {{name}} » dans {{manager}}",
+        "openDirectoryFailed": "Impossible d’ouvrir le dossier de l’espace de travail.",
         "turnWorking": "Attendez la fin de ce tour."
       },
       "creationChatNotOpened": "Votre worktree est prêt, mais le chat n’a pas pu s’ouvrir. Réessayez pour l’ouvrir avec votre message.",

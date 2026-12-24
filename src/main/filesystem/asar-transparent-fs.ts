@@ -52,6 +52,7 @@ export const rename = (oldPath: string, newPath: string): Promise<void> =>
 export const rmdir = (path: string): Promise<void> => nativeFs().promises.rmdir(path)
 export const copyFile = (src: string, dest: string, mode?: number): Promise<void> =>
   nativeFs().promises.copyFile(src, dest, mode)
+export const stat = (path: string): Promise<nodeFs.Stats> => nativeFs().stat(path)
 export const lstat = (path: string): Promise<nodeFs.Stats> => nativeFs().lstat(path)
 export const realpath = (path: string): Promise<string> => nativeFs().realpath(path)
 export const open: typeof nodeFs.promises.open = (path, flags, mode) =>

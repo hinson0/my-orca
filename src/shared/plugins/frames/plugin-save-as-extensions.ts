@@ -1,3 +1,15 @@
+export const MACOS_BUNDLE_EXTENSIONS: ReadonlySet<string> = new Set([
+  'app',
+  'action',
+  'workflow',
+  'scptd',
+  'pkg',
+  'mpkg',
+  'kext',
+  'prefpane',
+  'osax'
+])
+
 /**
  * Extensions a plugin may never save to: files Windows or macOS would run, install or follow on a
  * double-click. A plugin's data is a document, not a program, so `files.saveAs` refuses these.
@@ -90,25 +102,17 @@ export const PLUGIN_SAVE_AS_BLOCKED_EXTENSIONS: ReadonlySet<string> = new Set([
   'vhd',
   'vhdx',
   // macOS
-  'app',
+  ...MACOS_BUNDLE_EXTENSIONS,
   'command',
   'tool',
   'terminal',
-  'action',
-  'workflow',
   'scpt',
-  'scptd',
   'applescript',
   'fileloc',
   'webloc',
   'inetloc',
   'mobileconfig',
-  'pkg',
-  'mpkg',
   'dmg',
-  'kext',
-  'prefpane',
-  'osax',
   // Linux and shells
   'sh',
   'bash',

@@ -6,6 +6,8 @@ import { useClipboardTextCopyFeedback } from '@/hooks/clipboard/use-clipboard-te
 import { useAppStore } from '@/store'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { getLocalFileManagerLabel } from '@/lib/files/os-open/local-file-manager-label'
 import { useTranslate } from '@/i18n/use-translate'
 import { usePublishedMachineName } from '@/components/machine-identity/use-published-machine-name'
 import { useRuntimeHostStatusSelector } from '@/store/slices/runtime-status/views/use-runtime-status-view'
@@ -15,6 +17,7 @@ import {
   createNativeChatComposerWorkspaceSelector,
   type NativeChatComposerWorkspaceTarget
 } from './native-chat-composer-workspace'
+import { getComposerWorkspaceDirectory } from './native-chat-composer-workspace-directory'
 import { NativeChatComposerBranchPicker } from './NativeChatComposerBranchPicker'
 import { NativeChatSlackMirrorItem } from '../../slack-mirror/NativeChatSlackMirrorItem'
 import { NativeChatAntigravityAuthChip } from '../../antigravity-auth/NativeChatAntigravityAuthChip'
@@ -87,7 +90,6 @@ export function NativeChatComposerWorkspace({
     toast.error(t('components.native-chat.composerWorkspace.copyFailed', 'Failed to copy'))
   }
   const identityCopy = useClipboardTextCopyFeedback(identityCopyValue ?? '', { onCopyError })
-  const checkoutCopy = useClipboardTextCopyFeedback(checkout ?? '', { onCopyError })
   const copiedLabel = t('components.native-chat.copyMessage.copied', 'Copied')
   const copyIdentityButton =
     identity && label ? (
@@ -141,41 +143,16 @@ export function NativeChatComposerWorkspace({
           )}
         </span>
       )}
-      {checkout && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              className={
-                identity
-                  ? 'hidden h-5.5 min-w-0 max-w-56 shrink justify-start @sm:flex'
-                  : 'h-5.5 min-w-0 max-w-56 shrink justify-start'
-              }
-              aria-label={t(
-                'components.native-chat.composerWorkspace.copyIdentity',
-                'Copy {{value0}}',
-                { value0: checkout }
-              )}
-              onClick={() => void checkoutCopy.copyText()}
-            >
-              {checkoutCopy.status === 'copied' ? (
-                <Check className="size-3 text-status-success" aria-hidden />
-              ) : (
-                <Folder className="size-3" aria-hidden />
-              )}
-              <span className={FOOTER_TEXT}>{checkout}</span>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top" sideOffset={4}>
-            {path}
-          </TooltipContent>
-        </Tooltip>
-      )}
-      <span role="status" className="sr-only">
-        {checkoutCopy.status === 'copied' && copiedLabel}
-      </span>
+      <WorkspaceDirectory
+        directory={getComposerWorkspaceDirectory(
+          path,
+          checkout,
+          hostId,
+          !isWebClientLocation() &&
+            typeof window.api?.shell?.openDirectoryInFileManager === 'function'
+        )}
+        hasIdentity={Boolean(identity)}
+      />
       <span role="status" className="sr-only">
         {identityCopy.status === 'copied' && copiedLabel}
       </span>
@@ -208,6 +185,74 @@ export function NativeChatComposerWorkspace({
         <NativeChatAntigravityAuthChip textClassName={FOOTER_TEXT} />
       </span>
     </div>
+  )
+}
+
+function WorkspaceDirectory({
+  directory: { name, path, target },
+  hasIdentity
+}: {
+  directory: ReturnType<typeof getComposerWorkspaceDirectory>
+  hasIdentity: boolean
+}): React.JSX.Element | null {
+  const t = useTranslate()
+  if (!name) {
+    return null
+  }
+  const className = hasIdentity
+    ? 'hidden h-5.5 min-w-0 max-w-56 shrink justify-start @sm:flex'
+    : 'inline-flex h-5.5 min-w-0 max-w-56 shrink justify-start'
+  const content = (
+    <>
+      <Folder className="size-3 shrink-0" aria-hidden />
+      <span className={FOOTER_TEXT}>{name}</span>
+    </>
+  )
+  const item = target ? (
+    <Button
+      type="button"
+      variant="ghost"
+      size="xs"
+      className={className}
+      aria-label={t(
+        'components.native-chat.composerWorkspace.openDirectory',
+        'Open {{name}} in {{manager}}',
+        { name, manager: getLocalFileManagerLabel() }
+      )}
+      onClick={async () => {
+        try {
+          const result = await window.api.shell.openDirectoryInFileManager(
+            target.path,
+            target.hostId
+          )
+          if (result.ok) {
+            return
+          }
+        } catch {
+          // IPC failures and launcher failures have the same recovery.
+        }
+        toast.error(
+          t(
+            'components.native-chat.composerWorkspace.openDirectoryFailed',
+            'Could not open the workspace folder.'
+          )
+        )
+      }}
+    >
+      {content}
+    </Button>
+  ) : (
+    <span className={`${className} items-center gap-1 px-1.5 font-medium`}>{content}</span>
+  )
+  return path ? (
+    <Tooltip>
+      <TooltipTrigger asChild>{item}</TooltipTrigger>
+      <TooltipContent side="top" sideOffset={4}>
+        {path}
+      </TooltipContent>
+    </Tooltip>
+  ) : (
+    item
   )
 }
 

@@ -23607,6 +23607,8 @@
         "copyFailed": "복사하지 못했습니다",
         "copyIdentity": "{{value0}} 복사",
         "detachedCommit": "커밋 {{head}} (브랜치 아님)",
+        "openDirectory": "{{manager}}에서 {{name}} 열기",
+        "openDirectoryFailed": "작업 공간 폴더를 열 수 없습니다.",
         "turnWorking": "이 채팅 턴이 끝날 때까지 기다리세요."
       },
       "creationChatNotOpened": "워크트리는 준비되었지만 채팅을 열지 못했습니다. 다시 시도하면 입력한 메시지와 함께 채팅이 열립니다.",

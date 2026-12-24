@@ -1,6 +1,6 @@
 import { lstat, open, readlink, realpath, stat } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
-import { classifyLinkedFile, type LinkedFileAction } from './launchable-file-type'
+import { classifyLinkedFile, isMacBundlePath, type LinkedFileAction } from './launchable-file-type'
 
 const HEAD_BYTES = 4096
 const MAX_SYMLINK_HOPS = 32
@@ -16,6 +16,16 @@ async function symlinkChain(pathValue: string): Promise<string[]> {
     names.push(current)
   }
   return names
+}
+
+export async function isBrowsableMacDirectory(pathValue: string): Promise<boolean> {
+  try {
+    const names = await symlinkChain(pathValue)
+    names.push(await realpath(pathValue))
+    return !names.some(isMacBundlePath)
+  } catch {
+    return false
+  }
 }
 
 async function readHead(pathValue: string): Promise<Uint8Array> {

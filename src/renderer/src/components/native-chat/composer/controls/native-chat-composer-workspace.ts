@@ -127,12 +127,12 @@ export function createNativeChatComposerWorkspaceSelector(
         ? pendingOwner.hostId
         : (explicitHost ?? getKnownExecutionHostIdForWorktree(state, worktreeId))
       const path = worktreeId ? resolveNativeChatTabDirectory(state, tabId, worktreeId, host) : null
-      const row =
-        path && worktreeId
-          ? isFloatingWorkspaceId(worktreeId)
-            ? floatingWorkspaceToWorktree(path)
-            : findKnownWorktreeById(catalog, worktreeId, host ?? undefined)
+      const floating = worktreeId && isFloatingWorkspaceId(worktreeId)
+      const catalogRow =
+        worktreeId && !floating
+          ? findKnownWorktreeById(catalog, worktreeId, host ?? undefined)
           : undefined
+      const row = path ? (floating ? floatingWorkspaceToWorktree(path) : catalogRow) : undefined
       const repo = row
         ? findIndexedRepoOwnerForHost(state.repos, row.repoId, host ?? 'local')
         : undefined
@@ -171,7 +171,7 @@ export function createNativeChatComposerWorkspaceSelector(
       presentation = {
         worktreeId: row?.id,
         repoId: repo?.id,
-        checkout,
+        checkout: checkout ?? catalogRow?.displayName,
         kind,
         path: path ?? undefined,
         branch: row?.branch,

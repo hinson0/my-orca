@@ -36,6 +36,7 @@ import {
   type ListRuntimeEnvironments
 } from './shell-editor-ssh-host'
 import { localFileUriPath, resolveOwnedPathTarget } from './shell-owned-path-target'
+import { openDirectoryInFileManager } from './shell-open-directory'
 import { inspectLinkedFile } from './linked-file-inspection'
 import { registerShellPathExistenceHandlers } from './shell-path-existence-handlers'
 import { registerShellUncConfirmationHandler } from './shell-unc-confirmation-handler'
@@ -171,6 +172,10 @@ export function registerShellHandlers(
     'shell:openInFileManager',
     (_event, path: string, ownerHostId: unknown): Promise<ShellOpenLocalPathResult> =>
       openInFileManager(store, path, ownerHostId)
+  )
+
+  ipc.handle('shell:openDirectoryInFileManager', (_event, path: string, ownerHostId: unknown) =>
+    openDirectoryInFileManager(path, ownerHostId, store)
   )
 
   ipc.handle(
