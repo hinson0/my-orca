@@ -1,6 +1,10 @@
 import { app, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '../../shared/app-lifecycle/identity/product-identity'
-import type { MigrationModule, MigrationStartResult } from '../../shared/official-migration'
+import type {
+  MigrationMode,
+  MigrationModule,
+  MigrationStartResult
+} from '../../shared/official-migration'
 import { officialMigration, migrationProblem, MigrationError } from '../official-migration'
 import { mainProcessState } from '../startup/main-process-state'
 import { quitForRegisteredRelaunch, relaunchApp } from '../startup/quit/app-relaunch'
@@ -100,8 +104,10 @@ export function registerOfficialMigrationHandlers(): void {
     const migration = migrationFor(event)
     return mode === 'receipt' ? migration.readReceipt() : migration.status()
   })
-  ipcMain.handle('officialMigration:migrate', (event, modules: MigrationModule[]) =>
-    queueAndRestart(event, (migration) => migration.queueMigration(modules))
+  ipcMain.handle(
+    'officialMigration:migrate',
+    (event, modules: MigrationModule[], mode?: MigrationMode) =>
+      queueAndRestart(event, (migration) => migration.queueMigration(modules, mode))
   )
   ipcMain.handle('officialMigration:restore', (event, backupId: string) =>
     queueAndRestart(event, (migration) => migration.queueRestore(backupId))

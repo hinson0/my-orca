@@ -1,4 +1,8 @@
-import type { MigrationModule, MigrationProblem } from '../../shared/official-migration'
+import type {
+  MigrationMode,
+  MigrationModule,
+  MigrationProblem
+} from '../../shared/official-migration'
 import type { createMigration, MigrationRoots } from './engine'
 
 export const PENDING_FILE = 'migration-pending.json'
@@ -35,7 +39,7 @@ export class OfficialOrcaRunningError extends MigrationError {
 }
 
 export type MigrationRequest =
-  | { method: 'queueMigration'; modules: MigrationModule[] }
+  | { method: 'queueMigration'; mode?: MigrationMode; modules: MigrationModule[] }
   | { method: 'queueRestore'; backupId: string }
   | { method: Exclude<keyof ReturnType<typeof createMigration>, 'queueMigration' | 'queueRestore'> }
 

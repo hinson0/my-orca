@@ -18,7 +18,7 @@ const TRIGGERS_SQL = `
 `
 const state = new WeakMap<SyncDatabase, 'ready' | 'missing'>()
 
-function ensureOpenChatItems(db: SyncDatabase, canMutate: boolean): boolean {
+export function ensureOpenChatItems(db: SyncDatabase, canMutate: boolean): boolean {
   const cached = state.get(db)
   if (cached !== undefined) {
     return cached === 'ready'

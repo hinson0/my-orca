@@ -1,6 +1,6 @@
 import { writeFileSync, lstatSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
-import type { MigrationModule } from '../../shared/official-migration'
+import type { MigrationMode, MigrationModule } from '../../shared/official-migration'
 import {
   createDefaultLocalOrcaProfile,
   ORCA_PROFILE_INDEX_SCHEMA_VERSION,
@@ -13,6 +13,9 @@ import { openWritableProfileStateDatabase } from '../persistence/profile-state/d
 import { ProfileStateDatabaseOpenError } from '../persistence/profile-state/database/profile-state-database-errors'
 import { MigrationError } from './protocol'
 import { copySqliteFamily } from './sqlite-copy'
+import { planBotFolders, directoryExists } from './path-relocation'
+import { botRecords } from './mounts'
+import { planWorkspaceAliases, type WorkspaceAliases } from './workspace-aliases'
 import { mergeProfileState } from './profile-domains'
 import {
   importProfileStateJson,
@@ -20,23 +23,19 @@ import {
   validateProfileStateSnapshot
 } from '../persistence/profile-state/documents/profile-state-documents'
 
-type ProfileMigration = {
+export type ProfileMigration = {
+  botFolders: Map<string, string>
+  skippedFolders: Set<string>
+  shared: string
+  mode: MigrationMode
   source: string
   target: string
   stage: string
   modules: MigrationModule[]
   rewrite: (value: string) => string
-  restore: boolean
+  sessionAliases: WorkspaceAliases
   restoreFiles?: string[]
   addedProfiles: string[]
-}
-
-function directoryExists(path: string): boolean {
-  const entry = lstatSync(path, { throwIfNoEntry: false })
-  if (entry && !entry.isDirectory()) {
-    throw new Error(`Unsafe profile directory: ${path}`)
-  }
-  return !!entry
 }
 
 export const indexFile = 'orca-profile-index.json'
@@ -138,9 +137,13 @@ function stageIndex(
   files: string[],
   ids: string[]
 ) {
-  const { stage, target, modules, restore, restoreFiles } = options
-  const workspaces = modules.includes('workspacesAndSettings') && (restore || !!incoming)
-  const includeIndex = restore ? restoreFiles?.includes(indexFile) : workspaces || files.length > 0
+  const { stage, target, modules, restoreFiles } = options
+  const restore = !!restoreFiles
+  const workspaceIndex = modules.includes('workspacesAndSettings') && (restore || !!incoming)
+  const replaceProfiles = workspaceIndex && (restore || options.mode === 'overwrite')
+  const includeIndex = restoreFiles
+    ? restoreFiles.includes(indexFile)
+    : workspaceIndex || files.length > 0
   if (!includeIndex) {
     return false
   }
@@ -159,7 +162,7 @@ function stageIndex(
   const candidateIds = new Set(candidates.map((p) => p.id))
   const retained = [...existing.values()].filter(({ id }) => {
     if (candidateIds.has(id)) {
-      return !workspaces
+      return !replaceProfiles
     }
     if (restore && options.addedProfiles.includes(id) && !ids.includes(id)) {
       const dir = join(target, 'profiles', id)
@@ -169,11 +172,14 @@ function stageIndex(
   })
   const imported: OrcaProfileSummary[] = []
   for (const profile of candidates) {
-    if (!workspaces && (existing.has(profile.id) || (!restore && !staged.has(profile.id)))) {
+    const local = existing.get(profile.id)
+    if (!replaceProfiles && local) {
+      continue
+    }
+    if (!restore && !workspaceIndex && !staged.has(profile.id)) {
       continue
     }
     // Cloud linkage belongs to the local account session, never the official installation.
-    const local = existing.get(profile.id)
     if (!restore && !local) {
       options.addedProfiles.push(profile.id)
     }
@@ -184,12 +190,12 @@ function stageIndex(
   if (!restore && !imported.length) {
     return false
   }
-  const profiles = workspaces ? [...imported, ...retained] : [...retained, ...imported]
+  const profiles = replaceProfiles ? [...imported, ...retained] : [...retained, ...imported]
   if (profiles.length) {
     if (hasConflictingProfileIds(profiles)) {
       throw new Error('Conflicting Orca profile IDs')
     }
-    const preferred = workspaces
+    const preferred = replaceProfiles
       ? incoming?.activeProfileId
       : (current?.activeProfileId ?? incoming?.activeProfileId)
     const activeProfileId = profiles.find((p) => p.id === preferred)?.id ?? profiles[0].id
@@ -206,12 +212,27 @@ function stageIndex(
   return true
 }
 
+function* localBots(options: ProfileMigration) {
+  const { stage, target } = options
+  for (const { id } of sourceIds({ ...options, source: target }, null)) {
+    const file = join('profiles', id, PROFILE_STATE_DATABASE_FILE_NAME)
+    const copy = join(stage, 'input', file)
+    if (!copyDatabase(join(target, file), copy)) {
+      continue
+    }
+    yield* botRecords(readCopy(copy, id))
+  }
+}
+
 export function stageProfiles(options: ProfileMigration) {
-  const { source, target, stage, modules, restore } = options
+  const { source, target, stage, modules } = options
+  const restore = !!options.restoreFiles
+  const merge = !restore && options.mode === 'merge'
   const files: string[] = []
   directoryExists(join(target, 'profiles'))
   const index = readIndex(source)
   const entries = sourceIds(options, index)
+  const inputs: { id: string; file: string; state: Record<string, unknown>; exists: boolean }[] = []
   for (const { id, active } of entries) {
     const file = join('profiles', id, PROFILE_STATE_DATABASE_FILE_NAME)
     const incoming = join(stage, 'input', file)
@@ -223,9 +244,26 @@ export function stageProfiles(options: ProfileMigration) {
       continue
     }
     const state = exists ? readCopy(incoming, id) : {}
-    if (modules.every((module) => module === 'sessions')) {
-      continue
+    inputs.push({ id, file, state, exists })
+  }
+  if (merge) {
+    planBotFolders(
+      options,
+      localBots(options),
+      inputs.map((input) => input.state)
+    )
+  }
+  if (modules.every((module) => module === 'sessions')) {
+    if (merge) {
+      for (const { id, file, state } of inputs) {
+        const copy = join(stage, 'input', file)
+        const current = copyDatabase(join(target, file), copy) ? readCopy(copy, id) : {}
+        planWorkspaceAliases(state, current, options)
+      }
     }
+    return { files, includeIndex: false }
+  }
+  for (const { id, file, state, exists } of inputs) {
     const output = join(stage, file)
     const hasTarget = copyDatabase(join(target, file), output)
     if (!exists && !hasTarget) {
@@ -235,6 +273,9 @@ export function stageProfiles(options: ProfileMigration) {
     try {
       const current = readProfileStateParsedSnapshot(destination).state
       const next = mergeProfileState(state, current, options)
+      if (!next) {
+        continue
+      }
       const keepEmpty =
         exists && (restore || hasTarget || modules.includes('workspacesAndSettings'))
       if (!keepEmpty && Object.keys(next).length === 0) {

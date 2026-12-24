@@ -1,6 +1,7 @@
 import { OfficialMigrationNotice } from '@/app-shell/OfficialMigrationNotice'
 import { ConfirmationDialogProvider } from '@/components/dismiss/confirmation/confirmation-dialog'
 import { defineFixture } from '@/component-fixtures/component-fixture'
+import { setRendererUiLanguage } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
 import type {
@@ -20,6 +21,7 @@ const base: MigrationStatus = {
   detected: true,
   running: false,
   latestBackup: {
+    mode: 'merge',
     id: 'fixture',
     createdAt: Date.UTC(2026, 11, 22, 7, 35),
     modules: ['bots', 'sessions']
@@ -42,9 +44,9 @@ function fixtureApi(value: MigrationStatus): OfficialMigrationApi {
 }
 
 const settings = { ...getDefaultSettings('/home/fixture'), uiLanguage: 'zh' as const }
-const query = '迁移'
 
-function Preview({ sidebar }: { sidebar: boolean }) {
+function Preview({ sidebar, language }: { sidebar: boolean; language: 'en' | 'zh' }) {
+  const localizedSettings = { ...settings, uiLanguage: language }
   const t = useTranslate()
   const section = {
     id: 'general',
@@ -61,7 +63,7 @@ function Preview({ sidebar }: { sidebar: boolean }) {
         {sidebar && (
           <SettingsSidebar
             activeSectionId="general"
-            settings={settings}
+            settings={localizedSettings}
             pageGroups={[]}
             pageRows={[]}
             repoSections={[]}
@@ -82,7 +84,7 @@ function Preview({ sidebar }: { sidebar: boolean }) {
           searchEntries={section.searchEntries}
         >
           <GeneralPane
-            settings={settings}
+            settings={localizedSettings}
             updateSettings={() => {}}
             onSelectSubPage={() => {}}
             fontSuggestions={[]}
@@ -93,21 +95,39 @@ function Preview({ sidebar }: { sidebar: boolean }) {
   )
 }
 
-function example(overrides: Partial<MigrationStatus>, sidebar = false) {
+function example(
+  overrides: Partial<MigrationStatus>,
+  sidebar = false,
+  language: 'zh' | 'en' = 'zh',
+  overwrite = false
+) {
+  const query = language === 'zh' ? '迁移' : 'migration'
   return defineFixture({
     width: sidebar ? 1040 : 752,
-    store: { settings, settingsSearchQuery: query, settingsSearchInputQuery: query },
+    store: {
+      settings: { ...settings, uiLanguage: language },
+      settingsSearchQuery: query,
+      settingsSearchInputQuery: query
+    },
     setup() {
+      void setRendererUiLanguage(language)
       window.api.officialMigration = fixtureApi({ ...base, ...overrides })
     },
-    render: () => <Preview sidebar={sidebar} />,
+    render: () => <Preview sidebar={sidebar} language={language} />,
     async interact(frame) {
       for (let i = 0; i < 120 && !frame.querySelector('[role=checkbox]:not(:disabled)'); i++) {
         await new Promise((resolve) => requestAnimationFrame(resolve))
       }
+      if (overwrite) {
+        frame.querySelector<HTMLButtonElement>('[role=radio][value=overwrite]')?.click()
+      }
     }
   })
 }
+export const merge = example({})
+export const overwrite = example({}, false, 'zh', true)
+export const mergeEnglish = example({}, false, 'en')
+export const overwriteEnglish = example({}, false, 'en', true)
 export const search = example({}, true)
 export const missing = example({ detected: false, latestBackup: null })
 
@@ -133,6 +153,7 @@ export const running = dialogFixture({ running: true }, '开始迁移并重启')
 export const restore = dialogFixture({}, '恢复最近一次备份')
 export const receipt = dialogFixture({
   receipt: {
+    mode: 'merge',
     action: 'migrate',
     success: true,
     modules: ['bots', 'sessions'],
@@ -142,6 +163,7 @@ export const receipt = dialogFixture({
 
 export const failed = dialogFixture({
   receipt: {
+    mode: 'merge',
     action: 'migrate',
     success: false,
     modules: ['bots'],

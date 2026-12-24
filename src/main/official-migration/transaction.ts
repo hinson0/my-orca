@@ -11,13 +11,6 @@ import {
   rmSync
 } from 'node:fs'
 import { dirname, join, sep } from 'node:path'
-import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
-import {
-  MIGRATION_MODULES,
-  MIGRATION_FAILURES,
-  MIGRATION_CREDENTIALS
-} from '../../shared/official-migration'
 import {
   durableWriteTempPath,
   renameDurableSync,
@@ -25,68 +18,9 @@ import {
   writeFileDurableSync
 } from '../filesystem/durable-file-write'
 import { MigrationError, PENDING_FILE } from './protocol'
+import { idSchema, manifestSchema, type Manifest, type Intent } from './schemas'
+import { directoryExists as directory } from './path-relocation'
 import { allowedFile, requiredFiles } from './files'
-
-const modulesSchema = lazyZodSchema(() =>
-  z
-    .array(z.enum(MIGRATION_MODULES))
-    .min(1)
-    .max(MIGRATION_MODULES.length)
-    .refine((list) => new Set(list).size === list.length)
-)
-const idSchema = lazyZodSchema(() => z.string().regex(/^\d{13}-[0-9a-f-]{36}$/))
-export const intentSchema = lazyZodSchema(() => {
-  const common = { modules: modulesSchema, id: idSchema, applying: z.boolean().default(false) }
-  return z
-    .discriminatedUnion('action', [
-      z.object({ ...common, action: z.literal('migrate'), backup: z.never().optional() }),
-      z.object({ ...common, action: z.literal('restore'), backup: idSchema })
-    ])
-    .refine((intent) => intent.id !== intent.backup)
-})
-export const receiptSchema = lazyZodSchema(() => {
-  const common = {
-    action: z.enum(['migrate', 'restore']),
-    modules: modulesSchema,
-    signInHints: z.array(z.enum(MIGRATION_CREDENTIALS)).default([])
-  }
-  return z.discriminatedUnion('success', [
-    z.object({
-      ...common,
-      success: z.literal(true),
-      problem: z.never().optional(),
-      error: z.never().optional()
-    }),
-    z.object({
-      ...common,
-      success: z.literal(false),
-      error: z.string().optional(),
-      problem: z.object({ reason: z.enum(MIGRATION_FAILURES), detail: z.string().optional() })
-    })
-  ])
-})
-export type Intent = z.infer<typeof intentSchema>
-const manifestSchema = lazyZodSchema(() =>
-  z.object({
-    version: z.union([z.literal(1), z.literal(2)]),
-    digest: z.string().optional(),
-    addedProfiles: z.array(z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/)).default([]),
-    createdAt: z.number().int(),
-    modules: modulesSchema,
-    files: z
-      .array(
-        z.object({
-          name: z.string(),
-          inventory: z
-            .string()
-            .regex(/^[a-f0-9]{64}$/)
-            .nullable()
-        })
-      )
-      .min(1)
-  })
-)
-type Manifest = z.infer<typeof manifestSchema>
 
 export function readJson(path: string): unknown {
   if (!lstatSync(path).isFile()) {
@@ -99,18 +33,19 @@ export function save(path: string, value: unknown) {
   writeFileDurableSync(durableWriteTempPath(path), path, JSON.stringify(value), 0o600)
 }
 
-function manifestDigest({ modules, files, addedProfiles, createdAt }: Manifest) {
+// Overwrite keeps the pre-mode digest so existing version 2 backups still verify.
+function manifestDigest({ mode, modules, files, addedProfiles, createdAt }: Manifest) {
   return createHash('sha256')
-    .update(JSON.stringify([modules, files, addedProfiles, createdAt]))
+    .update(
+      JSON.stringify([
+        modules,
+        files,
+        addedProfiles,
+        createdAt,
+        ...(mode === 'merge' ? [mode] : [])
+      ])
+    )
     .digest('hex')
-}
-
-export function directory(path: string) {
-  const stat = lstatSync(path, { throwIfNoEntry: false })
-  if (stat && !stat.isDirectory()) {
-    throw new Error(`Unsafe migration directory: ${path}`)
-  }
-  return !!stat
 }
 
 function checkParents(root: string, file: string) {
@@ -222,8 +157,8 @@ export function transactions(target: string) {
   function* completeBackups() {
     for (const id of list()) {
       try {
-        const { modules, createdAt } = load(id, 'restore')
-        yield { id, modules, createdAt }
+        const { mode, modules, createdAt } = load(id, 'restore')
+        yield { id, mode, modules, createdAt }
       } catch (error) {
         if (error instanceof Error && 'code' in error && error.code !== 'ENOENT') {
           throw error
@@ -267,6 +202,7 @@ export function transactions(target: string) {
       version: 2,
       addedProfiles,
       createdAt: Date.now(),
+      mode: intent.mode,
       modules: intent.modules,
       files
     }

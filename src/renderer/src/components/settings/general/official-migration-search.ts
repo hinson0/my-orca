@@ -8,7 +8,7 @@ export const getMigrationSearchEntry = createLocalizedCatalog(() => ({
   title: translate('migration.title', 'Migrate from official Orca'),
   description: translate(
     'migration.scope',
-    'Back up and replace only the selected MyOrca modules. The official data stays unchanged.'
+    'MyOrca backs up selected modules before migration. Official Orca data stays unchanged.'
   ),
   keywords: [
     ...translateSearchKeyword('migration.keyword', 'migration', { aliases: ['migrate', 'import'] }),

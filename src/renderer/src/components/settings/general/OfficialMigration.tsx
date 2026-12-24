@@ -4,10 +4,12 @@ import { migrationModuleNames, migrationProblemText } from '@/app-shell/official
 import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import {
   MIGRATION_MODULES,
+  type MigrationMode,
   type MigrationModule,
   type MigrationProblem,
   type MigrationStatus,
@@ -23,6 +25,7 @@ export function OfficialMigration({ api }: { api: OfficialMigrationApi }): React
   const id = useId()
   const confirm = useConfirmationDialog()
   const [status, setStatus] = useState<MigrationStatus>()
+  const [mode, setMode] = useState<MigrationMode>('merge')
   const [selected, setSelected] = useState<MigrationModule[]>([...MIGRATION_MODULES])
   const [error, setError] = useState<MigrationProblem>()
   const [busy, setBusy] = useState<'refresh' | 'migrate' | 'restore' | 'restarting' | null>(
@@ -95,7 +98,7 @@ export function OfficialMigration({ api }: { api: OfficialMigrationApi }): React
   }, [refresh])
 
   async function run(action: 'migrate' | 'restore'): Promise<void> {
-    let start = () => api.migrate(selected)
+    let start = () => api.migrate(selected, mode)
     if (action === 'restore') {
       const approved =
         backupSummary &&
@@ -174,6 +177,38 @@ export function OfficialMigration({ api }: { api: OfficialMigrationApi }): React
           </Button>
         }
       />
+      <SettingsRow
+        label={t('migration.mode', 'Migration mode')}
+        descriptionId={`${id}mode-help`}
+        description={
+          mode === 'merge'
+            ? t(
+                'migration.mergeDetails',
+                'Keep existing data. MyOrca preferences and conflicting entries take priority.'
+              )
+            : t(
+                'migration.overwriteDetails',
+                'Replace selected modules with official Orca data after an automatic backup.'
+              )
+        }
+        control={
+          <RadioGroup
+            layout="inline"
+            value={mode}
+            disabled={!!busy}
+            aria-label={t('migration.mode', 'Migration mode')}
+            aria-describedby={`${id}mode-help`}
+            onValueChange={(value) => setMode(value === 'overwrite' ? 'overwrite' : 'merge')}
+          >
+            <RadioGroupItem variant="pill" value="merge">
+              {t('migration.merge', 'Merge into MyOrca')}
+            </RadioGroupItem>
+            <RadioGroupItem variant="pill" value="overwrite">
+              {t('migration.overwrite', 'Overwrite MyOrca')}
+            </RadioGroupItem>
+          </RadioGroup>
+        }
+      />
       {MIGRATION_MODULES.map((key) => (
         <SettingsRow
           key={key}
@@ -224,7 +259,9 @@ export function OfficialMigration({ api }: { api: OfficialMigrationApi }): React
             disabled={!!busy || !status?.detected || !!status.sourceProblem || !selected.length}
             onClick={() => void run('migrate')}
           >
-            {t('migration.start', 'Start migration and restart')}
+            {mode === 'overwrite'
+              ? t('migration.overwriteStart', 'Overwrite and restart')
+              : t('migration.start', 'Start migration and restart')}
           </Button>
         }
       />

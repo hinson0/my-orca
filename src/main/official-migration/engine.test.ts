@@ -1,9 +1,3 @@
-import { openWritableProfileStateDatabase } from '../persistence/profile-state/database/profile-state-database'
-import {
-  readProfileStateParsedSnapshot,
-  importProfileStateJson
-} from '../persistence/profile-state/documents/profile-state-documents'
-
 import {
   readdirSync,
   renameSync,
@@ -11,29 +5,28 @@ import {
   symlinkSync,
   readlinkSync,
   mkdirSync,
-  mkdtempSync,
   rmSync,
   writeFileSync,
   readFileSync
 } from 'node:fs'
 import Database from '../sqlite/sync-database'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, afterEach } from 'vitest'
+import {
+  root,
+  source,
+  target,
+  shared,
+  setup,
+  profile,
+  writeIndex,
+  seedGroup,
+  removeMigrationMode
+} from './engine-fixture'
 import { migrateJournalDomainSchema } from '../native-chat/agent-session-journal/database/journal-domain-migrations'
 import { hasOfficialOrcaLock } from './official-orca-running'
-import { createMigration, OfficialOrcaRunningError } from './engine'
+import { OfficialOrcaRunningError } from './engine'
 
-const root = mkdtempSync(join(tmpdir(), 'official-migration-'))
-const source = join(root, 'Orca')
-const target = join(root, 'MyOrca')
-const shared = join(root, '.orca')
-function setup(running = () => false) {
-  for (const dir of [source, target, shared]) {
-    mkdirSync(dir, { recursive: true })
-  }
-  return createMigration({ source, target, shared, running })
-}
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
 it('blocks a running source at both queue time and startup', () => {
@@ -52,18 +45,6 @@ it('blocks a running source at both queue time and startup', () => {
   expect(readFileSync(join(target, 'bot-look-around.json'), 'utf8')).toBe('old')
   expect(migration.status().latestBackup).toBeNull()
 })
-
-function profile(dir: string, state?: unknown, id = 'local') {
-  const { db } = openWritableProfileStateDatabase(join(dir, 'profiles', id, 'profile-state.db'), id)
-  try {
-    if (state) {
-      importProfileStateJson(db, JSON.stringify(state))
-    }
-    return readProfileStateParsedSnapshot(db).state
-  } finally {
-    db.close()
-  }
-}
 
 it('moves bot state and roots in isolation, preserving source and unrelated preferences', () => {
   const migration = setup()
@@ -88,7 +69,7 @@ it('moves bot state and roots in isolation, preserving source and unrelated pref
   })
   const path = join(source, 'profiles', 'local', 'profile-state.db')
   const before = readFileSync(path)
-  migration.queueMigration(['bots'])
+  migration.queueMigration(['bots'], 'overwrite')
   migration.applyPending()
   expect(migration.status().receipt?.success).toBe(true)
   const moved = join(target, 'bots', 'a')
@@ -128,11 +109,15 @@ it('rolls back every file and database after a destination write conflict', () =
   }
   const db = join(target, 'profiles', 'local', 'profile-state.db')
   const before = readFileSync(db)
+  profile(source, { settings: { pluginIconTheme: 'new', disabledPlugins: ['incoming'] } })
+  writeFileSync(join(source, 'plugins-data', 'extra'), 'incoming')
   migration.queueMigration(['pluginsAndMcp'])
   migration.applyPending()
   expect(migration.status().receipt).toMatchObject({ success: false })
   expect(readFileSync(file, 'utf8')).toBe('old')
   expect(readFileSync(db).equals(before)).toBe(true)
+  expect(existsSync(join(target, 'plugins-data', 'extra'))).toBe(false)
+  expect(existsSync(join(target, 'migration-pending.json'))).toBe(false)
 })
 
 it('restores only migrated settings and files even after unrelated edits and source removal', () => {
@@ -157,9 +142,12 @@ it('restores only migrated settings and files even after unrelated edits and sou
     settings: { theme: 'dark', disabledPlugins: ['x'], pluginConsents: { x: 'v1' } }
   })
   profile(target, { settings: { theme: 'light', disabledPlugins: ['y'] } })
-  migration.queueMigration(['pluginsAndMcp'])
+  migration.queueMigration(['pluginsAndMcp'], 'overwrite')
   migration.applyPending()
+  removeMigrationMode(migration.status().latestBackup!.id)
   const { receipt, latestBackup } = migration.status()
+  expect(latestBackup?.mode).toBe('overwrite')
+  expect(receipt?.mode).toBe('overwrite')
   expect(receipt?.success).toBe(true)
   expect(receipt?.signInHints).toContain('cloud')
   expect(latestBackup?.modules).toEqual(['pluginsAndMcp'])
@@ -230,24 +218,6 @@ it('copies committed WAL without connecting to the official files or inheriting 
     current.close()
   }
 })
-
-function writeIndex(dir: string, ids: string[], activeProfileId: string) {
-  const index = {
-    schemaVersion: 1,
-    activeProfileId,
-    profiles: ids.map((id) => ({
-      id,
-      name: id,
-      kind: 'local',
-      createdAt: 1,
-      updatedAt: 1,
-      lastOpenedAt: 1,
-      avatar: { kind: 'initials', initials: 'A', color: 'neutral' }
-    }))
-  }
-  writeFileSync(join(dir, 'orca-profile-index.json'), JSON.stringify(index))
-  return index
-}
 
 it('indexes only missing bot profiles as local and keeps the current MyOrca profile', () => {
   const migration = setup()
@@ -348,7 +318,7 @@ it('finishes a blocked rollback on the next startup before admitting profile rea
   })
   writeFileSync(join(source, 'bot-look-around.json'), '{}')
   writeFileSync(destination, 'original')
-  migration.queueMigration(['bots'])
+  migration.queueMigration(['bots'], 'overwrite')
   expect(() => migration.applyPending()).toThrow(
     expect.objectContaining({
       code: 'ENOENT',
@@ -416,7 +386,7 @@ it('completes rollback and releases staging even when the failure receipt cannot
   writeFileSync(destination, 'original')
   writeFileSync(join(source, 'bot-look-around.json'), '{}')
   mkdirSync(join(target, 'migration-receipt.json'))
-  migration.queueMigration(['bots'])
+  migration.queueMigration(['bots'], 'overwrite')
   expect(migration.applyPending()).toMatchObject({ success: false, action: 'migrate' })
   expect(readFileSync(destination, 'utf8')).toBe('original')
   expect(migration.status().receipt).toBeNull()
@@ -576,4 +546,201 @@ it('never interprets a migration as a restore when a pending record mixes the tw
   expect(() => migration.applyPending()).toThrow()
   expect(existsSync(join(target, 'plugins-data'))).toBe(true)
   expect(migration.status().latestBackup?.id).toBe(id)
+})
+
+it('defaults to merging workspace identities without replacing preferences or open tabs', () => {
+  const migration = setup()
+  writeIndex(target, ['local', 'mine'], 'mine')
+  writeIndex(source, ['local', 'other'], 'local')
+  profile(target, {
+    repos: [{ id: 'mine', path: '/repo' }],
+    projects: [{ id: 'home2' }],
+    settings: { theme: 'dark' },
+    ui: { zoom: 1 },
+    workspaceSession: { tabs: ['mine'] }
+  })
+  profile(source, {
+    repos: [
+      { id: 'same', path: '/repo/' },
+      { id: 'new', path: '/new' }
+    ],
+    projects: [{ id: 'home', sourceRepoIds: ['same'] }],
+    projectHostSetups: [{ id: 'setup', repoId: 'same' }],
+    automations: [{ id: 'a', runContext: { repoId: 'same', projectHostSetupId: 'setup' } }],
+    folderWorkspaces: [
+      { id: 'remote', connectionId: 'ssh', folderPath: join(shared, 'bots', 'bot') }
+    ],
+    settings: { theme: 'light', fontSize: 12, httpProxyUrl: 'secret' },
+    ui: { zoom: 3 },
+    workspaceSession: { tabs: ['foreign'] },
+    workspaceSessionsByHostId: { a: {} }
+  })
+  for (let pass = 0; pass < 2; pass++) {
+    migration.queueMigration(['workspacesAndSettings'])
+    migration.applyPending()
+    expect(migration.status()).toMatchObject({
+      receipt: { success: true, mode: 'merge' },
+      latestBackup: { mode: 'merge' }
+    })
+    expect(profile(target)).toEqual({
+      repos: [
+        { id: 'mine', path: '/repo' },
+        { id: 'new', path: '/new' }
+      ],
+      projects: [{ id: 'home2' }, { id: 'home', sourceRepoIds: ['mine'] }],
+      projectHostSetups: [{ id: 'setup', repoId: 'mine' }],
+      automations: [{ id: 'a', runContext: { repoId: 'mine', projectHostSetupId: 'setup' } }],
+      folderWorkspaces: [
+        { id: 'remote', connectionId: 'ssh', folderPath: join(shared, 'bots', 'bot') }
+      ],
+      settings: { theme: 'dark', fontSize: 12 },
+      ui: { zoom: 1 },
+      workspaceSession: { tabs: ['mine'] }
+    })
+    expect(JSON.parse(readFileSync(join(target, 'orca-profile-index.json'), 'utf8'))).toMatchObject(
+      { activeProfileId: 'mine', profiles: [{ id: 'local' }, { id: 'mine' }, { id: 'other' }] }
+    )
+  }
+})
+
+it('merges bot mounts alone, relocating collisions once across profile, files and sessions', () => {
+  const migration = setup()
+  const bot = join(shared, 'bots', 'bot')
+  const local = join(target, 'bots', 'bot')
+  const moved = join(target, 'bots', 'bot-3')
+  for (const path of [bot, local, `${bot}-2`]) {
+    mkdirSync(path, { recursive: true })
+    writeFileSync(join(path, 'soul'), path)
+  }
+  writeFileSync(join(bot, 'config.json'), JSON.stringify({ root: bot }))
+  const original = {
+    bots: [{ id: 'mine', folder: 'bot' }],
+    projectGroups: [{ id: 'g', parentPath: join(target, 'bots') }],
+    folderWorkspaces: [{ id: 'w', folderPath: local, projectGroupId: 'g' }]
+  }
+  profile(target, original)
+  profile(source, {
+    bots: [
+      { id: 'a', folder: 'bot', folderWorkspaceId: 'wa' },
+      { id: 'b', folder: 'bot-2' }
+    ],
+    projectGroups: [{ id: 'src', parentPath: join(shared, 'bots') }],
+    folderWorkspaces: [
+      { id: 'wa', folderPath: bot, projectGroupId: 'src' },
+      { id: 'other', folderPath: '/other' }
+    ],
+    worktreeMeta: { [bot]: { path: bot } }
+  })
+  const db = new Database(join(source, 'agent-session-domain.db'))
+  migrateJournalDomainSchema(db)
+  db.prepare('INSERT INTO agent_session_records VALUES (?,?)').run(
+    'a',
+    JSON.stringify({ launchDirectory: bot })
+  )
+  db.close()
+  migration.queueMigration(['bots'])
+  migration.applyPending()
+  expect(profile(target)).toEqual({
+    ...original,
+    bots: [
+      ...original.bots,
+      { id: 'a', folder: 'bot-3', folderWorkspaceId: 'wa' },
+      { id: 'b', folder: 'bot-2' }
+    ],
+    folderWorkspaces: [
+      ...original.folderWorkspaces,
+      { id: 'wa', folderPath: moved, projectGroupId: 'g' }
+    ]
+  })
+  expect(readFileSync(join(local, 'soul'), 'utf8')).toBe(local)
+  expect(readFileSync(join(moved, 'config.json'), 'utf8')).toBe(JSON.stringify({ root: moved }))
+  migration.queueRestore(migration.status().latestBackup!.id)
+  migration.applyPending()
+  expect(profile(target)).toEqual(original)
+  expect(readdirSync(join(target, 'bots'))).toEqual(['bot'])
+  for (let i = 0; i < 2; i++) {
+    migration.queueMigration(['bots', 'sessions', 'workspacesAndSettings'])
+    migration.applyPending()
+    expect(migration.readReceipt()?.success).toBe(true)
+    expect(readdirSync(join(target, 'bots')).sort()).toEqual(['bot', 'bot-2', 'bot-3'])
+    if (i === 0) {
+      writeFileSync(join(bot, 'after'), 'source change')
+      writeFileSync(join(moved, 'config.json'), '{"local":true}')
+    }
+    expect(existsSync(join(moved, 'after'))).toBe(false)
+    expect(readFileSync(join(moved, 'config.json'), 'utf8')).toBe('{"local":true}')
+    expect(profile(target).folderWorkspaces).toContainEqual({
+      id: 'wa',
+      folderPath: moved,
+      projectGroupId: 'g'
+    })
+    expect(profile(target).worktreeMeta).toEqual({ [moved]: { path: moved } })
+    const copy = new Database(join(target, 'agent-session-domain.db'))
+    expect(copy.prepare('SELECT record_json FROM agent_session_records').get()?.record_json).toBe(
+      JSON.stringify({ launchDirectory: moved })
+    )
+    copy.close()
+  }
+})
+
+it('keeps installed plugins intact and adds only new lock records and missing data', () => {
+  const migration = setup()
+  for (const dir of [target, source]) {
+    mkdirSync(join(dir, 'plugins', 'same'), { recursive: true })
+    mkdirSync(join(dir, 'plugins-data'))
+    writeFileSync(join(dir, 'plugins', 'same', dir === target ? 'mine' : 'foreign'), 'code')
+    writeFileSync(join(dir, 'plugins-data', 'keep'), dir)
+    writeFileSync(
+      join(dir, 'plugins', 'plugins.lock.json'),
+      JSON.stringify({
+        version: 1,
+        plugins: dir === target ? { same: 'mine' } : { same: 'foreign', extra: 'new' }
+      })
+    )
+    writeFileSync(
+      join(dir, 'bot-look-around.json'),
+      JSON.stringify({ bots: dir === target ? { same: 1 } : { same: 2, extra: 3 } })
+    )
+  }
+  mkdirSync(join(source, 'plugins', 'extra'))
+  writeFileSync(join(source, 'plugins-data', 'extra'), 'ok')
+  migration.queueMigration(['pluginsAndMcp', 'bots'])
+  migration.applyPending()
+  expect(migration.readReceipt()?.success).toBe(true)
+  expect(readdirSync(join(target, 'plugins', 'same'))).toEqual(['mine'])
+  expect(existsSync(join(target, 'plugins', 'extra'))).toBe(true)
+  expect(
+    JSON.parse(readFileSync(join(target, 'plugins', 'plugins.lock.json'), 'utf8')).plugins
+  ).toEqual({ same: 'mine', extra: 'new' })
+  expect(readFileSync(join(target, 'plugins-data', 'keep'), 'utf8')).toBe(target)
+  expect(readFileSync(join(target, 'plugins-data', 'extra'), 'utf8')).toBe('ok')
+  expect(JSON.parse(readFileSync(join(target, 'bot-look-around.json'), 'utf8')).bots).toEqual({
+    same: 1,
+    extra: 3
+  })
+})
+
+it('keeps imported group replies attached to their own messages', () => {
+  const migration = setup()
+  const name = 'orchestration.db'
+  for (const [dir, id] of [
+    [target, 'mine'],
+    [source, 'new']
+  ]) {
+    seedGroup(dir, name, id)
+  }
+  migration.queueMigration(['bots'])
+  migration.applyPending()
+  const db = new Database(join(target, name))
+  try {
+    expect(
+      db
+        .prepare(
+          'SELECT m.id FROM bot_group_messages m JOIN bot_group_posted_replies r ON r.after_sequence=m.sequence AND r.message_id=m.id ORDER BY m.sequence'
+        )
+        .all()
+    ).toEqual([{ id: 'mine' }, { id: 'new' }])
+  } finally {
+    db.close()
+  }
 })

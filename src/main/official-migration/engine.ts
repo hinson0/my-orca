@@ -2,6 +2,7 @@ import { lstatSync, mkdirSync, realpathSync, rmSync } from 'node:fs'
 import { dirname, join, sep } from 'node:path'
 import {
   MIGRATION_CREDENTIALS,
+  type MigrationMode,
   type MigrationModule,
   type MigrationReceipt,
   type MigrationStatus
@@ -15,17 +16,10 @@ import {
   OfficialOrcaRunningError,
   RECEIPT_FILE
 } from './protocol'
+import { intentSchema, receiptSchema, type Intent } from './schemas'
 import { stageFiles } from './files'
-import {
-  directory,
-  intentSchema,
-  newBackupId,
-  readJson,
-  receiptSchema,
-  save,
-  transactions,
-  type Intent
-} from './transaction'
+import { directoryExists as directory } from './path-relocation'
+import { newBackupId, readJson, save, transactions } from './transaction'
 
 export type MigrationRoots = { source: string; target: string; shared: string }
 
@@ -54,7 +48,7 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
       throw new OfficialOrcaRunningError()
     }
   }
-  function queue(modules: MigrationModule[], backup?: string) {
+  function queue(modules: MigrationModule[], mode: MigrationMode, backup?: string) {
     checkRoots()
     if (lstatSync(tx.pending, { throwIfNoEntry: false })) {
       throw new MigrationError({ reason: 'queued' }, 'Migration already queued')
@@ -62,6 +56,7 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
     const intent = intentSchema.parse({
       action: backup ? 'restore' : 'migrate',
       id: newBackupId(),
+      mode,
       modules,
       backup
     })
@@ -78,7 +73,7 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
     syncDirectoryDurablySync(target)
   }
   function apply(intent: Intent): MigrationReceipt | undefined {
-    const { action, modules, id, backup } = intent
+    const { mode, action, modules, id, backup } = intent
     const { root, stage, old } = tx.paths(id)
     let owned = intent.applying
     try {
@@ -101,7 +96,7 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
         checkSource()
       }
       const manifest = backup ? tx.load(backup, 'restore') : null
-      if (manifest && manifest.modules.join() !== modules.join()) {
+      if (manifest && (manifest.mode !== mode || manifest.modules.join() !== modules.join())) {
         throw new MigrationError({ reason: 'backup' }, 'Backup modules have changed')
       }
       mkdirSync(dirname(root), { recursive: true, mode: 0o700 })
@@ -110,16 +105,18 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
       mkdirSync(stage, { mode: 0o700 })
       mkdirSync(old, { mode: 0o700 })
       const from = backup ? { ...roots, source: tx.paths(backup).old } : roots
-      const { names, addedProfiles } = stageFiles(
+      const { names, addedProfiles, foundSource } = stageFiles(
         from,
         stage,
         modules,
+        mode,
         manifest?.files.map((file) => file.name),
         manifest?.addedProfiles
       )
       if (
         !backup &&
-        !names.some((name) => lstatSync(join(stage, name), { throwIfNoEntry: false }))
+        (!foundSource ||
+          !names.some((name) => lstatSync(join(stage, name), { throwIfNoEntry: false })))
       ) {
         throw new MigrationError({ reason: 'source' }, 'No matching Orca data found')
       }
@@ -129,6 +126,7 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
       }
       save(receipt, {
         action,
+        mode,
         modules,
         success: true,
         signInHints: backup ? [] : [...MIGRATION_CREDENTIALS]
@@ -146,6 +144,7 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
       }
       const result: MigrationReceipt = {
         action,
+        mode,
         modules,
         success: false,
         signInHints: [],
@@ -207,8 +206,8 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
       }
       return status
     },
-    queueMigration(modules: MigrationModule[]) {
-      queue(modules)
+    queueMigration(modules: MigrationModule[], mode: MigrationMode = 'merge') {
+      queue(modules, mode)
     },
     queueRestore(backupId: string) {
       const latest = tx.latest()
@@ -218,7 +217,7 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
           'Backup changed. Refresh and confirm the latest backup.'
         )
       }
-      queue(latest.modules, latest.id)
+      queue(latest.modules, latest.mode, latest.id)
     },
     clearReceipt() {
       checkRoots()

@@ -1,7 +1,10 @@
-import { copyFileSync, lstatSync, mkdirSync } from 'node:fs'
+import { constants, copyFileSync, lstatSync, mkdirSync } from 'node:fs'
 import { basename, dirname } from 'node:path'
 import { JOURNAL_DOMAIN_SCHEMA_VERSION } from '../native-chat/agent-session-journal/database/journal-domain-schema-version'
 import Database from '../sqlite/sync-database'
+import { isRecord } from '../persistence/profile-state/documents/profile-state-document-validation'
+import { isRemote } from './mounts'
+import type { WorkspaceAliases } from './workspace-aliases'
 import { MigrationError } from './protocol'
 import { runJournalTransaction } from '../native-chat/agent-session-journal/database/journal-database'
 import { profileStateDatabaseFiles } from '../persistence/profile-state/database/profile-state-storage-classification'
@@ -21,10 +24,18 @@ export function copySqliteFamily(from: string, to: string, optional = false): bo
     }
     return false
   }
+  for (const path of profileStateDatabaseFiles(to)) {
+    if (lstatSync(path, { throwIfNoEntry: false })) {
+      throw new MigrationError(
+        { reason: 'invalid', detail: basename(path) },
+        'Occupied SQLite destination'
+      )
+    }
+  }
   mkdirSync(dirname(to), { recursive: true, mode: 0o700 })
   for (const file of files) {
     if (!file.endsWith('-shm')) {
-      copyFileSync(file, to + file.slice(from.length))
+      copyFileSync(file, to + file.slice(from.length), constants.COPYFILE_EXCL)
     }
   }
   return true
@@ -35,35 +46,57 @@ const pathFields = new Set([
   'launchDirectory',
   'cwd',
   'workspacePath',
+  'folderPath',
+  'worktreePath',
+  'worktreeId',
   'snapshotPath',
   'documentPath'
 ])
 const pathLists = new Set(['attachments', 'outputImagePaths', 'paths'])
 
-function relocateJson(json: string, rewrite: (value: string) => string) {
+type PathRelocation = {
+  rewrite: (value: string) => string
+  sources: string[]
+  sessionAliases: WorkspaceAliases
+}
+
+function relocateJson(json: string, { rewrite, sessionAliases }: PathRelocation) {
   let changed = false
-  function relocate(value: unknown) {
+  function visit(value: unknown, field: string, remote: boolean): unknown {
+    if (Array.isArray(value)) {
+      return value.map((item) => visit(item, field, remote))
+    }
+    if (isRecord(value)) {
+      const hosted = remote || isRemote(value)
+      for (const [key, item] of Object.entries(value)) {
+        value[key] = visit(item, key, hosted)
+      }
+    }
     if (typeof value !== 'string') {
       return value
     }
-    const next = rewrite(value)
+    let next = value
+    if (field === 'workspaceId' || field === 'worktreeId') {
+      next = sessionAliases.rewrite(value, rewrite, remote)
+    } else if (field === 'folderWorkspaceId') {
+      next = sessionAliases.folders.get(value) ?? value
+    } else if (field === 'repoId') {
+      next = sessionAliases.repos.get(value) ?? value
+    } else if (pathFields.has(field) || pathLists.has(field)) {
+      next = remote ? value : rewrite(value)
+    }
     changed ||= next !== value
     return next
   }
-  const parsed = JSON.parse(json, (key, value) => {
-    if (pathLists.has(key) && Array.isArray(value)) {
-      return value.map(relocate)
-    }
-    return pathFields.has(key) ? relocate(value) : value
-  })
+  const parsed = visit(JSON.parse(json), '', false)
   return changed ? JSON.stringify(parsed) : null
 }
 
-type PathRelocation = { rewrite: (value: string) => string; sources: string[] }
-
-function relocateSessionPaths(db: Database.Database, { rewrite, sources }: PathRelocation) {
+function relocateSessionPaths(db: Database.Database, relocation: PathRelocation) {
+  const { sessionAliases, sources, rewrite } = relocation
   const documents = [
     ['agent_session_records', 'record_json'],
+    ['agent_session_operations', 'row_json'],
     ['journal_items', 'payload_json'],
     ['journal_submission_attempts', 'payload_json'],
     ['journal_submission_attempts', 'admission_body_json'],
@@ -71,6 +104,18 @@ function relocateSessionPaths(db: Database.Database, { rewrite, sources }: PathR
     ['journal_events', 'changes_json']
   ] as const
   runJournalTransaction(db, () => {
+    db.function('relocate_workspace', (value) => {
+      if (typeof value !== 'string') {
+        throw new Error('Invalid journal workspace')
+      }
+      return sessionAliases.rewrite(value, rewrite)
+    })
+    for (const table of ['journal_chat_state', 'journal_sessions']) {
+      if (db.prepare("SELECT 1 FROM pragma_table_info(?) WHERE name='workspace_id'").get(table)) {
+        db.exec(`UPDATE ${table} SET workspace_id=relocate_workspace(workspace_id)
+          WHERE workspace_id <> relocate_workspace(workspace_id)`)
+      }
+    }
     for (const [table, column] of documents) {
       const columns = new Set(
         db
@@ -104,13 +149,15 @@ function relocateSessionPaths(db: Database.Database, { rewrite, sources }: PathR
           ? ' AND NOT EXISTS (SELECT 1 FROM journal_text_tail t WHERE t.session_id=journal_items.session_id AND t.epoch=journal_items.epoch AND t.item_id=journal_items.item_id)'
           : ''
       const read = db.prepare(`SELECT rowid, ${column} AS json FROM ${table}
-        WHERE rowid > ? AND (instr(${column}, ?) OR instr(${column}, ?))${preserveTail}
+        WHERE rowid > ? AND (instr(${column}, ?) OR instr(${column}, ?)
+          OR instr(${column}, '"workspaceId"') OR instr(${column}, '"worktreeId"')
+          OR instr(${column}, '"folderWorkspaceId"') OR instr(${column}, '"repoId"'))${preserveTail}
         ORDER BY rowid LIMIT 1`)
       const update = db.prepare(`UPDATE ${table} SET ${column}=?${reset} WHERE rowid=?`)
       let after = Number.MIN_SAFE_INTEGER
       for (let row = read.get(after, ...sources); row; row = read.get(after, ...sources)) {
         after = Number(row.rowid)
-        const json = relocateJson(String(row.json), rewrite)
+        const json = relocateJson(String(row.json), relocation)
         if (json !== null) {
           update.run(json, after)
         }
