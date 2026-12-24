@@ -19,6 +19,7 @@ import {
 } from '../filesystem/durable-file-write'
 import { MigrationError, PENDING_FILE } from './protocol'
 import { idSchema, manifestSchema, type Manifest, type Intent } from './schemas'
+import { directoryExists as directory } from './path-relocation'
 import { allowedFile, requiredFiles } from './files'
 
 export function readJson(path: string): unknown {
@@ -44,14 +45,6 @@ function manifestDigest({ mode, modules, files, addedProfiles, createdAt }: Mani
       ])
     )
     .digest('hex')
-}
-
-export function directory(path: string) {
-  const stat = lstatSync(path, { throwIfNoEntry: false })
-  if (stat && !stat.isDirectory()) {
-    throw new Error(`Unsafe migration directory: ${path}`)
-  }
-  return !!stat
 }
 
 function checkParents(root: string, file: string) {

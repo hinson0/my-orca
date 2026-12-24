@@ -1,6 +1,6 @@
-import { mergeMounts } from './mounts'
+import { mergeMounts, isRemote, records, location } from './mounts'
 import type { ProfileMigration } from './profiles'
-import { normalize } from 'node:path'
+
 import type { MigrationModule } from '../../shared/official-migration'
 import { isRecord } from '../persistence/profile-state/documents/profile-state-document-validation'
 
@@ -92,19 +92,49 @@ function owner(domain: string, key: string, from: State, to: State): MigrationMo
   return 'workspacesAndSettings'
 }
 
-function rewritePaths(value: unknown, rewrite: ProfileMigration['rewrite']): unknown {
-  if (typeof value === 'string') {
-    return rewrite(value)
+function profileRewriter(source: State, target: State, options: ProfileMigration) {
+  const aliases = new Map<string, string>()
+  if (!options.restore && options.mode === 'merge') {
+    const local = new Map(records(target.repos).map((repo) => [location(repo, repo.path), repo.id]))
+    for (const repo of records(source.repos)) {
+      if (typeof repo.path !== 'string' || typeof repo.id !== 'string') {
+        continue
+      }
+      const path = isRemote(repo) ? repo.path : options.rewrite(repo.path)
+      const id = local.get(location(repo, path))
+      if (typeof id === 'string') {
+        aliases.set(repo.id, id)
+      }
+    }
   }
-  if (Array.isArray(value)) {
-    return value.map((item) => rewritePaths(item, rewrite))
+  function rewritePaths(value: unknown, field = '', remote = false): unknown {
+    if (typeof value === 'string') {
+      if (field === 'repoId' || field === 'sourceRepoIds' || field === 'repoIds') {
+        return aliases.get(value) ?? value
+      }
+      const index = value.indexOf('::')
+      const id = index > 0 ? aliases.get(value.slice(0, index)) : undefined
+      const mapped = id ? id + value.slice(index) : value
+      return remote ? mapped : options.rewrite(mapped)
+    }
+    if (Array.isArray(value)) {
+      return value.map((v) => rewritePaths(v, field, remote))
+    }
+    if (!isRecord(value)) {
+      return value
+    }
+    const hosted = remote || isRemote(value)
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => {
+        const mapped =
+          field === 'sparsePresetsByRepo' || field === 'retiredWorktreeNamesByRepo'
+            ? (aliases.get(key) ?? key)
+            : rewritePaths(key, '', hosted)
+        return [mapped, rewritePaths(item, key, hosted)]
+      })
+    )
   }
-  if (!isRecord(value)) {
-    return value
-  }
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [rewrite(key), rewritePaths(item, rewrite)])
-  )
+  return rewritePaths
 }
 
 const viewDomains = new Set(['workspaceSession', 'workspaceSessionsByHostId', 'onboarding'])
@@ -142,13 +172,7 @@ function appendMissing(key: string, current: unknown, incoming: unknown) {
       const path =
         key === 'repos' ? value.path : key === 'folderWorkspaces' ? value.folderPath : null
       if (typeof path === 'string') {
-        keys.push(
-          JSON.stringify([
-            value.connectionId,
-            value.executionHostId,
-            normalize(path).replace(/[/\\]+$/, '')
-          ])
-        )
+        keys.push(location(value, path))
       }
     }
     if (!keys.length) {
@@ -166,8 +190,13 @@ function appendMissing(key: string, current: unknown, incoming: unknown) {
   return [...current, ...incoming.filter(add)]
 }
 
-export function mergeProfileState(source: State, target: State, options: ProfileMigration): State {
-  const { modules, rewrite, restore } = options
+export function mergeProfileState(
+  source: State,
+  target: State,
+  options: ProfileMigration
+): State | null {
+  const { modules, restore } = options
+  const rewritePaths = profileRewriter(source, target, options)
   if (
     options.mode === 'merge' &&
     (modules.includes('bots') || modules.includes('workspacesAndSettings'))
@@ -175,6 +204,7 @@ export function mergeProfileState(source: State, target: State, options: Profile
     target = { ...target }
     source = mergeMounts(source, target, options)
   }
+  let matched = false
   function merge(domain: string, from: State, to: State): State {
     const selected = (key: string) => {
       const module = owner(domain, key, from, to)
@@ -195,7 +225,8 @@ export function mergeProfileState(source: State, target: State, options: Profile
         if (!selected(key) || (!domain && viewDomains.has(key))) {
           continue
         }
-        const next = rewritePaths(value, rewrite)
+        matched = true
+        const next = rewritePaths(value, key)
         if (!Object.hasOwn(to, key)) {
           Object.defineProperty(result, key, {
             value: next,
@@ -212,7 +243,7 @@ export function mergeProfileState(source: State, target: State, options: Profile
     const kept = Object.entries(to).filter(([key]) => !selected(key))
     const incoming = Object.entries(from)
       .filter(([key]) => selected(key))
-      .map(([key, value]) => [key, rewritePaths(value, rewrite)])
+      .map(([key, value]) => [key, rewritePaths(value, key)])
     return Object.fromEntries([...kept, ...incoming])
   }
   const { settings: _settings, ui: _ui, ...domains } = source
@@ -234,5 +265,5 @@ export function mergeProfileState(source: State, target: State, options: Profile
       result[domain] = values
     }
   }
-  return result
+  return !restore && options.mode === 'merge' && !matched ? null : result
 }

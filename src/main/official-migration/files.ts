@@ -105,6 +105,7 @@ export function stageFiles(
     )
   }
   const { files: profiles, includeIndex } = staged
+  let foundSource = profiles.length > 0 || includeIndex
   const files = new Set(restoreFiles)
   if (includeIndex) {
     files.add(indexFile)
@@ -150,6 +151,7 @@ export function stageFiles(
     if (merge && name === 'ai-vault') {
       continue
     }
+    foundSource ||= !!stat
     if (merge && database.test(name)) {
       const incoming = join(stage, 'input', name)
       if (stat) {
@@ -200,5 +202,5 @@ export function stageFiles(
       cpSync(from, to, { recursive: true, verbatimSymlinks: true })
     }
   }
-  return { names: [...files], addedProfiles }
+  return { names: [...files], addedProfiles, foundSource }
 }

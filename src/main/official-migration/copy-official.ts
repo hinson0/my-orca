@@ -36,6 +36,9 @@ function mergeConfig(
     throw new Error('Invalid migration configuration')
   }
   const merged = { ...incoming, ...current }
+  if (isRecord(incoming.bots) && isRecord(current.bots)) {
+    merged.bots = { ...incoming.bots, ...current.bots }
+  }
   if (plugins) {
     if (!isRecord(incoming.plugins) || (entry && !isRecord(current.plugins))) {
       throw new Error('Invalid plugin lock')

@@ -35,6 +35,9 @@ const pathFields = new Set([
   'launchDirectory',
   'cwd',
   'workspacePath',
+  'folderPath',
+  'worktreePath',
+  'worktreeId',
   'snapshotPath',
   'documentPath'
 ])
@@ -64,6 +67,7 @@ type PathRelocation = { rewrite: (value: string) => string; sources: string[] }
 function relocateSessionPaths(db: Database.Database, { rewrite, sources }: PathRelocation) {
   const documents = [
     ['agent_session_records', 'record_json'],
+    ['agent_session_operations', 'row_json'],
     ['journal_items', 'payload_json'],
     ['journal_submission_attempts', 'payload_json'],
     ['journal_submission_attempts', 'admission_body_json'],

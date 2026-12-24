@@ -261,6 +261,9 @@ export function stageProfiles(options: ProfileMigration) {
     try {
       const current = readProfileStateParsedSnapshot(destination).state
       const next = mergeProfileState(state, current, options)
+      if (!next) {
+        continue
+      }
       const keepEmpty =
         exists && (restore || hasTarget || modules.includes('workspacesAndSettings'))
       if (!keepEmpty && Object.keys(next).length === 0) {

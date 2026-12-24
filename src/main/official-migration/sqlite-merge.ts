@@ -2,6 +2,9 @@ import { basename } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import Database from '../sqlite/sync-database'
 import { runJournalTransaction } from '../native-chat/agent-session-journal/database/journal-database'
+import { ensureOpenChatItems } from '../bots/bot-items-open-chat-read'
+import { ensureKeptWaitingAsks } from '../bots/bot-item-waiting-ask-keep'
+import { ensurePRWatchTables } from '../github/pr-watch/pr-watch-tables'
 import { MigrationError } from './protocol'
 
 const metadata = new Set([
@@ -41,6 +44,7 @@ const eventReferences = new Set([
   'reassign_event',
   'added_event',
   'ask',
+  'at',
   'desired_event'
 ])
 
@@ -54,6 +58,10 @@ function planItems(db: Database.Database) {
  max((SELECT max(number) FROM main.items),(SELECT max(number) FROM pending))+row_number() OVER(PARTITION BY collision ORDER BY number)
  ELSE number END FROM pending`)
   return Number(db.prepare('SELECT coalesce(max(id),0) AS last FROM main.item_events').get()?.last)
+}
+
+function groupSequence(expression: string) {
+  return `coalesce((SELECT t.sequence FROM incoming.bot_group_messages o JOIN main.bot_group_messages t USING(id) WHERE o.sequence=${expression}),0)`
 }
 
 function mergeTable(db: Database.Database, table: string, eventOffset?: number) {
@@ -100,6 +108,17 @@ function mergeTable(db: Database.Database, table: string, eventOffset?: number) 
         return `CASE WHEN s.${field}>0 THEN s.${field}+${eventOffset} ELSE s.${field} END`
       }
     }
+    if (table.startsWith('bot_group_')) {
+      if (
+        field === '"after_sequence"' ||
+        (table === 'bot_group_reply_anchor_frontier' && field === '"sequence"')
+      ) {
+        return groupSequence(`s.${field}`)
+      }
+      if (table === 'bot_group_sidebar' && field === '"latest"') {
+        return `CASE WHEN json_type(s.latest,'$.sequence')='integer' THEN json_set(s.latest,'$.sequence',${groupSequence("json_extract(s.latest,'$.sequence')")}) ELSE s.latest END`
+      }
+    }
     if (table === 'pr_event_deliveries' && field === '"event_id"') {
       return `(SELECT t.id FROM incoming.pr_check_events o JOIN main.pr_check_events t USING(pr_key,head_sha,occurrence) WHERE o.id=s.event_id)`
     }
@@ -114,11 +133,28 @@ export function mergeDatabase(file: string, incoming: string) {
   const db = new Database(file, { fileMustExist: true })
   try {
     db.prepare('ATTACH DATABASE ? AS incoming').run(`${pathToFileURL(incoming).href}?mode=ro`)
+    const missing = (table: string) =>
+      db
+        .prepare(
+          "SELECT 1 FROM incoming.sqlite_schema WHERE type='table' AND name=? EXCEPT SELECT 1 FROM main.sqlite_schema WHERE type='table' AND name=?"
+        )
+        .get(table, table)
+    if (basename(file) === 'bot-items.sqlite') {
+      if (missing('item_waiting_asks')) {
+        ensureKeptWaitingAsks(db)
+      }
+      if (missing('open_chat_items')) {
+        ensureOpenChatItems(db, true)
+      }
+    }
+    if (basename(file) === 'agent-session-domain.db' && missing('pr_check_events')) {
+      ensurePRWatchTables(db)
+    }
     runJournalTransaction(db, () => {
       db.exec('PRAGMA defer_foreign_keys=ON')
       const tables = db
         .prepare(
-          `SELECT name FROM incoming.sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*' ORDER BY name='pr_event_deliveries'`
+          `SELECT name FROM incoming.sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*' ORDER BY name IN ('items','bot_group_messages') DESC, name='pr_event_deliveries'`
         )
         .all()
       const eventOffset =

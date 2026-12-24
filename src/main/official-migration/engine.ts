@@ -18,7 +18,8 @@ import {
 } from './protocol'
 import { intentSchema, receiptSchema, type Intent } from './schemas'
 import { stageFiles } from './files'
-import { directory, newBackupId, readJson, save, transactions } from './transaction'
+import { directoryExists as directory } from './path-relocation'
+import { newBackupId, readJson, save, transactions } from './transaction'
 
 export type MigrationRoots = { source: string; target: string; shared: string }
 
@@ -104,7 +105,7 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
       mkdirSync(stage, { mode: 0o700 })
       mkdirSync(old, { mode: 0o700 })
       const from = backup ? { ...roots, source: tx.paths(backup).old } : roots
-      const { names, addedProfiles } = stageFiles(
+      const { names, addedProfiles, foundSource } = stageFiles(
         from,
         stage,
         modules,
@@ -114,7 +115,8 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
       )
       if (
         !backup &&
-        !names.some((name) => lstatSync(join(stage, name), { throwIfNoEntry: false }))
+        (!foundSource ||
+          !names.some((name) => lstatSync(join(stage, name), { throwIfNoEntry: false })))
       ) {
         throw new MigrationError({ reason: 'source' }, 'No matching Orca data found')
       }

@@ -5,31 +5,29 @@ import {
   symlinkSync,
   readlinkSync,
   mkdirSync,
-  mkdtempSync,
   rmSync,
   writeFileSync,
   readFileSync
 } from 'node:fs'
 import Database from '../sqlite/sync-database'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, afterEach } from 'vitest'
-import { profile, writeIndex } from './profile-fixture'
-import { migrateBotItems } from '../bots/bot-items-schema'
+import {
+  root,
+  source,
+  target,
+  shared,
+  setup,
+  profile,
+  writeIndex,
+  seedGroup,
+  seedItem,
+  seedSession
+} from './engine-fixture'
 import { migrateJournalDomainSchema } from '../native-chat/agent-session-journal/database/journal-domain-migrations'
 import { hasOfficialOrcaLock } from './official-orca-running'
-import { createMigration, OfficialOrcaRunningError } from './engine'
+import { OfficialOrcaRunningError } from './engine'
 
-const root = mkdtempSync(join(tmpdir(), 'official-migration-'))
-const source = join(root, 'Orca')
-const target = join(root, 'MyOrca')
-const shared = join(root, '.orca')
-function setup(running = () => false) {
-  for (const dir of [source, target, shared]) {
-    mkdirSync(dir, { recursive: true })
-  }
-  return createMigration({ source, target, shared, running })
-}
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
 it('blocks a running source at both queue time and startup', () => {
@@ -560,7 +558,12 @@ it('defaults to merging workspace identities without replacing preferences or op
       { id: 'same', path: '/repo/' },
       { id: 'new', path: '/new' }
     ],
-    projects: [{ id: 'home' }],
+    projects: [{ id: 'home', sourceRepoIds: ['same'] }],
+    projectHostSetups: [{ id: 'setup', repoId: 'same' }],
+    automations: [{ id: 'a', runContext: { repoId: 'same', projectHostSetupId: 'setup' } }],
+    folderWorkspaces: [
+      { id: 'remote', connectionId: 'ssh', folderPath: join(shared, 'bots', 'bot') }
+    ],
     settings: { theme: 'light', fontSize: 12, httpProxyUrl: 'secret' },
     ui: { zoom: 3 },
     workspaceSession: { tabs: ['foreign'] },
@@ -578,7 +581,12 @@ it('defaults to merging workspace identities without replacing preferences or op
         { id: 'mine', path: '/repo' },
         { id: 'new', path: '/new' }
       ],
-      projects: [{ id: 'home2' }, { id: 'home' }],
+      projects: [{ id: 'home2' }, { id: 'home', sourceRepoIds: ['mine'] }],
+      projectHostSetups: [{ id: 'setup', repoId: 'mine' }],
+      automations: [{ id: 'a', runContext: { repoId: 'mine', projectHostSetupId: 'setup' } }],
+      folderWorkspaces: [
+        { id: 'remote', connectionId: 'ssh', folderPath: join(shared, 'bots', 'bot') }
+      ],
       settings: { theme: 'dark', fontSize: 12 },
       ui: { zoom: 1 },
       workspaceSession: { tabs: ['mine'] }
@@ -665,18 +673,10 @@ it('merges session rows, tab positions and PR references idempotently and restor
     [target, 'local'],
     [source, 'new']
   ]) {
-    const db = new Database(join(dir, name))
-    migrateJournalDomainSchema(db)
-    db.prepare('INSERT INTO agent_session_records(session_id,record_json) VALUES (?,?)').run(
-      id,
-      '{}'
-    )
-    db.prepare('INSERT INTO agent_session_tabs VALUES (?,?,0)').run(id, id)
-    db.exec(`CREATE TABLE pr_check_events(id INTEGER PRIMARY KEY AUTOINCREMENT,pr_key TEXT,head_sha TEXT,occurrence INTEGER,UNIQUE(pr_key,head_sha,occurrence));
- CREATE TABLE pr_event_deliveries(chat_id TEXT,event_id INTEGER,PRIMARY KEY(chat_id,event_id));
- INSERT INTO pr_check_events VALUES(1,'${id}','sha',1);
- INSERT INTO pr_event_deliveries VALUES('${id}',1)`)
-    db.close()
+    const session = new Database(join(dir, name))
+    migrateJournalDomainSchema(session)
+    session.close()
+    seedSession(dir, name, id)
     mkdirSync(join(dir, 'ai-vault'))
     writeFileSync(join(dir, 'ai-vault', 'index'), id)
   }
@@ -728,13 +728,7 @@ it('assigns distinct bot item numbers and preserves event references across repe
     [target, 'mine'],
     [source, 'theirs']
   ]) {
-    const db = new Database(join(dir, name))
-    migrateBotItems(db)
-    db.exec(`INSERT INTO items(uid,number,owner_bot_id,chat_id,source,title,status,version,last_event_id,last_activity_at,created_at,updated_at)
- VALUES('${uid}',1,'b','c','{}','test','planned',1,1,1,1,1);
- INSERT INTO item_events(item_uid,kind,actor,data,action,created_at) VALUES('${uid}','made','{}','{}',1,1);
- INSERT INTO item_links VALUES('${uid}','url','${uid}',1)`)
-    db.close()
+    seedItem(dir, name, uid)
   }
   for (let i = 0; i < 2; i++) {
     migration.queueMigration(['bots'])
@@ -752,6 +746,7 @@ it('assigns distinct bot item numbers and preserves event references across repe
         { uid: 'mine', number: 1, id: 1, action: 1 },
         { uid: 'theirs', number: 2, id: 2, action: 2 }
       ])
+      expect(db.prepare('SELECT ask,at FROM item_waiting_asks').get()).toEqual({ ask: 2, at: 2 })
       expect(db.prepare('SELECT count(*) AS n FROM item_events').get()?.n).toBe(2)
     } finally {
       db.close()
@@ -775,7 +770,7 @@ it('keeps installed plugins intact and adds only new lock records and missing da
     )
     writeFileSync(
       join(dir, 'bot-look-around.json'),
-      JSON.stringify(dir === target ? { same: 1 } : { same: 2, extra: 3 })
+      JSON.stringify({ bots: dir === target ? { same: 1 } : { same: 2, extra: 3 } })
     )
   }
   mkdirSync(join(source, 'plugins', 'extra'))
@@ -790,8 +785,33 @@ it('keeps installed plugins intact and adds only new lock records and missing da
   ).toEqual({ same: 'mine', extra: 'new' })
   expect(readFileSync(join(target, 'plugins-data', 'keep'), 'utf8')).toBe(target)
   expect(readFileSync(join(target, 'plugins-data', 'extra'), 'utf8')).toBe('ok')
-  expect(JSON.parse(readFileSync(join(target, 'bot-look-around.json'), 'utf8'))).toEqual({
+  expect(JSON.parse(readFileSync(join(target, 'bot-look-around.json'), 'utf8')).bots).toEqual({
     same: 1,
     extra: 3
   })
+})
+
+it('keeps imported group replies attached to their own messages', () => {
+  const migration = setup()
+  const name = 'orchestration.db'
+  for (const [dir, id] of [
+    [target, 'mine'],
+    [source, 'new']
+  ]) {
+    seedGroup(dir, name, id)
+  }
+  migration.queueMigration(['bots'])
+  migration.applyPending()
+  const db = new Database(join(target, name))
+  try {
+    expect(
+      db
+        .prepare(
+          'SELECT m.id FROM bot_group_messages m JOIN bot_group_posted_replies r ON r.after_sequence=m.sequence AND r.message_id=m.id ORDER BY m.sequence'
+        )
+        .all()
+    ).toEqual([{ id: 'mine' }, { id: 'new' }])
+  } finally {
+    db.close()
+  }
 })
