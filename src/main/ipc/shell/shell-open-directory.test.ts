@@ -61,7 +61,7 @@ function windowsDirectory() {
     realpath: vi.spyOn(fs, 'realpath').mockImplementation(async (path) => path),
     exists: vi.spyOn(fs, 'statWithoutArchiveLock').mockResolvedValue(directoryStats),
     stat: vi.spyOn(fs, 'stat').mockResolvedValue(directoryStats),
-    mounts: vi.spyOn(mounts, 'readWslDistroDriveMounts').mockResolvedValue(null)
+    mounts: vi.spyOn(mounts, 'readWslDistroDriveMountsAsync').mockResolvedValue(null)
   }
 }
 

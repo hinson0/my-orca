@@ -2,7 +2,7 @@ import { win32 } from 'node:path'
 import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
 import { lstat, readlink, realpath } from '../../filesystem/asar-transparent-fs'
 import {
-  readWslDistroDriveMounts,
+  readWslDistroDriveMountsAsync,
   wslUncPathIsWindowsDriveFolder
 } from '../../wsl/filesystem/wsl-drive-unc-mounts'
 import { wslUncDriveFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
@@ -13,7 +13,7 @@ async function verifiedDrivePath(path: string): Promise<string> {
   if (!drive || !wsl) {
     return path
   }
-  const mounts = await readWslDistroDriveMounts(wsl.distro)
+  const mounts = await readWslDistroDriveMountsAsync(wsl.distro)
   return mounts && wslUncPathIsWindowsDriveFolder(path, wsl.distro, drive, mounts) ? drive : path
 }
 
