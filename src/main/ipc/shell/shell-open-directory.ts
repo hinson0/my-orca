@@ -8,7 +8,14 @@ import {
 import { resolveBrowsableMacDirectory } from './linked-file-inspection'
 import { resolveOwnedPathTarget } from './shell-owned-path-target'
 
-type Stage = 'input' | 'resolve' | 'package' | 'stat' | 'launch'
+const exceptionReason = {
+  resolve: 'not-found',
+  package: 'not-directory',
+  stat: 'not-found',
+  launch: 'launch-failed'
+} as const
+
+type Stage = 'input' | keyof typeof exceptionReason
 type Failure = Extract<ShellOpenDirectoryResult, { ok: false }>
 
 function failure(stage: Stage, reason: Failure['reason'], error?: unknown): Failure {
@@ -68,10 +75,6 @@ export async function openDirectoryInFileManager(
         : 'launch-failed'
     )
   } catch (error) {
-    return failure(
-      stage,
-      stage === 'launch' ? 'launch-failed' : stage === 'package' ? 'not-directory' : 'not-found',
-      error
-    )
+    return failure(stage, exceptionReason[stage], error)
   }
 }

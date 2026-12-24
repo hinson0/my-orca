@@ -48,34 +48,32 @@ async function isPermittedLocalUncTarget(
   return roots.some((root) => isPathInsideOrEqual(root, resolvedTarget))
 }
 
+type PathPurpose = 'item' | 'directory'
+
 export async function validateLocalPathTarget(
   pathValue: string,
   // Injectable path rules allow checking Windows-only WSL UNC paths.
   pathApi = usesWindowsPaths() ? win32 : posix,
   store?: RuntimeStore,
-  purpose: 'item' | 'directory' = 'item'
+  purpose: PathPurpose = 'item'
 ): Promise<{ ok: true; path: string } | { ok: false; reason: 'not-absolute' | 'not-found' }> {
   const normalizedPath = pathApi.normalize(pathValue)
   if (!pathApi.isAbsolute(normalizedPath)) {
     return { ok: false, reason: 'not-absolute' }
   }
+  const windows = pathApi === win32
+  const permitted = (candidate: string) => isPermittedLocalUncTarget(candidate, windows, store)
   if (purpose === 'directory') {
-    const path =
-      pathApi === win32
-        ? await resolveWindowsDirectoryTarget(normalizedPath, (candidate) =>
-            isPermittedLocalUncTarget(candidate, true, store)
-          )
-        : normalizedPath
+    const path = windows
+      ? await resolveWindowsDirectoryTarget(normalizedPath, permitted)
+      : normalizedPath
     if (!path) {
       return { ok: false, reason: 'not-found' }
     }
     await statWithoutArchiveLock(path)
     return { ok: true, path }
   }
-  if (!(await isPermittedLocalUncTarget(normalizedPath, pathApi === win32, store))) {
-    return { ok: false, reason: 'not-found' }
-  }
-  if (!(await pathExists(normalizedPath))) {
+  if (!(await permitted(normalizedPath)) || !(await pathExists(normalizedPath))) {
     return { ok: false, reason: 'not-found' }
   }
   return { ok: true, path: normalizedPath }
@@ -93,7 +91,7 @@ export async function resolveOwnedPathTarget(
   pathValue: string,
   ownerHostId: unknown,
   store?: RuntimeStore,
-  purpose: 'item' | 'directory' = 'item'
+  purpose: PathPurpose = 'item'
 ): Promise<{ ok: true; path: string } | { ok: false; reason: ShellOpenLocalPathFailureReason }> {
   if (isLocallyOwned(ownerHostId)) {
     return validateLocalPathTarget(pathValue, undefined, store, purpose)
