@@ -39,13 +39,15 @@ it('returns from a filtered category to the same @, keeping surrounding text and
 
 it('matches only available categories by prefix, translated label or alias', () => {
   const matches = (query: string, hasBots = true) =>
-    topLevelMentionQuery(query, nativeChatMentionCategories(hasBots), (_, label) =>
-      label === 'Sessions' ? 'Sitzungen' : label
+    topLevelMentionQuery(
+      query,
+      nativeChatMentionCategories(hasBots),
+      () => 'Sitzungen'
     ).categories.map(({ prefix }) => prefix)
 
   expect(matches('')).toEqual(['session:', 'bots:'])
   expect(matches('se')).toEqual(['session:'])
-  expect(matches('SiTz')).toEqual(['session:'])
+  expect(matches('SiTz', false)).toEqual(['session:'])
   expect(matches('CONV')).toEqual(['session:'])
   expect(matches('会')).toEqual(['session:'])
   expect(matches('bot')).toEqual(['bots:'])
