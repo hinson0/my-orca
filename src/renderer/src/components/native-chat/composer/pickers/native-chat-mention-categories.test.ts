@@ -71,4 +71,8 @@ it('disables files at bare @ and keeps the keyboard list in display order while 
     selection: { start: 11, end: 11 }
   })
   expect(top('agn').list({ ...results, files: ['agent.ts'] }).keys).toEqual(['agent.ts'])
+
+  const failure = { files: [], loading: false, failed: true }
+  expect(filtered.list(failure)).toMatchObject({ keys: ['\0session:'], failed: true })
+  expect(bare.list(failure)).toMatchObject({ keys: ['\0session:', '\0bots:'], failed: false })
 })

@@ -123,11 +123,8 @@ export function useNativeChatMentionList({
     opened?.()
   }, [opened])
   const recent = useNativeChatRecentMentions()
-  const fileQuery = topLevel
-    ? topLevel.fileQuery
-    : query !== null && /\s/.test(query)
-      ? null
-      : query
+  const directFileQuery = query !== null && /\s/.test(query) ? null : query
+  const fileQuery = topLevel ? topLevel.fileQuery : directFileQuery
   const workspaceFiles = useNativeChatMentionFiles({
     ...files,
     query: category || drill.open || (room && !room.withFiles) ? null : fileQuery

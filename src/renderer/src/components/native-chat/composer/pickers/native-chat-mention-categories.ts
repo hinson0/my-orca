@@ -6,7 +6,7 @@ import {
   sessionMentionToken
 } from '../../../../../../shared/native-chat/session-mention'
 import { aiVaultAgentLabel } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
-import type { NativeChatMentionFiles } from './use-native-chat-mention-files'
+import type { NativeChatWorkspaceFiles } from './use-native-chat-mention-files'
 import type { SessionOption, SessionTarget } from './native-chat-session-options'
 import type { NativeChatBotChatRoom } from '../../native-chat-room-context'
 
@@ -102,15 +102,18 @@ export function topLevelMentionQuery(
         return terms.some((term) => term.toLowerCase().includes(needle))
       })
     : categories
+  const fileQuery = query || null
   return {
     categories: matches,
-    fileQuery: query || null,
-    list(workspace: NativeChatMentionFiles) {
-      const results = query ? workspace : { files: [], loading: false, failed: false }
+    fileQuery,
+    list({ files, loading, failed, retry }: NativeChatWorkspaceFiles) {
+      const results = fileQuery
+        ? { files, loading, failed, retry }
+        : { files: [], loading: false, failed: false }
       return {
         ...results,
         categories: matches,
-        categoriesOnly: !query,
+        categoriesOnly: fileQuery === null,
         keys: [...matches.map(categoryKey), ...results.files]
       }
     }
