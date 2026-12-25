@@ -77,7 +77,7 @@ export function deleteAnnotationPinRange(pin: HTMLElement): void {
 function revealPin(pin: HTMLElement): void {
   const range = annotationPinRanges.get(pin)
   const code = range?.startContainer.parentElement?.closest<HTMLElement>(
-    '[data-native-chat-code-content]'
+    '[data-native-chat-code-content], [data-math-source]'
   )
   const line = range?.getClientRects()[0]
   if (code && line && code.scrollWidth > code.clientWidth) {

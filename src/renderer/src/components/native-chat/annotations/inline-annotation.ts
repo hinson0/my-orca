@@ -1,10 +1,18 @@
 import { serializeVisibleRangeText } from '../../../../../shared/markdown/markdown-math-selection'
+import {
+  collectSelectedFormulas,
+  formulaHasVisibleOverlap,
+  trimZeroOverlapFormulaEndpoints
+} from '../../../../../shared/markdown/markdown-math-overlap'
 import { formatNativeChatQuote } from '../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
 import {
   createStyleCaches,
+  elementPreservesNewlines,
+  isCollapsibleWhitespaceOnly,
   isHiddenLeaf,
   isSelectableElement,
-  enclosingClosedDetailsBody
+  enclosingClosedDetailsBody,
+  type StyleCaches
 } from '../../../../../shared/native-chat/input/quotes/selection-dom-visibility'
 
 export type AnnotationAnchor = {
@@ -36,7 +44,7 @@ function isValidAnchorFields(value: Record<string, unknown>): value is {
     typeof quote === 'string' &&
     quote.trim().length > 0 &&
     typeof anchorText === 'string' &&
-    anchorText.length > 0 &&
+    anchorText.trim().length > 0 &&
     Number.isSafeInteger(startOffset) &&
     (startOffset as number) >= 0 &&
     Number.isSafeInteger(endOffset) &&
@@ -75,10 +83,81 @@ export function sameInlineAnnotations(
 }
 
 const ignored =
-  '[data-native-chat-secret], [data-annotation-ignore], button, [aria-hidden=true], .sr-only, .select-none, svg'
+  '[data-native-chat-secret], [data-annotation-ignore], button, .sr-only, .select-none, svg, .katex-mathml, .vlist-s'
+const ZERO_WIDTH_RE = /[\u200b\ufeff]+/g
 
-export function indexAnnotationText(root: HTMLElement) {
-  const styles = createStyleCaches()
+function isIgnoredAriaHidden(element: Element): boolean {
+  const hidden = element.closest('[aria-hidden="true"]')
+  if (!hidden) {
+    return false
+  }
+  // KaTeX hides its visual layer from screen readers; keep it indexed when no outer ancestor hides the formula.
+  const isFormulaVisual =
+    hidden.classList.contains('katex-html') &&
+    hidden.closest('[data-math-source]') !== null &&
+    hidden.parentElement?.closest('[aria-hidden="true"]') === null
+  return !isFormulaVisual
+}
+
+function isSkippableEdgeSpan(node: Text, range: Range, styles: StyleCaches): boolean {
+  const start = node === range.startContainer ? range.startOffset : 0
+  const end = node === range.endContainer ? range.endOffset : node.length
+  if (start >= end) {
+    return true
+  }
+  const parent = node.parentElement
+  if (!parent || elementPreservesNewlines(parent, styles)) {
+    return false
+  }
+  return isCollapsibleWhitespaceOnly(node.data.slice(start, end))
+}
+
+function normalizeFormulaRange(root: HTMLElement, range: Range, styles: StyleCaches): Range | null {
+  const working = range.cloneRange()
+  const ancestor = working.commonAncestorContainer
+  let container = ancestor instanceof Element ? ancestor : ancestor.parentElement
+  if (!container || !root.contains(container)) {
+    return null
+  }
+  const containingFormula = container.closest<HTMLElement>('[data-math-source]')
+  if (containingFormula && root.contains(containingFormula)) {
+    if (
+      isHiddenLeaf(containingFormula, styles) ||
+      !isSelectableElement(containingFormula, styles) ||
+      enclosingClosedDetailsBody(containingFormula, styles) ||
+      !formulaHasVisibleOverlap(working, containingFormula)
+    ) {
+      return null
+    }
+    working.selectNodeContents(containingFormula)
+    return working
+  }
+  const trim = trimZeroOverlapFormulaEndpoints(working)
+  if (trim?.empty) {
+    return null
+  }
+  if (trim) {
+    working.setStart(trim.startNode, trim.startOffset)
+    working.setEnd(trim.endNode, trim.endOffset)
+    const trimmedAncestor = working.commonAncestorContainer
+    container = trimmedAncestor instanceof Element ? trimmedAncestor : trimmedAncestor.parentElement
+    if (working.collapsed || !container || !root.contains(container)) {
+      return null
+    }
+  }
+  const formulas = collectSelectedFormulas(container, working, styles)
+  const firstFormula = formulas[0]
+  const lastFormula = formulas.at(-1)
+  if (firstFormula?.contains(working.startContainer)) {
+    working.setStartBefore(firstFormula)
+  }
+  if (lastFormula?.contains(working.endContainer)) {
+    working.setEndAfter(lastFormula)
+  }
+  return working
+}
+
+export function indexAnnotationText(root: HTMLElement, styles = createStyleCaches()) {
   const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   const spans: { node: Text; start: number; end: number }[] = []
   let text = ''
@@ -89,6 +168,8 @@ export function indexAnnotationText(root: HTMLElement) {
       node.length &&
       parent &&
       !parent.closest(ignored) &&
+      !isIgnoredAriaHidden(parent) &&
+      !(parent.closest('[data-math-source]') && !node.data.replace(ZERO_WIDTH_RE, '')) &&
       !isHiddenLeaf(parent, styles) &&
       isSelectableElement(parent, styles) &&
       !enclosingClosedDetailsBody(node, styles)
@@ -109,18 +190,39 @@ export function captureAnnotationAnchor(
   if (range.collapsed || !root.contains(range.commonAncestorContainer)) {
     return null
   }
-  const { text, spans } = indexAnnotationText(root)
-  const selected = spans.filter(({ node }) => range.intersectsNode(node))
-  const first = selected[0]
-  const last = selected.at(-1)
-  if (!first || !last) {
+  const styles = createStyleCaches()
+  const workingRange = normalizeFormulaRange(root, range, styles)
+  if (!workingRange) {
     return null
   }
-  const startOffset = first.start + (range.startContainer === first.node ? range.startOffset : 0)
-  const endOffset = range.endContainer === last.node ? last.start + range.endOffset : last.end
+  const { text, spans } = indexAnnotationText(root, styles)
+  const selected = spans.filter(({ node }) => workingRange.intersectsNode(node))
+  let firstIndex = 0
+  let lastIndex = selected.length - 1
+  while (
+    firstIndex <= lastIndex &&
+    isSkippableEdgeSpan(selected[firstIndex].node, workingRange, styles)
+  ) {
+    firstIndex += 1
+  }
+  while (
+    lastIndex >= firstIndex &&
+    isSkippableEdgeSpan(selected[lastIndex].node, workingRange, styles)
+  ) {
+    lastIndex -= 1
+  }
+  if (firstIndex > lastIndex) {
+    return null
+  }
+  const first = selected[firstIndex]
+  const last = selected[lastIndex]
+  const startOffset =
+    first.start + (workingRange.startContainer === first.node ? workingRange.startOffset : 0)
+  const endOffset =
+    workingRange.endContainer === last.node ? last.start + workingRange.endOffset : last.end
   const anchorText = text.slice(startOffset, endOffset)
-  const quote = serializeVisibleRangeText(range, root)
-  return quote.trim() && anchorText
+  const quote = serializeVisibleRangeText(workingRange, root)
+  return quote.trim() && anchorText.trim()
     ? { messageId, quote, startOffset, endOffset, ...(anchorText !== quote && { anchorText }) }
     : null
 }
