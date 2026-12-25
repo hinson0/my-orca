@@ -1,4 +1,7 @@
-import { useContext, useMemo } from 'react'
+import { useContext, useMemo, useState } from 'react'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { nativeChatShowsLiveThinking } from '../../../../../../shared/native-chat/settings/native-chat-appearance-settings'
+import { resolveNativeChatToolRunDisclosure } from '../../../../../../shared/native-chat/tools/native-chat-tool-run-disclosure'
 import { NativeChatExpandable } from '../../messages/disclosure/NativeChatExpandable'
 import { useNativeChatDisclosure } from '../../messages/disclosure/native-chat-disclosure-store'
 import { NativeChatTranscriptScrollContext } from '../../viewport/scroll/native-chat-transcript-scroll-context'
@@ -92,34 +95,9 @@ export function NativeChatToolRun({
   runtimeContext?: RuntimeFileOperationArgs | null
 }): React.JSX.Element | null {
   const t = useTranslate()
+  const showLiveActivity = useAppStoreKey('settings', nativeChatShowsLiveThinking)
   const spacing = followsProse ? 'mt-2' : undefined
-  // Key reader overrides by controlling disclosure state so returning restores them without mid-render store writes.
-  const runKey =
-    disclosureId === undefined
-      ? undefined
-      : `run:${disclosureId}:${expandSignal}:${revealedDiff?.requestId ?? '-'}`
-  const { open, setOpen, deferToolRunMount } = useNativeChatDisclosure(
-    runKey,
-    revealedDiff ? true : expandSignal
-  )
   const transcriptScroll = useContext(NativeChatTranscriptScrollContext)
-
-  // Share the renderability predicate with slot selection so childless groups cannot create empty margin wrappers.
-  const subagentRows = subagentGroups
-    .filter(isRenderableSubagentGroup)
-    .map((group) => (
-      <NativeChatSubagentRun
-        key={group.groupId}
-        block={group}
-        disclosureId={disclosureId}
-        onOpenSubagent={onOpenSubagent}
-      />
-    ))
-  // Roster/task rows bypass tool-header hiding because they carry durable state beyond the originating turn.
-  const standaloneRows = [
-    ...subagentRows,
-    ...backgroundTasks.map((task) => <NativeChatBackgroundTaskRun key={task.taskId} block={task} />)
-  ]
   const {
     asks,
     work: headerBlocks,
@@ -139,6 +117,49 @@ export function NativeChatToolRun({
   )
   // A finished lone command names itself instead of "Ran 1 command"; a running one keeps the count, so another call changes no shape.
   const loneCommand = useMemo(() => nativeChatLoneRunCommand(headerBlocks), [headerBlocks])
+  const disclosurePlan = resolveNativeChatToolRunDisclosure({
+    disclosureId,
+    live,
+    showLiveActivity,
+    expandSignal,
+    revealedDiffRequestId: revealedDiff?.requestId,
+    loneCommandCall: loneCommand?.call
+  })
+  const { open, setOpen, deferToolRunMount } = useNativeChatDisclosure(
+    disclosurePlan.disclosureKey,
+    disclosurePlan.initialOpen
+  )
+  // Latch viewport mode per open session so closing animations and live→settled transitions do not jump height; diff reveals always uncap.
+  const [viewportState, setViewportState] = useState({
+    open,
+    liveViewport: disclosurePlan.liveViewport
+  })
+  const hasRevealedDiff = revealedDiff?.requestId !== undefined
+  const liveViewport = hasRevealedDiff
+    ? false
+    : open && !viewportState.open
+      ? disclosurePlan.liveViewport
+      : viewportState.liveViewport
+  if (viewportState.open !== open || viewportState.liveViewport !== liveViewport) {
+    setViewportState({ open, liveViewport })
+  }
+
+  // Share the renderability predicate with slot selection so childless groups cannot create empty margin wrappers.
+  const subagentRows = subagentGroups
+    .filter(isRenderableSubagentGroup)
+    .map((group) => (
+      <NativeChatSubagentRun
+        key={group.groupId}
+        block={group}
+        disclosureId={disclosureId}
+        onOpenSubagent={onOpenSubagent}
+      />
+    ))
+  // Roster/task rows bypass tool-header hiding because they carry durable state beyond the originating turn.
+  const standaloneRows = [
+    ...subagentRows,
+    ...backgroundTasks.map((task) => <NativeChatBackgroundTaskRun key={task.taskId} block={task} />)
+  ]
   const commandWords = live ? null : loneCommand?.text || null
   const rowWords = commandWords ?? latestCallLabel
   // An opened read, search or list line leaves its command out, so Find still needs it in the header.
@@ -263,13 +284,15 @@ export function NativeChatToolRun({
         <NativeChatToolRunMemberList
           blocks={blocks}
           headerBlocks={headerBlocks}
-          openedCommand={loneCommand?.call}
+          openedCommand={disclosurePlan.openedCommand}
           asides={asides}
           previousTodoWrite={previousTodoWrite}
           previousUpdatePlan={previousUpdatePlan}
           revealedDiff={revealedDiff}
           onRevealDiff={onRevealDiff}
           disclosureId={disclosureId}
+          open={open && showsHeader}
+          liveViewport={liveViewport}
         />
       </NativeChatExpandable>
     </div>

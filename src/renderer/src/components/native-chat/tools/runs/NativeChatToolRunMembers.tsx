@@ -1,10 +1,12 @@
 import { Fragment, memo, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { cn } from '@/lib/class-names'
 import { VIRTUALIZED_LIST_MIN_ROWS } from '@/components/ui/virtualized-list'
 import { setWithLRU } from '@/components/editor/model-lifetime/retention/editor-view-state-cache'
 import { NativeChatDisclosureContext } from '../../messages/disclosure/native-chat-disclosure-store'
 import { NativeChatTranscriptScrollContext } from '../../viewport/scroll/native-chat-transcript-scroll-context'
 import { NativeChatToolRunWindowContext } from './native-chat-tool-run-window-context'
 import { observeNativeChatToolRunOffset } from './observe-native-chat-tool-run-offset'
+import { LIVE_TOOL_RUN_VIEWPORT_CLASS, useLiveToolRunScroll } from './use-live-tool-run-scroll'
 import { useNativeChatToolRunPins } from './use-native-chat-tool-run-pins'
 import {
   useNativeChatToolRunWindow,
@@ -59,43 +61,66 @@ function WindowRows<Member extends KeyedMember>({
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: React memo retains the component's generic props.
 const MemoWindowRows = memo(WindowRows) as typeof WindowRows
 
+/** Matches the tool line `min-h-6.5` estimate and `max-h-60` live cap to seed tail virtual windows. */
+const LIVE_ROW_ESTIMATE_PX = 26
+const LIVE_VIEWPORT_HEIGHT_PX = 240
+const LIVE_INITIAL_TAIL_ROWS = 15
+
 export function NativeChatToolRunMembers<Member extends KeyedMember>({
   rows,
   renderRow,
   measurementKey,
   revealRowKey,
-  botUpdates = false
+  botUpdates = false,
+  liveViewport = false
 }: {
   rows: readonly Member[]
   renderRow: (row: Member) => React.ReactNode
   measurementKey?: string
   revealRowKey?: string
   botUpdates?: boolean
+  liveViewport?: boolean
 }): React.JSX.Element {
   const membersRef = useRef<HTMLDivElement | null>(null)
+  const viewportRef = useRef<HTMLDivElement | null>(null)
+  const contentRef = useRef<HTMLDivElement | null>(null)
+  const cappedLive = liveViewport && !botUpdates
+  useLiveToolRunScroll(viewportRef, contentRef, cappedLive)
   const transcriptScroll = useContext(NativeChatTranscriptScrollContext)
   const measurements = useContext(NativeChatDisclosureContext)?.toolRunMeasurements
   const [initialMeasurementsCache] = useState(() =>
     measurementKey === undefined ? undefined : measurements?.get(measurementKey)
   )
   const { isVisible, findActive } = useContext(NativeChatToolRunWindowContext)
-  const canWindow = transcriptScroll !== null && rows.length >= VIRTUALIZED_LIST_MIN_ROWS
+  const canWindow =
+    (cappedLive || transcriptScroll !== null) && rows.length >= VIRTUALIZED_LIST_MIN_ROWS
   const drawsEveryRow = !canWindow || (findActive && !botUpdates)
   const rowIndexByKey = useMemo(() => new Map(rows.map((row, index) => [row.key, index])), [rows])
   const initialRowIndexes = useMemo(() => {
-    if (!botUpdates || !canWindow) {
+    if (!canWindow) {
+      return undefined
+    }
+    if (cappedLive) {
+      const start = Math.max(0, rows.length - LIVE_INITIAL_TAIL_ROWS)
+      return Array.from({ length: rows.length - start }, (_, offset) => start + offset)
+    }
+    if (!botUpdates) {
       return undefined
     }
     const index = revealRowKey === undefined ? undefined : rowIndexByKey.get(revealRowKey)
     return index ? [0, index] : [0]
-  }, [botUpdates, canWindow, revealRowKey, rowIndexByKey])
+  }, [botUpdates, canWindow, cappedLive, revealRowKey, rowIndexByKey, rows.length])
+  const initialOffset =
+    canWindow && cappedLive
+      ? Math.max(0, rows.length * LIVE_ROW_ESTIMATE_PX - LIVE_VIEWPORT_HEIGHT_PX)
+      : undefined
   const { rangeExtractor, retainInteractedRow, onFocusCapture, onBlurCapture } =
     useNativeChatToolRunPins({
       rows,
       rowIndexByKey,
       revealRowKey,
       drawsEveryRow,
-      tracksSelection: !botUpdates && isVisible && transcriptScroll !== null,
+      tracksSelection: !botUpdates && isVisible && (cappedLive || transcriptScroll !== null),
       membersRef
     })
   const {
@@ -106,22 +131,27 @@ export function NativeChatToolRunMembers<Member extends KeyedMember>({
     drawsEveryRow: drawsAll
   } = useNativeChatToolRunWindow({
     rows,
-    // The transcript DOM is already available when a run opens on the same commit.
+    // For transcript-scrolled runs, the scroll container is already mounted on the same commit.
     getScrollElement: () =>
-      membersRef.current?.closest<HTMLDivElement>('[data-native-chat-scroll]') ?? null,
-    transcript: transcriptScroll
-      ? {
-          ...transcriptScroll,
-          observeOffset: (instance, onOffset) =>
-            observeNativeChatToolRunOffset(membersRef.current, instance, onOffset)
-        }
-      : undefined,
+      cappedLive
+        ? viewportRef.current
+        : (membersRef.current?.closest<HTMLDivElement>('[data-native-chat-scroll]') ?? null),
+    transcript:
+      !cappedLive && transcriptScroll
+        ? {
+            ...transcriptScroll,
+            observeOffset: (instance, onOffset) =>
+              observeNativeChatToolRunOffset(membersRef.current, instance, onOffset)
+          }
+        : undefined,
     initialMeasurementsCache,
+    initialOffset,
     isVisible,
     drawsEveryRow,
     initialRowIndexes,
     rangeExtractor,
-    enabled: canWindow
+    enabled: canWindow,
+    anchorsAboveView: cappedLive
   })
   useLayoutEffect(
     () => () => {
@@ -141,8 +171,8 @@ export function NativeChatToolRunMembers<Member extends KeyedMember>({
       ref={membersRef}
       className={
         botUpdates
-          ? 'relative ml-2 mt-1 border-l border-border pl-3'
-          : 'relative ml-1.75 mt-0.5 border-l border-chat-code-border pl-3.25'
+          ? 'relative ml-2 mt-1 border-l border-border'
+          : 'relative ml-1.75 mt-0.5 border-l border-chat-code-border'
       }
       data-native-chat-tool-run-members
       data-native-chat-bot-fold-children={botUpdates ? '' : undefined}
@@ -151,13 +181,22 @@ export function NativeChatToolRunMembers<Member extends KeyedMember>({
       onFocusCapture={onFocusCapture}
       onBlurCapture={onBlurCapture}
     >
-      <MemoWindowRows
-        drawn={drawn}
-        rows={rows}
-        renderRow={renderRow}
-        measureRow={canWindow ? measureRow : undefined}
-      />
-      {trailing > 0.5 ? <div aria-hidden style={{ height: trailing }} /> : null}
+      {/* Keep wrapper depth stable so toggling cappedLive never unmounts or remounts member rows. */}
+      <div
+        ref={viewportRef}
+        data-native-chat-live-tool-run-viewport={cappedLive ? '' : undefined}
+        className={cn(botUpdates ? 'pl-3' : 'pl-3.25', cappedLive && LIVE_TOOL_RUN_VIEWPORT_CLASS)}
+      >
+        <div ref={contentRef}>
+          <MemoWindowRows
+            drawn={drawn}
+            rows={rows}
+            renderRow={renderRow}
+            measureRow={canWindow ? measureRow : undefined}
+          />
+          {trailing > 0.5 ? <div aria-hidden style={{ height: trailing }} /> : null}
+        </div>
+      </div>
     </div>
   )
 }

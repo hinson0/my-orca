@@ -7,6 +7,7 @@ import { NATIVE_CHAT_RESUME_SETTING_SECTION_ID } from './native-chat-resume-sett
 import { NATIVE_CHAT_USAGE_LIMIT_CONTINUE_SETTING_SECTION_ID } from './native-chat-usage-limit-continue-setting-target'
 import { getNativeChatSendShortcutLabel } from '@/lib/keyboard/native-chat-send-shortcut-label'
 import { getChatBehaviorCompactionEntries } from './chat-behavior-compaction-search'
+import { getChatBehaviorTranscriptEntries } from './chat-behavior-transcript-search'
 
 export const getChatBehaviorTitle = (t: Translate = translate): string =>
   t('components.settings.nativeChat.behaviorTitle', 'Behavior')
@@ -122,72 +123,7 @@ export const getChatBehaviorEntriesByKey = createLocalizedCatalog(() => ({
       ...translateSearchKeyword('components.settings.nativeChat.queueSearchSteer', 'steer')
     ]
   },
-  scrollToLatestOnSend: {
-    targetSectionId: 'chat-scroll-to-latest-on-send',
-    title: translate(
-      'components.settings.nativeChat.scrollToLatestOnSendTitle',
-      'Scroll to latest when sending'
-    ),
-    description: translate(
-      'components.settings.nativeChat.scrollToLatestOnSendCopy',
-      'Follow the reply when you send a message, even if you’ve scrolled up.'
-    ),
-    keywords: [
-      ...translateSearchKeyword(
-        'components.settings.nativeChat.scrollToLatestOnSendSearchPosition',
-        'position'
-      )
-    ]
-  },
-  showLiveThinking: {
-    targetSectionId: 'chat-show-live-thinking',
-    title: translate('components.settings.nativeChat.showLiveThinkingTitle', 'Show live thinking'),
-    description: translate(
-      'components.settings.nativeChat.showLiveThinkingCopy',
-      'Expand thinking as it arrives and collapse it when the agent moves on.'
-    ),
-    keywords: [
-      ...translateSearchKeyword(
-        'components.settings.nativeChat.showLiveThinkingSearch',
-        'reasoning',
-        {
-          aliases: ['thinking', '思考', '推理']
-        }
-      )
-    ]
-  },
-  markNewMessages: {
-    targetSectionId: 'chat-mark-new-messages',
-    title: translate('components.settings.nativeChat.markNewMessagesTitle', 'Mark new messages'),
-    description: translate(
-      'components.settings.nativeChat.markNewMessagesCopy',
-      'Mark where new messages start when you return. If you were at the latest message, scroll to the marker.'
-    ),
-    keywords: [
-      ...translateSearchKeyword(
-        'components.settings.nativeChat.markNewMessagesSearchUnread',
-        'unread'
-      )
-    ]
-  },
-  linkPreviews: {
-    targetSectionId: 'chat-link-previews',
-    title: translate('components.settings.nativeChat.linkPreviewsTitle', 'Link previews'),
-    description: translate(
-      'components.settings.nativeChat.linkPreviewsCopy',
-      'Hover over web links in chat or the terminal to preview them. The site can see Orca’s request.'
-    ),
-    keywords: [
-      ...translateSearchKeyword(
-        'components.settings.nativeChat.linkPreviewsSearchUnfurl',
-        'unfurl'
-      ),
-      ...translateSearchKeyword(
-        'components.settings.nativeChat.linkPreviewsSearchHover',
-        'hover card'
-      )
-    ]
-  },
+  ...getChatBehaviorTranscriptEntries(),
   composerSpellcheck: {
     targetSectionId: 'chat-composer-spellcheck',
     title: translate(
