@@ -1,11 +1,40 @@
 // @vitest-environment happy-dom
+import katex from 'katex'
 import { expect, it } from 'vitest'
+import { MARKDOWN_MATH_KATEX_SETTINGS } from '../../../../../shared/markdown/markdown-math-rules'
 import {
   captureAnnotationAnchor,
+  indexAnnotationText,
   resolveAnnotationRange,
   parseInlineAnnotations,
   withInlineAnnotations
 } from './inline-annotation'
+
+function renderMathSpan(source: string, displayMode: boolean): string {
+  const html = katex.renderToString(source, { ...MARKDOWN_MATH_KATEX_SETTINGS, displayMode })
+  const escaped = source.replace(/"/g, '&quot;')
+  return displayMode
+    ? `<span data-math-source="${escaped}" data-math-display="" class="block"><span class="inline-block w-max min-w-full">${html}</span></span>`
+    : `<span data-math-source="${escaped}">${html}</span>`
+}
+
+function requireText(node: Node | null | undefined): Text {
+  if (!(node instanceof Text)) {
+    throw new Error('Expected a Text node')
+  }
+  return node
+}
+
+function visibleTextNodesIn(container: Element): Text[] {
+  const nodes: Text[] = []
+  const walker = container.ownerDocument.createTreeWalker(container, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node instanceof Text && node.data.replace(/[\u200b\ufeff]+/g, '').trim().length > 0) {
+      nodes.push(node)
+    }
+  }
+  return nodes
+}
 
 it('anchors the second matching passage across markup without counting pins or exposed credentials', () => {
   const root = document.createElement('article')
@@ -82,6 +111,15 @@ it('filters invalid stored annotations, deduplicates by id (last wins), and trim
         startOffset: 0,
         endOffset: 2,
         comment: ' second '
+      },
+      {
+        id: 'blank-anchor',
+        messageId: 'm',
+        quote: 'formula',
+        anchorText: '\n  ',
+        startOffset: 0,
+        endOffset: 3,
+        comment: 'invalid'
       }
     ])
   ).toEqual([
@@ -95,4 +133,182 @@ it('filters invalid stored annotations, deduplicates by id (last wins), and trim
       comment: 'second'
     }
   ])
+})
+
+it('anchors and resolves display math selections strictly inside visible katex-html', ({
+  onTestFinished
+}) => {
+  const tex = 'IDF=\\ln\\frac{总记忆条数+1}{包含该词的记忆条数+0.5}'
+  const root = document.createElement('article')
+  document.body.append(root)
+  onTestFinished(() => root.remove())
+  root.innerHTML = `<h3>3. 计算 IDF</h3>\n<p>${renderMathSpan(tex, true)}</p>\n<table><tbody><tr><td>Qdrant</td></tr></tbody></table>`
+
+  const katexHtml = root.querySelector('.katex-html')!
+  const katexMathml = root.querySelector('.katex-mathml')!
+  const index = indexAnnotationText(root)
+  expect(index.spans.some((span) => katexHtml.contains(span.node))).toBe(true)
+  expect(index.spans.some((span) => katexMathml.contains(span.node))).toBe(false)
+  expect(index.spans.some((span) => span.node.parentElement?.closest('.vlist-s') !== null)).toBe(
+    false
+  )
+
+  const htmlNodes = visibleTextNodesIn(katexHtml)
+  // Full formula selection inside .katex-html.
+  const fullRange = document.createRange()
+  fullRange.setStart(htmlNodes[0], 0)
+  fullRange.setEnd(htmlNodes.at(-1)!, htmlNodes.at(-1)!.length)
+  const fullAnchor = captureAnnotationAnchor(root, 'm', fullRange)
+  expect(fullAnchor?.quote).toBe(tex)
+  const resolvedFull = fullAnchor ? resolveAnnotationRange(root, 'm', fullAnchor) : null
+  expect(resolvedFull).not.toBeNull()
+  expect(katexHtml.contains(resolvedFull!.startContainer)).toBe(true)
+  expect(katexHtml.contains(resolvedFull!.endContainer)).toBe(true)
+
+  // Partial slice inside .katex-html still anchors the full visible formula to match quote.
+  const partialNode = htmlNodes.find((node) => node.data.includes('总记忆条数'))!
+  const partialRange = document.createRange()
+  partialRange.setStart(partialNode, 0)
+  partialRange.setEnd(partialNode, 3)
+  const partialAnchor = captureAnnotationAnchor(root, 'm', partialRange)
+  expect(partialAnchor).toEqual(fullAnchor)
+})
+
+it('expands partial inline math selections alongside prose to match serialized quote', ({
+  onTestFinished
+}) => {
+  const tex = 'x+1'
+  const root = document.createElement('article')
+  document.body.append(root)
+  onTestFinished(() => root.remove())
+  root.innerHTML = `<p>前文 ${renderMathSpan(tex, false)} 后文</p>`
+
+  const p = root.querySelector('p')!
+  const katexHtml = root.querySelector('.katex-html')!
+  const htmlNodes = visibleTextNodesIn(katexHtml)
+  const range = document.createRange()
+  range.setStart(p.firstChild!, 0)
+  range.setEnd(htmlNodes[0], 1)
+
+  const anchor = captureAnnotationAnchor(root, 'm', range)
+  expect(anchor?.quote).toBe('前文 x+1')
+  const resolved = anchor ? resolveAnnotationRange(root, 'm', anchor) : null
+  expect(resolved).not.toBeNull()
+  expect(resolved!.startContainer).toBe(p.firstChild)
+  expect(resolved!.endContainer).toBe(htmlNodes.at(-1))
+  expect(resolved!.endOffset).toBe(htmlNodes.at(-1)!.length)
+
+  // Starting inside the formula and dragging into trailing prose expands the formula left edge.
+  const trailingText = requireText(p.lastChild)
+  const fromFormulaRange = document.createRange()
+  fromFormulaRange.setStart(htmlNodes.at(-1)!, 0)
+  fromFormulaRange.setEnd(trailingText, trailingText.length)
+  const fromFormulaAnchor = captureAnnotationAnchor(root, 'm', fromFormulaRange)
+  expect(fromFormulaAnchor?.quote).toBe('x+1 后文')
+  const resolvedFromFormula = fromFormulaAnchor
+    ? resolveAnnotationRange(root, 'm', fromFormulaAnchor)
+    : null
+  expect(resolvedFromFormula?.startContainer).toBe(htmlNodes[0])
+  expect(resolvedFromFormula?.startOffset).toBe(0)
+  expect(resolvedFromFormula?.endContainer).toBe(trailingText)
+})
+
+it('ignores inter-block newlines and trims zero-overlap mathml endpoints', ({ onTestFinished }) => {
+  const tex = 'a+b'
+  const root = document.createElement('article')
+  document.body.append(root)
+  onTestFinished(() => root.remove())
+  root.innerHTML = `<h3>标题</h3>\n<p>${renderMathSpan(tex, true)}</p>\n<table><tbody><tr><td>单元格</td></tr></tbody></table>`
+
+  const p = root.querySelector('p')!
+  const h3 = root.querySelector('h3')!
+  const headingText = requireText(h3.firstChild)
+  const newlineBeforeP = requireText(h3.nextSibling)
+  const newlineAfterP = requireText(p.nextSibling)
+  const cellText = requireText(root.querySelector('td')!.firstChild)
+  const katexHtml = root.querySelector('.katex-html')!
+  const katexMathml = root.querySelector('.katex-mathml')!
+  const htmlNodes = visibleTextNodesIn(katexHtml)
+
+  // Dragging across .katex-html into trailing inter-block "\n" still anchors on .katex-html.
+  const trailingRange = document.createRange()
+  trailingRange.setStart(htmlNodes[0], 0)
+  trailingRange.setEnd(newlineAfterP, newlineAfterP.length)
+  const trailingAnchor = captureAnnotationAnchor(root, 'm', trailingRange)
+  expect(trailingAnchor?.quote).toBe(tex)
+  expect(trailingAnchor?.anchorText).toBeUndefined()
+  const resolvedTrailing = trailingAnchor ? resolveAnnotationRange(root, 'm', trailingAnchor) : null
+  expect(katexHtml.contains(resolvedTrailing!.startContainer)).toBe(true)
+
+  // Dragging from leading inter-block "\n" (and zero-length neighbor edges) trims cleanly to formula.
+  const leadingRange = document.createRange()
+  leadingRange.setStart(newlineBeforeP, 0)
+  leadingRange.setEnd(htmlNodes.at(-1)!, htmlNodes.at(-1)!.length)
+  expect(captureAnnotationAnchor(root, 'm', leadingRange)).toEqual(trailingAnchor)
+
+  const zeroEdgeRange = document.createRange()
+  zeroEdgeRange.setStart(headingText, headingText.length)
+  zeroEdgeRange.setEnd(cellText, 0)
+  expect(captureAnnotationAnchor(root, 'm', zeroEdgeRange)).toEqual(trailingAnchor)
+
+  // Selecting only collapsible inter-block whitespace or hidden .katex-mathml returns null.
+  const whitespaceRange = document.createRange()
+  whitespaceRange.selectNodeContents(newlineAfterP)
+  expect(captureAnnotationAnchor(root, 'm', whitespaceRange)).toBeNull()
+
+  const mathmlOnlyRange = document.createRange()
+  mathmlOnlyRange.selectNodeContents(katexMathml)
+  expect(captureAnnotationAnchor(root, 'm', mathmlOnlyRange)).toBeNull()
+
+  // Brushing into .katex-mathml with no visible formula overlap trims the formula out.
+  const overshootRange = document.createRange()
+  overshootRange.setStart(headingText, 0)
+  overshootRange.setEnd(katexMathml, 0)
+  const overshootAnchor = captureAnnotationAnchor(root, 'm', overshootRange)
+  expect(overshootAnchor?.quote).toBe('标题')
+  expect(overshootAnchor?.anchorText).toBeUndefined()
+  const resolvedOvershoot = overshootAnchor
+    ? resolveAnnotationRange(root, 'm', overshootAnchor)
+    : null
+  expect(resolvedOvershoot?.startContainer).toBe(headingText)
+  expect(resolvedOvershoot?.endContainer).toBe(headingText)
+})
+
+it('anchors two identical formulas independently in the same message', ({ onTestFinished }) => {
+  const tex = 'x^2+1'
+  const root = document.createElement('article')
+  document.body.append(root)
+  onTestFinished(() => root.remove())
+  root.innerHTML = `<p>first ${renderMathSpan(tex, false)} middle ${renderMathSpan(tex, false)} end</p>`
+
+  const katexHtmls = [...root.querySelectorAll('.katex-html')]
+  expect(katexHtmls).toHaveLength(2)
+  const anchors = katexHtmls.map((el) => {
+    const nodes = visibleTextNodesIn(el)
+    const range = document.createRange()
+    range.setStart(nodes[0], 0)
+    range.setEnd(nodes.at(-1)!, nodes.at(-1)!.length)
+    return captureAnnotationAnchor(root, 'm', range)!
+  })
+
+  expect(anchors[0].quote).toBe(tex)
+  expect(anchors[1].quote).toBe(tex)
+  expect(anchors[1].startOffset).toBeGreaterThan(anchors[0].endOffset)
+  const firstResolved = resolveAnnotationRange(root, 'm', anchors[0])!
+  const secondResolved = resolveAnnotationRange(root, 'm', anchors[1])!
+  expect(katexHtmls[0].contains(firstResolved.startContainer)).toBe(true)
+  expect(katexHtmls[1].contains(secondResolved.startContainer)).toBe(true)
+})
+
+it('keeps non-formula aria-hidden elements ignored and preserves inline spaces', ({
+  onTestFinished
+}) => {
+  const root = document.createElement('article')
+  document.body.append(root)
+  onTestFinished(() => root.remove())
+  root.innerHTML = `<p><b>foo</b> <i>bar</i><span aria-hidden="true">·</span><span aria-hidden="true">${renderMathSpan('y', false)}</span></p>`
+
+  const index = indexAnnotationText(root)
+  expect(index.text).toBe('foo bar')
+  expect(index.spans.some((span) => span.node.data === '·')).toBe(false)
 })
