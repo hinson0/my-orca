@@ -25,6 +25,7 @@ export function useNativeChatToolRunWindow({
   drawsEveryRow,
   rangeExtractor,
   initialRowIndexes,
+  initialOffset,
   estimateSize = estimateRowSize,
   enabled = true,
   anchorsAboveView = false
@@ -49,6 +50,7 @@ export function useNativeChatToolRunWindow({
   }) => number[]
   estimateSize?: (index: number) => number
   initialRowIndexes?: readonly number[]
+  initialOffset?: number
   enabled?: boolean
   /** A row above the scrolled view that changes height keeps the view still, whichever way the
    *  reader last scrolled. */
@@ -70,6 +72,7 @@ export function useNativeChatToolRunWindow({
         }
       : { scrollToFn: elementScroll }),
     initialMeasurementsCache: initialMeasurementsCache ?? [],
+    initialOffset,
     estimateSize,
     measureElement: measureExactRowElementHeight,
     enabled,

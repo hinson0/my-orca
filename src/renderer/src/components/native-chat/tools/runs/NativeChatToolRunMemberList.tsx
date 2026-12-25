@@ -21,12 +21,14 @@ export function NativeChatToolRunMemberList({
   revealedDiff,
   onRevealDiff,
   disclosureId,
-  asides
+  asides,
+  open,
+  liveViewport
 }: {
   /** Every tool block of the run; `headerBlocks` is those minus its asks. */
   blocks: NativeChatBlock[]
   headerBlocks: NativeChatBlock[]
-  /** The run's one command, which opens with the run. */
+  /** The settled run's lone command, which opens with the run. */
   openedCommand?: NativeChatToolCallBlock
   /** Rows the transcript draws among the calls, such as the thoughts between them. */
   asides?: NativeChatToolRunAsides
@@ -35,6 +37,8 @@ export function NativeChatToolRunMemberList({
   revealedDiff?: NativeChatDiffReveal
   onRevealDiff?: (element: HTMLElement) => void
   disclosureId?: string
+  open: boolean
+  liveViewport: boolean
 }): React.JSX.Element {
   // One flat keyed row list with or without asides, so a row gaining its first never remounts a line.
   const rows = useMemo(
@@ -48,10 +52,16 @@ export function NativeChatToolRunMemberList({
       }),
     [asides, blocks, headerBlocks, previousTodoWrite, previousUpdatePlan]
   )
-  // Kept from when the run was opened: a second call must not close the first under the reader.
-  const [openedRowKey] = useState(
-    () => rows.find((row) => row.kind === 'line' && row.block === openedCommand)?.key
-  )
+  const findOpenedRowKey = () =>
+    openedCommand === undefined
+      ? undefined
+      : rows.find((row) => row.kind === 'line' && row.block === openedCommand)?.key
+  // Kept per open session so a second call cannot close the first, yet reopening during the collapse animation refreshes it.
+  const [openedState, setOpenedState] = useState(() => ({ open, key: findOpenedRowKey() }))
+  if (open !== openedState.open) {
+    setOpenedState({ open, key: open ? findOpenedRowKey() : openedState.key })
+  }
+  const openedRowKey = openedState.key
 
   const renderRow = useCallback(
     (row: NativeChatToolRunRow): React.ReactNode => {
@@ -107,6 +117,7 @@ export function NativeChatToolRunMemberList({
       renderRow={renderRow}
       measurementKey={disclosureId}
       revealRowKey={revealedDiff ? `edit:${revealedDiff.editKey}` : undefined}
+      liveViewport={liveViewport}
     />
   )
 }
