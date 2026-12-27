@@ -76,33 +76,24 @@ export function useNativeChatComposerCommandPicker(
     (permissionKind?.type === 'select' && isAgentChatPermissionMode(permissionKind.currentValue)
       ? permissionKind.currentValue
       : undefined)
-  const queryPick = useMemo(() => {
-    if (!preLaunch) {
-      return harnessPick
-    }
-    if (!isStructuredAgentId(menuAgent)) {
-      return undefined
-    }
-    return {
-      agent: menuAgent,
-      ...(preLaunchPermissionMode ? { permissionMode: preLaunchPermissionMode } : {})
-    }
-  }, [harnessPick, menuAgent, preLaunch, preLaunchPermissionMode])
-  const discoveryTarget = useMemo(
-    () =>
-      preLaunch
-        ? structuredAgentSessionTargetForHost(structuredTransport?.launchExecutionHostId)
-        : structuredTransport?.harnessSwitch?.target,
-    [
-      preLaunch,
-      structuredTransport?.harnessSwitch?.target,
-      structuredTransport?.launchExecutionHostId
-    ]
-  )
+  const queryPick = !preLaunch
+    ? harnessPick
+    : isStructuredAgentId(menuAgent)
+      ? {
+          agent: menuAgent,
+          ...(preLaunchPermissionMode ? { permissionMode: preLaunchPermissionMode } : {})
+        }
+      : undefined
+  const launchExecutionHostId = structuredTransport?.launchExecutionHostId
+  const harnessTarget = structuredTransport?.harnessSwitch?.target
+  const worktreeId = structuredTransport?.worktreeId
+  const discoveryTarget = preLaunch
+    ? structuredAgentSessionTargetForHost(launchExecutionHostId)
+    : harnessTarget
   const queriedCommands = useNativeChatPickedAgentCommands(
     discoveryTarget,
     preLaunch
-      ? { kind: 'pre-launch', worktree: structuredTransport?.worktreeId }
+      ? { kind: 'pre-launch', worktree: worktreeId }
       : { kind: 'session', sessionId: structuredTransport?.sessionId },
     queryPick,
     /^\s*[/$]/.test(pickerArgs.draft)
@@ -133,29 +124,25 @@ export function useNativeChatComposerCommandPicker(
       ),
     [agent, reported, hostSetsGoals, hostSetsInteractionMode, opensMcpPanel]
   )
-  const commandAvailable = useMemo<(name: string) => boolean>(() => {
+  const preSessionAvailable =
+    mode === 'launch'
+      ? preSessionSlashCommandAvailable({ mode: 'launch' })
+      : mode === 'pending'
+        ? preSessionSlashCommandAvailable({ mode: 'pending', options: optionSnapshot ?? [] })
+        : null
+  const commandAvailable = (name: string): boolean => {
     if (mode === undefined) {
-      return () => true
+      return true
     }
-    if (mode === 'launch') {
-      return preSessionSlashCommandAvailable({ mode: 'launch' })
-    }
-    if (mode === 'pending') {
-      return preSessionSlashCommandAvailable({ mode: 'pending', options: optionSnapshot ?? [] })
-    }
-    return (name) => acceptsText(`/${name}`)
-  }, [acceptsText, mode, optionSnapshot])
-  const launchScope = useMemo<NativeChatSkillLaunchScope | undefined>(() => {
-    if (!preLaunch) {
-      return undefined
-    }
-    const worktreeId = structuredTransport?.worktreeId
-    const executionHostId = structuredTransport?.launchExecutionHostId
-    if (worktreeId !== undefined) {
-      return { worktreeId, executionHostId }
-    }
-    return executionHostId ? { executionHostId } : undefined
-  }, [preLaunch, structuredTransport?.launchExecutionHostId, structuredTransport?.worktreeId])
+    return preSessionAvailable ? preSessionAvailable(name) : acceptsText(`/${name}`)
+  }
+  const launchScope: NativeChatSkillLaunchScope | undefined = !preLaunch
+    ? undefined
+    : worktreeId !== undefined
+      ? { worktreeId, executionHostId: launchExecutionHostId }
+      : launchExecutionHostId
+        ? { executionHostId: launchExecutionHostId }
+        : undefined
   const onPickerDemand = usesQueriedCommands
     ? queriedCommands.setOpen
     : structuredTransport?.setCommandsMenuOpen
