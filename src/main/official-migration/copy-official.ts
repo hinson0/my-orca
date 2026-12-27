@@ -11,7 +11,7 @@ import {
   writeFileSync
 } from 'node:fs'
 import { basename, dirname, relative, resolve, join, sep } from 'node:path'
-import { isRecord } from '../persistence/profile-state/documents/profile-state-document-validation'
+import { isPlainRecord as isRecord } from '#shared/validation/plain-record'
 import { parseAgentSessionAttachmentStorePath } from '../native-chat/agent-session-attachments/agent-session-attachment-references'
 import { MigrationError } from './protocol'
 import { copySqliteFamily, verifyDatabase } from './sqlite-copy'

@@ -43,7 +43,13 @@ export async function openDirectoryInFileManager(
   }
   let stage: Stage = 'resolve'
   try {
-    const target = await resolveOwnedPathTarget(pathValue, ownerHostId, store, 'directory')
+    const target = await resolveOwnedPathTarget(
+      pathValue,
+      ownerHostId,
+      store,
+      undefined,
+      'directory'
+    )
     if (!target.ok) {
       return failure(stage, target.reason)
     }

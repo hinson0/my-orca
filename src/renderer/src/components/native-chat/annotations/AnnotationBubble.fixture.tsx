@@ -2,7 +2,10 @@ import { useState } from 'react'
 import { defineFixture } from '../../../component-fixtures/component-fixture'
 import { nativeChatAppearanceStyle } from '../appearance/native-chat-appearance-style'
 import { AnnotationBubble, type AnnotationBubbleMode } from './AnnotationBubble'
-import type { AnnotationAnchor, InlineAnnotation } from './inline-annotation'
+import type {
+  AnnotationAnchor,
+  InlineAnnotation
+} from '@/lib/agent-session/messaging/inline-annotation'
 
 const anchor: AnnotationAnchor = {
   messageId: 'fixture-msg',

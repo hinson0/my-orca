@@ -1,17 +1,17 @@
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import { setNativeChatComposerSubmissionDraft } from '../drafts/native-chat-composer-draft-submission'
-import type { DraftSubmission } from '../drafts/native-chat-composer-draft-memory'
+import type { DraftSubmission } from '@/store/native-chat/drafts/native-chat-composer-draft-memory'
 import { useCallback, useSyncExternalStore } from 'react'
 import {
   readNativeChatComposerDraft,
   subscribeToNativeChatComposerDraft,
   updateNativeChatComposerDraft
-} from '../drafts/native-chat-composer-draft-store'
+} from '@/store/native-chat/drafts/native-chat-composer-draft-store'
 import {
   isValidAnnotationAnchor,
   type AnnotationAnchor,
   type InlineAnnotation
-} from './inline-annotation'
+} from '@/lib/agent-session/messaging/inline-annotation'
 
 const empty: readonly InlineAnnotation[] = []
 

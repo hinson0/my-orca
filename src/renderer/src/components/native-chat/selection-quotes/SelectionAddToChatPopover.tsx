@@ -204,7 +204,7 @@ export function SelectionAddToChatPopover({
                 <Quote />
                 {sideChat
                   ? t('components.native-chat.sideChat.addSelection', 'Add to chat')
-                  : t('components.native-chat.addSelectionToChat', 'Add to chat')}
+                  : t('components.native-chat.addSelectionToChat', 'Add to Chat')}
               </Button>
             )}
             {sideChat && (

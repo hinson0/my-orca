@@ -11,8 +11,8 @@ import {
   selectFolderWorkspaces,
   selectWorktreesByRepo
 } from '@/store/workspaces/catalog/workspace-record-fields'
-import { readNativeChatComposerDraft } from '@/components/native-chat/drafts/native-chat-composer-draft-store'
-import { hasNativeChatStagedFiles } from '@/components/native-chat/drafts/native-chat-draft-attachment-staging'
+import { readNativeChatComposerDraft } from '@/store/native-chat/drafts/native-chat-composer-draft-store'
+import { hasNativeChatStagedFiles } from '@/store/native-chat/drafts/native-chat-draft-attachment-staging'
 import { isModalBackdropShown } from '@/lib/overlay-interaction/visible-overlay'
 import { readBotGroups } from '@/lib/bot-group-catalog-snapshot'
 import { readBots } from '@/lib/bot-catalog'

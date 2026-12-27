@@ -27,7 +27,8 @@ import {
   isFloatingWorkspaceId
 } from '../../../../../../shared/workspace/identity/floating-workspace-worktree'
 import { translate } from '@/i18n/i18n'
-import { createNativeChatTabOwnerSelector } from '../../pane/ownership/native-chat-tab-owner'
+import { getWorktreeGitIdentityDisplay } from '../../../../../../shared/worktree/row-display/git-identity-display'
+import { createNativeChatTabOwnerSelector } from '@/lib/agent-session/tab-identity/native-chat-tab-owner'
 import { FILE_LINK_CONTEXT_INPUT_KEYS } from '../../links/actions/native-chat-file-link-context'
 import { resolveNativeChatTabDirectory } from '../../pane/routing/native-chat-tab-directory'
 import type { AppState } from '@/store/types'
@@ -152,12 +153,29 @@ export function createNativeChatComposerWorkspaceSelector(
             ? 'main'
             : 'worktree'
         : undefined
+      const identity = row
+        ? getWorktreeGitIdentityDisplay({ branch: row.branch, head: row.head })
+        : null
+      const rawBranch = row?.branch?.replace(/^refs\/heads\//, '')
+      const repoName = repo?.displayName?.trim()
+      // Show the repo name when an unpinned checkout label duplicates the branch beside the branch picker.
+      const checkout =
+        kind &&
+        kind !== 'folder' &&
+        identity?.kind === 'branch' &&
+        rawBranch === identity.branchName &&
+        row?.displayNameMode !== 'fixed' &&
+        row?.displayName === rawBranch &&
+        repoName &&
+        repoName !== identity.branchName
+          ? repoName
+          : row?.displayName
       presentation = {
         worktreeId: row?.id,
         repoId: repo?.id,
         checkout: floating
           ? t('auto.components.settings.Settings.c2bb9fc528', 'Floating workspace')
-          : catalogRow?.displayName,
+          : checkout,
         kind,
         path: path ?? undefined,
         branch: row?.branch,

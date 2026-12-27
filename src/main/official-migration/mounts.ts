@@ -1,6 +1,6 @@
 import { normalizeRuntimePathForComparison } from '../../shared/file-access/cross-platform-path'
 import { join } from 'node:path'
-import { isRecord } from '../persistence/profile-state/documents/profile-state-document-validation'
+import { isPlainRecord as isRecord } from '#shared/validation/plain-record'
 import type { ProfileMigration } from './profiles'
 type State = Record<string, unknown>
 function records(value: unknown): State[] {

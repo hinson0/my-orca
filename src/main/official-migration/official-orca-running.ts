@@ -2,10 +2,8 @@ import { readFileSync, readlinkSync } from 'node:fs'
 import { MigrationError } from './protocol'
 import { basename, join, resolve } from 'node:path'
 import { getRuntimeMetadataPath } from '../../shared/remote-runtime/bootstrap/runtime-bootstrap'
-import {
-  hasErrorCode,
-  inspectProcessSignal
-} from '../daemon/endpoint/identity/daemon-process-inspection'
+import { hasErrorCode } from '#shared/errors/errno-code'
+import { inspectProcessSignal } from '../daemon/endpoint/identity/daemon-process-inspection'
 import { START_TIME_TOLERANCE_MS } from '../daemon/endpoint/identity/daemon-process-start-time'
 import { ORCAD_LOCK_FILE_NAME } from '../orcad/instance-lock/orcad-instance-lock'
 import { readLockEntry } from '../orcad/instance-lock/orcad-instance-lock-reclaim'

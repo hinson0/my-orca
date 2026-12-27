@@ -7,7 +7,10 @@ import { cn } from '@/lib/class-names'
 import { focusAtEnd } from '@/lib/text-input/focus/editable-target'
 import { ImeTextarea } from '@/lib/text-input/ime/ime-text-field'
 import { useTranslate } from '@/i18n/use-translate'
-import type { AnnotationAnchor, InlineAnnotation } from './inline-annotation'
+import type {
+  AnnotationAnchor,
+  InlineAnnotation
+} from '@/lib/agent-session/messaging/inline-annotation'
 import {
   addInlineAnnotation,
   editInlineAnnotation,

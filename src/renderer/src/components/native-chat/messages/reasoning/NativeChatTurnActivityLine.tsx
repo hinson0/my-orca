@@ -311,6 +311,8 @@ export function NativeChatTurnActivityLine({
                   rowKey={disclosureKey}
                   markdown={reasoning.markdown}
                   live
+                  streaming
+                  growing
                   savedRevision={reasoning.message.journalRevision}
                 />
               </NativeChatSaveFallbackContext.Provider>

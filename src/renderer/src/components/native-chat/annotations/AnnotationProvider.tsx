@@ -11,11 +11,11 @@ import {
 import { clampRangeTo } from '../../../../../shared/native-chat/input/quotes/selection-edge-walker'
 import { selectedTextEdges } from '../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
 import { requestNativeChatMessageReveal } from '../composer/reply/native-chat-reply-context'
-import {
-  captureAnnotationAnchor,
-  type AnnotationAnchor,
-  type InlineAnnotation
-} from './inline-annotation'
+import { captureAnnotationAnchor } from './inline-annotation'
+import type {
+  AnnotationAnchor,
+  InlineAnnotation
+} from '@/lib/agent-session/messaging/inline-annotation'
 import { useInlineAnnotations } from './use-inline-annotations'
 import {
   AnnotationBubble,

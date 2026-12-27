@@ -6,13 +6,13 @@ import {
 } from '../../../../shared/execution-host/execution-host'
 import { isThreadHomeRequestOrGroup } from '../../../../shared/folder-workspaces/thread-home'
 import { isFolderRepo } from '../../../../shared/repository/repo-kind'
-import { isBotHome, type BotHomeOwner } from '../../../../shared/bots/bot-homes'
+import { isBotHome, type BotHomeOwner } from '#shared/bots/workspaces/bot-homes'
 import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
 import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
 import type { Repo } from '../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../shared/worktree/types'
 import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
-import type { NativeChatComposerDraft } from '@/components/native-chat/drafts/native-chat-composer-draft-storage'
+import type { NativeChatComposerDraft } from '@/store/native-chat/drafts/native-chat-composer-draft-storage'
 
 export const QUICK_COMPOSER_DRAFT_SCOPE_KEY = 'myorca:quick-composer'
 

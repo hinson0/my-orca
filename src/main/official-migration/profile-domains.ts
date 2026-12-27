@@ -1,5 +1,5 @@
 import type { MigrationModule } from '../../shared/official-migration'
-import { isRecord } from '../persistence/profile-state/documents/profile-state-document-validation'
+import { isPlainRecord as isRecord } from '#shared/validation/plain-record'
 import { isRemote, location, mergeMounts } from './mounts'
 import { planWorkspaceAliases } from './workspace-aliases'
 import type { ProfileMigration } from './profiles'

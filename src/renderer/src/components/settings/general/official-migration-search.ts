@@ -1,6 +1,6 @@
 import { translate } from '@/i18n/i18n'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
-import { translateSearchKeyword } from '../search/settings-search-keywords'
+import { searchKeywords } from '../search/settings-search-keywords'
 import { GENERAL_SETTING_ANCHORS } from './general-setting-anchors'
 
 export const getMigrationSearchEntry = createLocalizedCatalog(() => ({
@@ -10,8 +10,8 @@ export const getMigrationSearchEntry = createLocalizedCatalog(() => ({
     'migration.scope',
     'MyOrca backs up selected modules before migration. Official Orca data stays unchanged.'
   ),
-  keywords: [
-    ...translateSearchKeyword('migration.keyword', 'migration', { aliases: ['migrate', 'import'] }),
-    ...translateSearchKeyword('migration.restore', 'Restore latest backup')
-  ]
+  keywords: searchKeywords([
+    ['migration.keyword', 'migration', { aliases: ['migrate', 'import'] }],
+    ['migration.restore', 'Restore latest backup']
+  ])
 }))

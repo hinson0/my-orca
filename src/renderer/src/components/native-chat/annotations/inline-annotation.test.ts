@@ -5,10 +5,12 @@ import { MARKDOWN_MATH_KATEX_SETTINGS } from '../../../../../shared/markdown/mar
 import {
   captureAnnotationAnchor,
   indexAnnotationText,
-  resolveAnnotationRange,
+  resolveAnnotationRange
+} from './inline-annotation'
+import {
   parseInlineAnnotations,
   withInlineAnnotations
-} from './inline-annotation'
+} from '@/lib/agent-session/messaging/inline-annotation'
 
 function renderMathSpan(source: string, displayMode: boolean): string {
   const html = katex.renderToString(source, { ...MARKDOWN_MATH_KATEX_SETTINGS, displayMode })

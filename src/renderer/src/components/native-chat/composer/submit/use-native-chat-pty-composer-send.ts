@@ -1,12 +1,12 @@
 import { mayContainSessionMention } from '../../../../../../shared/native-chat/session-mention'
 import { preparePtySessionMentions } from './native-chat-pty-session-mentions'
 import { takeSubmittedAnnotations } from '../../annotations/use-inline-annotations'
-import { withInlineAnnotations } from '../../annotations/inline-annotation'
-import { captureNativeChatComposerSubmission } from '../../drafts/native-chat-composer-draft-memory'
+import { withInlineAnnotations } from '@/lib/agent-session/messaging/inline-annotation'
+import { captureNativeChatComposerSubmission } from '@/store/native-chat/drafts/native-chat-composer-draft-memory'
 import {
   readNativeChatComposerDraft,
   finishNativeChatComposerSubmission
-} from '../../drafts/native-chat-composer-draft-store'
+} from '@/store/native-chat/drafts/native-chat-composer-draft-store'
 import { formatAgentTypeLabel } from '../../../../../../shared/agent-status/presentation/agent-type-label'
 import { serializeNativeChatAgentReferences } from '../pickers/native-chat-agent-reference-send'
 import {
@@ -14,21 +14,21 @@ import {
   readNativeChatReplyTarget,
   restoreNativeChatReplyTarget,
   settleNativeChatReplySend
-} from '../reply/native-chat-reply-target'
+} from '@/store/native-chat/replies/native-chat-reply-target'
 import {
   nativeChatSendCarriesReply,
   withNativeChatReplyContext
-} from '../reply/native-chat-reply-quote'
+} from '@/store/native-chat/replies/native-chat-reply-quote'
 import {
   admitNativeChatPastedText,
   resolveNativeChatPastedText
 } from '../../paste/native-chat-composer-pasted-text-references'
 import { useCallback, type Dispatch, type SetStateAction } from 'react'
 import type { AgentType } from '../../../../../../shared/agent-status/contracts/agent-status-types'
-import type { NativeChatLaunchDraft } from '@/components/native-chat/drafts/native-chat-launch-prompt'
+import type { NativeChatLaunchDraft } from '@/lib/agent-session/launch/prompt/native-chat-launch-prompt'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '../../../../store/index'
-import { emitNativeChatMessageSent } from '@/components/native-chat/telemetry/native-chat-telemetry'
+import { emitNativeChatMessageSent } from '@/lib/agent-session/telemetry/native-chat-telemetry'
 import {
   sendNativeChatMessage,
   sendNativeChatTypedCommand,
@@ -151,6 +151,7 @@ export function useNativeChatPtyComposerSend(args: {
         route === 'message'
           ? preparePtySessionMentions(text, args.terminalTabId, target.ptyId)
           : undefined
+      let pendingHandle: NativeChatSendHandle | null = null
       const sendOptions =
         prepareText || carried?.length || (args.agent === 'claude' && classification === 'chat')
           ? {
@@ -158,7 +159,8 @@ export function useNativeChatPtyComposerSend(args: {
               prepareText,
               onWriteRejected: () => {
                 rejected = true
-                if (pendingId && !carried?.length) {
+                // A retry can still be uncertain if only Enter failed. Let its outcome settle it once.
+                if (pendingId && !carried?.length && !(retry && pendingHandle?.outcome)) {
                   args.optimisticSendOutcome?.reject(pendingId)
                 }
               },
@@ -169,7 +171,6 @@ export function useNativeChatPtyComposerSend(args: {
               }
             }
           : launchSendOptions
-      let pendingHandle: NativeChatSendHandle | null = null
       // Why: slash-like text must not silently drop its attached images.
       if (route === 'command') {
         pendingHandle =

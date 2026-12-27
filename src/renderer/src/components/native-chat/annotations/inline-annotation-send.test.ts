@@ -1,20 +1,20 @@
 // @vitest-environment happy-dom
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { clearNativeChatComposerDraftsForTests } from '../drafts/native-chat-draft-reset'
-import { hydrateNativeChatComposerDrafts } from '../drafts/native-chat-composer-draft-load'
+import { clearNativeChatComposerDraftsForTests } from '@/store/native-chat/drafts/native-chat-draft-reset'
+import { hydrateNativeChatComposerDrafts } from '@/store/native-chat/drafts/native-chat-composer-draft-load'
 import {
   readNativeChatComposerDraft,
   updateNativeChatComposerDraft
-} from '../drafts/native-chat-composer-draft-store'
+} from '@/store/native-chat/drafts/native-chat-composer-draft-store'
 import { useNativeChatDraft } from '../drafts/use-native-chat-draft'
 import { useNativeChatStructuredComposerSend } from '../composer/submit/use-native-chat-structured-composer-send'
 import type { NativeChatStructuredComposerTransport } from '../composer/submit/native-chat-structured-composer-transport'
 import type { NativeChatSendHandle } from '../session/terminal/send/native-chat-runtime-send'
 import { useNativeChatPtyComposerSend } from '../composer/submit/use-native-chat-pty-composer-send'
-import { takeStructuredAgentSessionSendSlot } from '../session/structured/delivery/structured-agent-session-send-slot'
-import { handBackRefused } from '../session/structured/delivery/structured-agent-session-send-runtime'
-import { captureNativeChatComposerSubmission } from '../drafts/native-chat-composer-draft-memory'
+import { takeStructuredAgentSessionSendSlot } from '@/lib/agent-session/messaging/structured-delivery/structured-agent-session-send-slot'
+import { handBackRefused } from '@/lib/agent-session/messaging/structured-delivery/structured-agent-session-send-runtime'
+import { captureNativeChatComposerSubmission } from '@/store/native-chat/drafts/native-chat-composer-draft-memory'
 import {
   addInlineAnnotation,
   editInlineAnnotation,

@@ -30,10 +30,15 @@ it('only delivers unique readable transcripts, never a shared database or a prev
       list: async () => [
         row,
         db,
-        { ...row, sessionId: 'unreadable', structuredSession: undefined, filePath: '/missing' }
+        {
+          ...row,
+          sessionId: 'unreadable',
+          structuredSession: undefined,
+          filePath: '/missing.jsonl'
+        }
       ],
       snapshot: async () => ({ transcriptPath: '/snapshot.txt' }),
-      readable: async (path) => path !== '/missing'
+      readable: async (path) => path !== '/missing.jsonl'
     }
   )
   const result = messageWords(body)
@@ -133,6 +138,7 @@ it('restores each PTY token when one chat was picked before and after a rename a
 it('keeps an ambiguous ID separate from the readable chat sharing its provider ID in either order', async () => {
   const row = {
     ...aiVaultSessionAt('/a'),
+    filePath: '/sessions/a.jsonl',
     sessionId: 'p',
     title: 'Plan',
     workspace: 'Project',
@@ -142,7 +148,7 @@ it('keeps an ambiguous ID separate from the readable chat sharing its provider I
     ...row,
     sessionId: 'b',
     structuredSession: { sessionId: 'p', workspaceId: 'w' },
-    filePath: '/sessions/b'
+    filePath: '/sessions/b.jsonl'
   }
   const ambiguous = sessionMentionToken(row)
   const unique = sessionMentionToken({ ...row, sessionId: 'a' })
@@ -159,14 +165,19 @@ it('keeps an ambiguous ID separate from the readable chat sharing its provider I
     expect(metadata).toBeDefined()
     expect(metadata).not.toContain('transcript_path')
     expect(lines.find((line) => line.includes('"session_id":"a"'))).toContain(
-      '"transcript_path":"/sessions/a"'
+      '"transcript_path":"/sessions/a.jsonl"'
     )
     expect(restorePtySessionMentions(sent)).toBe(text)
   }
 })
 
 it('isolates failed and empty snapshots and unreadable files from other references', async () => {
-  const file = { ...aiVaultSessionAt('/ok'), title: 'Plan', workspace: 'Project' }
+  const file = {
+    ...aiVaultSessionAt('/ok'),
+    filePath: '/sessions/ok.jsonl',
+    title: 'Plan',
+    workspace: 'Project'
+  }
   const db = {
     ...file,
     agent: 'hermes' as const,
@@ -176,9 +187,10 @@ it('isolates failed and empty snapshots and unreadable files from other referenc
   }
   const rows = [
     file,
+    { ...file, sessionId: 'metadata', filePath: '/sessions/metadata.json' },
     db,
     { ...db, sessionId: 'empty', filePath: '/state.db#empty' },
-    { ...file, sessionId: 'denied', filePath: '/denied' }
+    { ...file, sessionId: 'denied', filePath: '/denied.jsonl' }
   ]
   const text = rows.map(sessionMentionToken).join(' ')
   const sent = messageWords(
@@ -187,7 +199,7 @@ it('isolates failed and empty snapshots and unreadable files from other referenc
       {
         list: async () => rows,
         readable: async (path) => {
-          if (path === '/denied') {
+          if (path === '/denied.jsonl') {
             throw new Error('permission denied')
           }
           return true
@@ -203,10 +215,13 @@ it('isolates failed and empty snapshots and unreadable files from other referenc
   )
   expect(sent.match(/"session_id":"[^"]+"/g)).toEqual([
     '"session_id":"/ok"',
+    '"session_id":"metadata"',
     '"session_id":"failed"',
     '"session_id":"empty"',
     '"session_id":"denied"'
   ])
-  expect(sent.match(/"transcript_path":"[^"]+"/g)).toEqual(['"transcript_path":"/sessions/ok"'])
+  expect(sent.match(/"transcript_path":"[^"]+"/g)).toEqual([
+    '"transcript_path":"/sessions/ok.jsonl"'
+  ])
   expect(sent).not.toMatch(/state\.db|private|\/denied/)
 })

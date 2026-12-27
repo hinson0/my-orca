@@ -8,13 +8,14 @@ import { resolveWindowsDirectoryTarget } from './windows-directory-target'
 import { statWithoutArchiveLock } from '../../filesystem/asar-transparent-fs'
 import type { ShellOpenLocalPathFailureReason } from '../../../shared/shell/opening/shell-open-types'
 import { resolveWindowsPathAccess } from '../../windows/windows-path-access-host'
+import { wslMountedDrivePath } from '../../wsl/filesystem/wsl-mounted-drive-path'
 import type { RuntimeStore } from '../../runtime/construction/runtime-store-contract'
 import {
   isDeviceNamespacePath,
   isNetworkSharePath
-} from '../filesystem/access/automatic-load-path-text'
-import { getAllowedRoots } from '../filesystem/access/filesystem-allowed-roots'
-import { isApprovedUncHost } from '../filesystem/access/unc-host-approval'
+} from '../../filesystem/access/automatic-load-path-text'
+import { getAllowedRoots } from '../../filesystem/access/filesystem-allowed-roots'
+import { isApprovedUncHost } from '../../filesystem/access/unc-host-approval'
 
 export async function pathExists(pathValue: string): Promise<boolean> {
   try {
@@ -86,13 +87,20 @@ export function isLocallyOwned(ownerHostId: unknown): boolean {
   )
 }
 
-/** Resolve local paths or WSL-owner UNC paths; refuse other owners. */
+/**
+ * Resolve local paths or WSL-owner paths; refuse other owners. A WSL file on a mounted Windows drive
+ * gets its drive path, since Windows can deny it through the share; `sharePath` is then its share form.
+ */
 export async function resolveOwnedPathTarget(
   pathValue: string,
   ownerHostId: unknown,
   store?: RuntimeStore,
+  drivePathOf = wslMountedDrivePath,
   purpose: PathPurpose = 'item'
-): Promise<{ ok: true; path: string } | { ok: false; reason: ShellOpenLocalPathFailureReason }> {
+): Promise<
+  | { ok: true; path: string; sharePath?: string }
+  | { ok: false; reason: ShellOpenLocalPathFailureReason }
+> {
   if (isLocallyOwned(ownerHostId)) {
     return validateLocalPathTarget(pathValue, undefined, store, purpose)
   }
@@ -100,10 +108,15 @@ export async function resolveOwnedPathTarget(
   if (!access) {
     return { ok: false, reason: 'remote-runtime-unsupported' }
   }
-  const windowsPath = access.toWindows(pathValue)
-  return windowsPath
-    ? validateLocalPathTarget(windowsPath, win32, store, purpose)
-    : { ok: false, reason: 'not-absolute' }
+  const sharePath = access.toWindows(pathValue)
+  if (!sharePath) {
+    return { ok: false, reason: 'not-absolute' }
+  }
+  const drivePath = await drivePathOf(posix.normalize(pathValue), access.wslDistro)
+  const drive = drivePath ? await validateLocalPathTarget(drivePath, win32, store, purpose) : null
+  return drive?.ok
+    ? { ...drive, sharePath }
+    : validateLocalPathTarget(sharePath, win32, store, purpose)
 }
 
 /** The path of a `file:` URI on this computer; null for other schemes and remote hosts. */
