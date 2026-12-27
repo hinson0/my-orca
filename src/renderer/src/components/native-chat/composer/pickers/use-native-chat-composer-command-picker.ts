@@ -66,32 +66,30 @@ export function useNativeChatComposerCommandPicker(
       ? structuredTransport?.harnessSwitch?.pickedTargetSelection
       : undefined
   const menuAgent = harnessPick?.agent ?? agent
-  const currentPermissionValue = structuredTransport?.optionSnapshot.find(
-    (entry) => entry.id === AGENT_CHAT_PERMISSION_MODE_OPTION_ID && entry.kind.type === 'select'
-  )
+  const permissionKind = structuredTransport?.optionSnapshot.find(
+    (entry) => entry.id === AGENT_CHAT_PERMISSION_MODE_OPTION_ID
+  )?.kind
   const preLaunchPermissionMode =
     harnessPick?.permissionMode ??
-    (currentPermissionValue?.kind.type === 'select' &&
-    isAgentChatPermissionMode(currentPermissionValue.kind.currentValue)
-      ? currentPermissionValue.kind.currentValue
+    (permissionKind?.type === 'select' && isAgentChatPermissionMode(permissionKind.currentValue)
+      ? permissionKind.currentValue
       : undefined)
-  const queryPick = useMemo(
-    () =>
-      preLaunch
-        ? isStructuredAgentId(menuAgent)
-          ? {
-              agent: menuAgent,
-              ...(preLaunchPermissionMode ? { permissionMode: preLaunchPermissionMode } : {})
-            }
-          : undefined
-        : harnessPick,
-    [harnessPick, menuAgent, preLaunch, preLaunchPermissionMode]
-  )
-  const discoveryTarget = preLaunch
-    ? structuredTransport?.commandDiscoveryTarget !== undefined
+  const queryPick = useMemo(() => {
+    if (!preLaunch) {
+      return harnessPick
+    }
+    if (!isStructuredAgentId(menuAgent)) {
+      return undefined
+    }
+    return {
+      agent: menuAgent,
+      ...(preLaunchPermissionMode ? { permissionMode: preLaunchPermissionMode } : {})
+    }
+  }, [harnessPick, menuAgent, preLaunch, preLaunchPermissionMode])
+  const discoveryTarget =
+    preLaunch && structuredTransport?.commandDiscoveryTarget !== undefined
       ? structuredTransport.commandDiscoveryTarget
       : structuredTransport?.harnessSwitch?.target
-    : structuredTransport?.harnessSwitch?.target
   const queriedCommands = useNativeChatPickedAgentCommands(
     discoveryTarget,
     preLaunch ? undefined : structuredTransport?.sessionId,
@@ -126,22 +124,15 @@ export function useNativeChatComposerCommandPicker(
       ),
     [agent, reported, hostSetsGoals, hostSetsInteractionMode, opensMcpPanel]
   )
-  const preSessionAvailable = useMemo(
-    () =>
-      mode === 'launch' || mode === 'pending'
-        ? preSessionSlashCommandAvailable(mode, hasModelOptions)
-        : undefined,
-    [hasModelOptions, mode]
-  )
-  const commandAvailable = useCallback(
-    (name: string) =>
-      mode === undefined
-        ? true
-        : preSessionAvailable
-          ? preSessionAvailable(name)
-          : acceptsText(`/${name}`),
-    [acceptsText, mode, preSessionAvailable]
-  )
+  const commandAvailable = useMemo<(name: string) => boolean>(() => {
+    if (mode === undefined) {
+      return () => true
+    }
+    if (mode === 'launch' || mode === 'pending') {
+      return preSessionSlashCommandAvailable(mode, hasModelOptions)
+    }
+    return (name) => acceptsText(`/${name}`)
+  }, [acceptsText, hasModelOptions, mode])
   const onPickerDemand = usesQueriedCommands
     ? queriedCommands.setOpen
     : structuredTransport?.setCommandsMenuOpen

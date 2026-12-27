@@ -206,28 +206,24 @@ export function useQuickComposerOptions(
     [launchSeed, sessionOptions, state]
   )
 
-  const surface = useMemo<SessionOptionsSurface>(
-    () => ({
+  const surface = useMemo<SessionOptionsSurface>(() => {
+    const admits: NonNullable<SessionOptionsSurface['admits']> = (id, value) =>
+      Boolean(state && canSetStructuredAgentSessionOption(state, id, value, snapshot))
+    return {
       getSnapshot: () => snapshot,
       demandModelCatalog: () => setDemand((count) => count + 1),
-      admits: (id, value) =>
-        Boolean(state && canSetStructuredAgentSessionOption(state, id, value, snapshot)),
+      admits,
       setOption: async (id, value) => {
         const encoded = encodeStructuredAgentSessionOptionValue(id, value)
-        if (
-          encoded !== null &&
-          state &&
-          canSetStructuredAgentSessionOption(state, id, value, snapshot)
-        ) {
+        if (encoded !== null && admits(id, value)) {
           useQuickComposerStore.getState().setSessionOption(id, encoded)
         }
         return { snapshot }
       },
       invokeAction: async () => ({ snapshot }),
       subscribe: () => () => {}
-    }),
-    [snapshot, state]
-  )
+    }
+  }, [snapshot, state])
 
   const { released, supported, unavailable } = useHarnessSwitchAvailability(target)
   const switchTo = useCallback(

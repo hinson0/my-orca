@@ -253,10 +253,7 @@ export function resolveQuickComposerDiscoveryScope(
       ? { executionHostId: target.hostId, worktreeId: target.workspaceKey }
       : { executionHostId: target.hostId }
   }
-  if (target.kind === 'folder-repo') {
-    return { executionHostId: target.hostId, worktreeId: target.worktreeId }
-  }
-  if (target.mode === 'existing') {
+  if (target.kind === 'folder-repo' || target.mode === 'existing') {
     return { executionHostId: target.hostId, worktreeId: target.worktreeId }
   }
   const repo = repos.find(
@@ -272,7 +269,5 @@ export function resolveQuickComposerDiscoveryScope(
   const mainRow = mainId ? hostWorktrees.find((wt) => wt.id === mainId) : undefined
   const chosenId =
     mainId && mainRow?.isBare !== true ? mainId : hostWorktrees.find((wt) => !wt.isBare)?.id
-  return chosenId
-    ? { executionHostId: target.hostId, worktreeId: chosenId }
-    : { executionHostId: target.hostId }
+  return { executionHostId: target.hostId, ...(chosenId ? { worktreeId: chosenId } : {}) }
 }

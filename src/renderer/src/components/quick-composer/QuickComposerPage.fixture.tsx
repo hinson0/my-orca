@@ -107,6 +107,36 @@ function installSeededQuickComposerRuntime() {
   })
 }
 
+function renderQuickComposerFrame() {
+  return (
+    <div className="relative flex h-[640px] w-full flex-col">
+      <QuickComposerPage />
+    </div>
+  )
+}
+
+async function waitForFrames(maxFrames: number, predicate: () => boolean): Promise<void> {
+  for (let attempt = 0; attempt < maxFrames; attempt += 1) {
+    if (predicate()) {
+      return
+    }
+    await new Promise<number>((resolve) => requestAnimationFrame(resolve))
+  }
+}
+
+async function acceptOpenSlashMenuWithEnter(doc: Document): Promise<void> {
+  await waitForFrames(40, () => {
+    const editor = doc.querySelector<HTMLElement>('textarea, [contenteditable="true"]')
+    if (!editor || !doc.querySelector('[role="listbox"]')) {
+      return false
+    }
+    editor.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    )
+    return true
+  })
+}
+
 export const homeSlashMenu = defineFixture({
   width: 840,
   setup: () => {
@@ -119,19 +149,15 @@ export const homeSlashMenu = defineFixture({
     })
     updateNativeChatComposerDraft(QUICK_COMPOSER_DRAFT_SCOPE_KEY, { text: '/' }, 'immediate')
   },
-  render: () => (
-    <div className="relative flex h-[640px] w-full flex-col">
-      <QuickComposerPage />
-    </div>
-  ),
-  interact: async (frame) => {
+  render: renderQuickComposerFrame,
+  interact: (frame) => {
     const doc = frame.ownerDocument
-    for (let attempt = 0; attempt < 60; attempt += 1) {
-      if (doc.querySelector('[role="listbox"]') && doc.body.textContent?.includes('my-interview')) {
-        break
-      }
-      await new Promise((resolve) => requestAnimationFrame(resolve))
-    }
+    return waitForFrames(
+      60,
+      () =>
+        Boolean(doc.querySelector('[role="listbox"]')) &&
+        Boolean(doc.body.textContent?.includes('my-interview'))
+    )
   }
 })
 
@@ -147,29 +173,16 @@ export const homeModelPickerFromSlash = defineFixture({
     })
     updateNativeChatComposerDraft(QUICK_COMPOSER_DRAFT_SCOPE_KEY, { text: '/model' }, 'immediate')
   },
-  render: () => (
-    <div className="relative flex h-[640px] w-full flex-col">
-      <QuickComposerPage />
-    </div>
-  ),
+  render: renderQuickComposerFrame,
   interact: async (frame) => {
     const doc = frame.ownerDocument
-    for (let attempt = 0; attempt < 40; attempt += 1) {
-      const editor = doc.querySelector<HTMLElement>('textarea, [contenteditable="true"]')
-      if (editor && doc.querySelector('[role="listbox"]')) {
-        editor.dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
-        )
-        break
-      }
-      await new Promise((resolve) => requestAnimationFrame(resolve))
-    }
-    for (let attempt = 0; attempt < 40; attempt += 1) {
-      if (doc.body.textContent?.includes('Gemini Neon') && !doc.querySelector('[role="listbox"]')) {
-        break
-      }
-      await new Promise((resolve) => requestAnimationFrame(resolve))
-    }
+    await acceptOpenSlashMenuWithEnter(doc)
+    await waitForFrames(
+      40,
+      () =>
+        Boolean(doc.body.textContent?.includes('Gemini Neon')) &&
+        !doc.querySelector('[role="listbox"]')
+    )
   }
 })
 
@@ -185,32 +198,16 @@ export const claudePlanModeFromSlash = defineFixture({
     })
     updateNativeChatComposerDraft(QUICK_COMPOSER_DRAFT_SCOPE_KEY, { text: '/plan' }, 'immediate')
   },
-  render: () => (
-    <div className="relative flex h-[640px] w-full flex-col">
-      <QuickComposerPage />
-    </div>
-  ),
+  render: renderQuickComposerFrame,
   interact: async (frame) => {
     const doc = frame.ownerDocument
-    for (let attempt = 0; attempt < 40; attempt += 1) {
-      const editor = doc.querySelector<HTMLElement>('textarea, [contenteditable="true"]')
-      if (editor && doc.querySelector('[role="listbox"]')) {
-        editor.dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
-        )
-        break
-      }
-      await new Promise((resolve) => requestAnimationFrame(resolve))
-    }
-    for (let attempt = 0; attempt < 40; attempt += 1) {
-      if (
+    await acceptOpenSlashMenuWithEnter(doc)
+    await waitForFrames(
+      40,
+      () =>
         useQuickComposerStore.getState().sessionOptions.interactionMode === 'plan' &&
         !doc.querySelector('[role="listbox"]')
-      ) {
-        break
-      }
-      await new Promise((resolve) => requestAnimationFrame(resolve))
-    }
+    )
   }
 })
 
@@ -240,18 +237,7 @@ export const sshRepoSlashMenu = defineFixture({
     })
     updateNativeChatComposerDraft(QUICK_COMPOSER_DRAFT_SCOPE_KEY, { text: '/' }, 'immediate')
   },
-  render: () => (
-    <div className="relative flex h-[640px] w-full flex-col">
-      <QuickComposerPage />
-    </div>
-  ),
-  interact: async (frame) => {
-    const doc = frame.ownerDocument
-    for (let attempt = 0; attempt < 40; attempt += 1) {
-      if (doc.querySelector('[role="listbox"]')) {
-        break
-      }
-      await new Promise((resolve) => requestAnimationFrame(resolve))
-    }
-  }
+  render: renderQuickComposerFrame,
+  interact: (frame) =>
+    waitForFrames(40, () => Boolean(frame.ownerDocument.querySelector('[role="listbox"]')))
 })

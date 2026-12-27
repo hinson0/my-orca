@@ -167,6 +167,22 @@ function resolveRepoMainDirectoryFallback(
   return repo?.path ?? null
 }
 
+function buildHostOnlySkillDiscoveryContext(
+  launchExecutionHostId: ExecutionHostId | null | undefined
+): NativeChatSkillDiscoveryContext | null {
+  const parsedHost = launchExecutionHostId ? parseExecutionHostId(launchExecutionHostId) : null
+  if (!launchExecutionHostId || !parsedHost) {
+    return null
+  }
+  return buildSkillDiscoveryContext({
+    hostId: launchExecutionHostId,
+    parsedHost,
+    runtimeEnvironmentId: parsedHost.kind === 'runtime' ? parsedHost.environmentId : null,
+    cwd: null,
+    worktreeId: null
+  })
+}
+
 /** A launch panel has no tab yet: it scans the workspace the agent will start in, or global roots for Home. */
 export function resolveNativeChatSkillDiscoveryContext(
   state: NativeChatSkillStateInputs,
@@ -177,17 +193,7 @@ export function resolveNativeChatSkillDiscoveryContext(
   const launchExecutionHostId = launchScope?.executionHostId
   const worktreeId = launchWorktreeId ?? findNativeChatTab(state, terminalTabId)?.worktreeId ?? null
   if (!worktreeId) {
-    const parsedHost = launchExecutionHostId ? parseExecutionHostId(launchExecutionHostId) : null
-    if (!launchExecutionHostId || !parsedHost) {
-      return null
-    }
-    return buildSkillDiscoveryContext({
-      hostId: launchExecutionHostId,
-      parsedHost,
-      runtimeEnvironmentId: parsedHost.kind === 'runtime' ? parsedHost.environmentId : null,
-      cwd: null,
-      worktreeId: null
-    })
+    return buildHostOnlySkillDiscoveryContext(launchExecutionHostId)
   }
   const hostId = launchExecutionHostId ?? getExecutionHostIdForWorktree(state, worktreeId)
   const parsedHost = parseExecutionHostId(hostId)
@@ -196,16 +202,7 @@ export function resolveNativeChatSkillDiscoveryContext(
       resolveRepoMainDirectoryFallback(state, launchWorktreeId, hostId))
     : resolveNativeChatSkillDiscoveryCwd(state, terminalTabId)
   if (!cwd) {
-    if (!launchWorktreeId || !launchExecutionHostId || !parsedHost) {
-      return null
-    }
-    return buildSkillDiscoveryContext({
-      hostId: launchExecutionHostId,
-      parsedHost,
-      runtimeEnvironmentId: parsedHost.kind === 'runtime' ? parsedHost.environmentId : null,
-      cwd: null,
-      worktreeId: null
-    })
+    return launchWorktreeId ? buildHostOnlySkillDiscoveryContext(launchExecutionHostId) : null
   }
 
   if (parsedHost?.kind === 'ssh') {

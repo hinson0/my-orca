@@ -32,20 +32,6 @@ export function useNativeChatPickedAgentCommands(
   const worktree = options?.worktree
   const targetKind = target?.kind ?? null
   const targetEnvId = target?.kind === 'environment' ? target.environmentId : null
-  const remoteTarget = useMemo<RuntimeClientTarget | null>(
-    () =>
-      agent && targetKind === 'environment' && targetEnvId
-        ? { kind: 'environment', environmentId: targetEnvId }
-        : null,
-    [agent, targetEnvId, targetKind]
-  )
-  const capability = useStructuredAgentSessionHostCapabilityState(
-    remoteTarget,
-    preLaunch
-      ? AGENT_SESSION_AT_REST_COMMANDS_CAPABILITY
-      : AGENT_SESSION_PICKED_AGENT_COMMANDS_CAPABILITY,
-    true
-  )
   const normalizedTarget = useMemo<RuntimeClientTarget | undefined>(
     () =>
       targetKind === 'local'
@@ -55,6 +41,13 @@ export function useNativeChatPickedAgentCommands(
           : undefined,
     [targetEnvId, targetKind]
   )
+  const capability = useStructuredAgentSessionHostCapabilityState(
+    agent && normalizedTarget?.kind === 'environment' ? normalizedTarget : null,
+    preLaunch
+      ? AGENT_SESSION_AT_REST_COMMANDS_CAPABILITY
+      : AGENT_SESSION_PICKED_AGENT_COMMANDS_CAPABILITY,
+    true
+  )
   const scope = useMemo(
     (): PickedScope | undefined =>
       agent &&
@@ -63,7 +56,8 @@ export function useNativeChatPickedAgentCommands(
       (normalizedTarget.kind === 'local' || capability === 'supported')
         ? {
             target: normalizedTarget,
-            ...(preLaunch ? (worktree ? { worktree } : {}) : sessionId ? { sessionId } : {}),
+            ...(preLaunch && worktree ? { worktree } : {}),
+            ...(!preLaunch && sessionId ? { sessionId } : {}),
             pickedAgent: { agent, ...(permissionMode ? { permissionMode } : {}) }
           }
         : undefined,

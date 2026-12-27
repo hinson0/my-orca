@@ -111,12 +111,16 @@ export const STRUCTURED_AGENT_SESSION_OPTIONS_READ_METHODS = [
       }
       // atRestCommands live on the structured host's registered agent adapters, and only chat composers query them.
       const host = await requireInstalledStructuredHost(ctx, sessionId)
-      const reply =
-        sessionId === undefined
-          ? await readPreLaunchAgentCommands(host, ctx.runtime, pickedAgent!, worktree)
-          : pickedAgent === undefined
-            ? await host.readCommands(sessionId, clientRequestsCommands(ctx))
-            : await readPickedAgentCommands(host, ctx.runtime, sessionId, pickedAgent)
+      let reply: AgentSessionCommandsResult
+      if (sessionId === undefined) {
+        reply = pickedAgent
+          ? await readPreLaunchAgentCommands(host, ctx.runtime, pickedAgent, worktree)
+          : {}
+      } else if (pickedAgent === undefined) {
+        reply = await host.readCommands(sessionId, clientRequestsCommands(ctx))
+      } else {
+        reply = await readPickedAgentCommands(host, ctx.runtime, sessionId, pickedAgent)
+      }
       return ctx.clientKind === 'mobile' ? projectCommandsReplyForMobile(reply) : reply
     }
   }),
