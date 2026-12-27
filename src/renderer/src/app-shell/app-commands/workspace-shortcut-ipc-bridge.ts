@@ -41,6 +41,10 @@ export function toggleAgentDashboardFromWindowShortcut(): void {
   })
 }
 
+export function openQuickComposerWindowShortcut(): void {
+  runBuiltInOrReplacement('composer.quickNew', openQuickComposerFromShortcut)
+}
+
 export function openTasksFromShortcut(): void {
   const store = useAppStore.getState()
   if (store.activeView === 'settings' || !store.repos.some((repo) => isGitRepoKind(repo))) {
@@ -111,11 +115,7 @@ export function registerWorkspaceShortcutIpcBridge(unsubs: (() => void)[]): void
     })
   )
   if (window.api.ui.onOpenQuickComposer) {
-    unsubs.push(
-      window.api.ui.onOpenQuickComposer(() => {
-        runBuiltInOrReplacement('composer.quickNew', openQuickComposerFromShortcut)
-      })
-    )
+    unsubs.push(window.api.ui.onOpenQuickComposer(openQuickComposerWindowShortcut))
   }
   if (window.api.ui.onOpenWorkspaceBoard) {
     unsubs.push(window.api.ui.onOpenWorkspaceBoard(openWorkspaceBoardFromShortcut))

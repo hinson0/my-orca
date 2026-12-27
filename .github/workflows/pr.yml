@@ -845,6 +845,19 @@ jobs:
         with:
           native-runtime: node
 
+      # Forks do not inherit release tags. Fetch them only in this disposable checkout.
+      - name: Resolve official releases for compatibility tests
+        if: github.repository != 'stablyai/orca'
+        run: |
+          set -euo pipefail
+          upstream=https://github.com/stablyai/orca.git
+          latest="$(git ls-remote --refs --tags "$upstream" 'v*' | awk -F/ '$3 ~ /^v[0-9]+[.][0-9]+[.][0-9]+$/ { print $3 }' | sort -V | tail -1)"
+          test -n "$latest"
+          git fetch --no-tags --no-recurse-submodules "$upstream" \
+            "refs/tags/$latest:refs/tags/$latest" \
+            "refs/tags/v$ORCA_COMPAT_OLD_RELEASE:refs/tags/v$ORCA_COMPAT_OLD_RELEASE" \
+            refs/tags/v1.4.199:refs/tags/v1.4.199
+
       # R1: an upgrade from the newest release must adopt its live terminal daemon.
       - name: Daemon protocol crossing against newest release
         run: pnpm run check:daemon-protocol-crossing
@@ -1091,8 +1104,10 @@ jobs:
           rpm="dist/orca-ide-${version}.x86_64.rpm"
           test -s "$deb"
           test -s "$rpm"
-          deb_marker="$(dpkg-deb --fsys-tarfile "$deb" | tar -xOf - ./opt/Orca/resources/package-type)"
-          rpm_marker="$(rpm2cpio "$rpm" | cpio --quiet --extract --to-stdout ./opt/Orca/resources/package-type)"
+          product="$(node -p "require('./src/shared/app-lifecycle/identity/product-identity.ts').PRODUCT_NAME")"
+          marker="./opt/$product/resources/package-type"
+          deb_marker="$(dpkg-deb --fsys-tarfile "$deb" | tar -xOf - "$marker")"
+          rpm_marker="$(rpm2cpio "$rpm" | cpio --quiet --extract --to-stdout "$marker")"
           [[ "$deb_marker" == deb ]] || { echo "Expected deb marker, got: $deb_marker"; exit 1; }
           [[ "$rpm_marker" == rpm ]] || { echo "Expected rpm marker, got: $rpm_marker"; exit 1; }
           # Only the AppImage carries the pinned Node (config/scripts/desktop-distribution/linux/appimage-node-runtime.cjs).

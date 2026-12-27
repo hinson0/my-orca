@@ -37,6 +37,7 @@ import {
   jumpToTabIndexFromShortcut,
   jumpToWorktreeIndexFromShortcut,
   navigateWorktreeHistoryFromShortcut,
+  openQuickComposerWindowShortcut,
   openTasksFromShortcut,
   openWorkspaceBoardFromShortcut,
   toggleAgentDashboardFromWindowShortcut,
@@ -87,6 +88,8 @@ function runWindowShortcutAction(
       return openNewWorkspaceFromShortcut(useAppStore.getState())
     case 'openWorkspaceBoard':
       return openWorkspaceBoardFromShortcut()
+    case 'openQuickComposer':
+      return openQuickComposerWindowShortcut()
     case 'openTasks':
       return openTasksFromShortcut()
     case 'toggleAgentDashboard':
