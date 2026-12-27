@@ -1,5 +1,6 @@
 import { openNativeChatAccountUsageModal } from '@/components/native-chat/usage/native-chat-account-usage-modal'
 import { useNativeChatMcpTray } from '@/components/native-chat/mcp/use-native-chat-mcp-tray'
+import { useQuickNewChatTransport } from '@/lib/quick-new-chat/quick-new-chat-worktree-submit'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import { AGENT_SESSION_MCP_RUNTIME_CAPABILITY } from '../../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
 import { useMemo, type Dispatch, type SetStateAction } from 'react'
@@ -108,6 +109,7 @@ export function useNativeChatStructuredComposerTransport(args: {
   reveal: { revealLatest: () => void; captureRevealLatest: () => () => void }
   /** Host reason for refusing turns and holding Send. */
   sendBlockedReason?: string | null
+  quickNewChat?: { isEmptyPreWork: boolean; historyKnown: boolean; focusComposer: () => void }
 }): NativeChatStructuredComposerTransport {
   const { props, controller, forks, sendThroughLaunch, starting, worktreeId, optionPickerRequest } =
     args
@@ -141,7 +143,7 @@ export function useNativeChatStructuredComposerTransport(args: {
   const showsPromptSuggestions = useAppStoreKey('settings', (settings) =>
     nativeChatShowsPromptSuggestions(settings)
   )
-  return useMemo((): NativeChatStructuredComposerTransport => {
+  const baseTransport = useMemo((): NativeChatStructuredComposerTransport => {
     const threadGoal = controller.threadGoal
     const mcpPanel = managesMcp
       ? { ...mcpTray, agent: props.agent, agentLabel: structuredAgentLabel(props.agent) }
@@ -287,4 +289,14 @@ export function useNativeChatStructuredComposerTransport(args: {
     starting,
     transportEnabled
   ])
+  return useQuickNewChatTransport({
+    sessionId: props.sessionId,
+    agent: props.agent,
+    baseTransport,
+    optionSnapshot: controller.optionSnapshot,
+    isEmptyPreWork: args.quickNewChat?.isEmptyPreWork === true,
+    historyKnown: args.quickNewChat?.historyKnown === true,
+    focusComposer: args.quickNewChat?.focusComposer ?? (() => {}),
+    onError
+  })
 }

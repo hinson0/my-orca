@@ -19,6 +19,7 @@ import {
 } from './native-chat-composer-workspace'
 import { getComposerWorkspaceDirectory } from './native-chat-composer-workspace-directory'
 import { NativeChatComposerBranchPicker } from './NativeChatComposerBranchPicker'
+import { NativeChatNewWorktreeToggle } from './NativeChatNewWorktreeToggle'
 import { NativeChatSlackMirrorItem } from '../../slack-mirror/NativeChatSlackMirrorItem'
 import { NativeChatAntigravityAuthChip } from '../../antigravity-auth/NativeChatAntigravityAuthChip'
 
@@ -30,12 +31,14 @@ export function NativeChatComposerWorkspace({
   terminalTabId,
   structuredTransport,
   pendingCreationId,
-  isWorking = false
+  isWorking = false,
+  newWorktreeToggle
 }: {
   terminalTabId: string
   pendingCreationId?: string
   structuredTransport?: NativeChatComposerWorkspaceTarget
   isWorking?: boolean
+  newWorktreeToggle?: { armed: boolean; onToggle: () => void }
 }): React.JSX.Element {
   const t = useTranslate()
   const { worktreeId, runtimeEnvironmentId } = structuredTransport ?? {}
@@ -159,7 +162,7 @@ export function NativeChatComposerWorkspace({
       </span>
       <NativeChatSlackMirrorItem />
       {identity && (
-        <div className="flex min-w-[min(100%,calc(var(--spacing)*18))] flex-1 items-center">
+        <div className="flex min-w-[min(100%,calc(var(--spacing)*18))] flex-1 items-center gap-1">
           {identity.kind === 'branch' &&
           rowWorktreeId &&
           repoId &&
@@ -179,6 +182,13 @@ export function NativeChatComposerWorkspace({
             />
           ) : (
             copyIdentityButton
+          )}
+          {newWorktreeToggle && (
+            <NativeChatNewWorktreeToggle
+              armed={newWorktreeToggle.armed}
+              onToggle={newWorktreeToggle.onToggle}
+              textClassName={FOOTER_TEXT}
+            />
           )}
         </div>
       )}

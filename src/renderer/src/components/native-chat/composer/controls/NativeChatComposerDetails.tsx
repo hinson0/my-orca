@@ -7,20 +7,36 @@ type WorkspaceProps = ComponentProps<typeof NativeChatComposerWorkspace>
 // Session updates replace the transport even when the workspace stays the same.
 export function useWorkspaceProps(
   terminalTabId: string,
-  transport: WorkspaceProps['structuredTransport'],
+  transport:
+    | (WorkspaceProps['structuredTransport'] & {
+        newWorktreeToggle?: { armed: boolean; onToggle: () => void }
+      })
+    | undefined,
   isWorking: boolean
 ): WorkspaceProps {
   const structured = transport !== undefined
-  const { worktreeId, runtimeEnvironmentId, pendingCreationId } = transport ?? {}
+  const worktreeId = transport?.worktreeId
+  const runtimeEnvironmentId = transport?.runtimeEnvironmentId ?? null
+  const pendingCreationId = transport?.pendingCreationId
+  const newWorktreeToggle = transport?.newWorktreeToggle
   return useMemo(
     () => ({
       terminalTabId,
       isWorking,
+      newWorktreeToggle,
       structuredTransport: structured
-        ? { worktreeId, runtimeEnvironmentId: runtimeEnvironmentId ?? null, pendingCreationId }
+        ? { worktreeId, runtimeEnvironmentId, pendingCreationId }
         : undefined
     }),
-    [terminalTabId, isWorking, structured, worktreeId, runtimeEnvironmentId, pendingCreationId]
+    [
+      terminalTabId,
+      isWorking,
+      newWorktreeToggle,
+      structured,
+      worktreeId,
+      runtimeEnvironmentId,
+      pendingCreationId
+    ]
   )
 }
 
@@ -31,5 +47,5 @@ export const NativeChatComposerDetails = memo(function NativeChatComposerDetails
     'settings',
     (settings) => settings?.nativeChatComposerDetails === true
   )
-  return shown ? <NativeChatComposerWorkspace {...props} /> : null
+  return shown || props.newWorktreeToggle ? <NativeChatComposerWorkspace {...props} /> : null
 })

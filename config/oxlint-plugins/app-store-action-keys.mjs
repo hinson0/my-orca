@@ -116,7 +116,7 @@ const ACTION_KEY_LIST = [
   'openDiffNotesSendMenuForActiveWorktree openFile openFileForLink',
   'openFloatingWorkspaceForWindow openKeybindingsFile openMarkdownPreview openMobilePage',
   'openModal openNewBrowserTabInActiveWorkspace openNewMarkdownInActiveWorkspace',
-  'openNewPluginFileInActiveWorkspace openNewTerminalTabInActiveWorkspace openPluginsPage openQuickComposerPage',
+  'openNewPluginFileInActiveWorkspace openNewTerminalTabInActiveWorkspace openPluginsPage',
   'openSettingsPage openSettingsTarget openSkillShare openSkillsPage openSkillsSharedLinks',
   'openSpacePage openTaskPage patchJiraIssue patchLinearIssue patchOpenCheckRunDetails',
   'patchProjectIssueOrPr patchProjectRowContent patchProjectRowIssueType patchWorkItem pinFile',

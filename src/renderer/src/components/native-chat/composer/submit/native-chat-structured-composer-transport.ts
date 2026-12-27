@@ -97,4 +97,6 @@ export type NativeChatStructuredComposerTransport = {
   /** The host has not confirmed this chat: session uploads wait for publication. */
   sessionPending?: boolean
   sessionPendingNotice?: string
+  /** Shown beside the branch picker in an unstarted project Quick New Chat tab. */
+  newWorktreeToggle?: { armed: boolean; onToggle: () => void }
 }
