@@ -140,4 +140,3 @@ export type TopLevelView =
   | 'plugins'
   | 'artifacts'
   | 'mobile'
-  | 'quick-composer'

@@ -255,7 +255,7 @@ export const KEYBINDING_DEFINITION_CORE_4: readonly KeybindingDefinition[] = [
   },
   {
     id: 'composer.quickNew',
-    title: 'Quick Composer',
+    title: 'Quick New Chat',
     group: 'Global',
     scope: 'global',
     searchKeywords: [
@@ -267,9 +267,9 @@ export const KEYBINDING_DEFINITION_CORE_4: readonly KeybindingDefinition[] = [
       'new thread',
       'blank',
       'home',
-      'cross project'
+      'cross project',
+      'worktree'
     ],
-    // Unbound by default so users can opt into Cmd+N without replacing workspace.create.
-    defaultBindings: platformBindings([])
+    defaultBindings: platformBindings(['Mod+N'])
   }
 ]

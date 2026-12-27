@@ -102,7 +102,7 @@ export type NativeChatComposerProps = {
   launchSeed?: NativeChatLaunchSeed
   /** Structured journal transport; absent keeps the existing PTY path unchanged. */
   structuredTransport?: NativeChatStructuredComposerTransport
-  /** Pre-session composer with option controls (Quick Composer or pending worktree creation). */
+  /** Pre-session composer with option controls (pending worktree creation). */
   workspacePending?: true
   /** Bare first-prompt box in an agent's launch panel: Attach/dictation only, target skills and agent built-ins, in-memory draft. */
   launchPrompt?: { placeholder: string; onEmptySubmit: () => void }

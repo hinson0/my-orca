@@ -36,7 +36,6 @@ export function createUiTaskActions(set: AppStoreSet, get: AppStoreGet): Partial
     previousViewBeforeMobile: 'terminal',
     previousViewBeforePlugins: 'terminal',
     previousViewBeforeArtifacts: 'terminal',
-    previousViewBeforeQuickComposer: 'terminal',
     setActiveView: (view) => set({ activeView: view }),
     taskPageData: {},
     taskResumeState: undefined,

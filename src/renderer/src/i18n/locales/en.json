@@ -25020,7 +25020,10 @@
         "openDirectory": "Open {{name}} in {{manager}}",
         "openDirectoryFailed": "Could not open the workspace folder.",
         "openDirectoryUnconfirmed": "The folder may still be opening. Wait a moment.",
-        "turnWorking": "Wait for this chat's turn to finish."
+        "turnWorking": "Wait for this chat's turn to finish.",
+        "newWorktree": "New worktree",
+        "newWorktreeArmedTip": "Sending your first message creates a new worktree and switches into it. Click to chat here instead.",
+        "newWorktreeDisarmedTip": "Click to create a new worktree when you send your first message."
       },
       "creationChatNotOpened": "Your worktree is ready, but the chat could not open. Retry to open it with your message.",
       "fork": {
@@ -30452,7 +30455,7 @@
       "editorNavigateBack": "Navigate back",
       "editorNavigateForward": "Navigate forward",
       "editorGoToSymbolInWorkspace": "Go to symbol in workspace",
-      "composerQuickNew": "Quick Composer"
+      "composerQuickNew": "Quick New Chat"
     },
     "group": {
       "global": "Global",
@@ -36805,41 +36808,10 @@
     "turnOff": "Turn off",
     "gotIt": "Got it"
   },
-  "quickComposer": {
-    "localHost": "Local",
-    "existingFolder": "Existing folder",
-    "newFolderWorkspace": "New folder workspace",
-    "existingWorktree": "Existing worktree",
-    "newWorktreeSuffix": "new worktree",
-    "homeHostFallback": "No project (Home) only supports Local and Orca Server hosts. Switched to Local.",
-    "hostHeading": "Host",
-    "hostSupportsHome": "Supports Home",
-    "hostProjectOnly": "Project workspaces only",
-    "noProject": "No project",
-    "searchProjects": "Search projects…",
-    "noMatchingProjects": "No matching projects",
-    "noProjectHome": "No project (Home)",
-    "homeLocalHint": "Local and Orca Server only",
-    "projectsHeading": "Projects",
-    "gitProjectCount": "{{count}} worktrees",
-    "folderProject": "Folder project",
-    "baseBranchHeading": "New worktree from branch",
-    "worktreeTargetHeading": "Worktree target",
-    "folderTargetHeading": "Folder target",
-    "newWorktree": "New worktree",
-    "reuseWorktree": "Existing worktrees",
-    "reuseFolder": "Existing folders",
-    "homeFolderHint": "threads/home",
-    "directLaunchAttachmentsUnsupported": "Attachments are currently only supported when creating a new Git worktree.",
-    "invalidHost": "The selected host is unavailable.",
-    "launchCancelled": "Could not open the selected workspace.",
-    "launchRefused": "Could not start the agent in this workspace.",
-    "launchFailed": "Failed to start the chat session.",
-    "homeHostUnsupported": "No project (Home) is only available on local and Orca Server hosts.",
-    "homeCreateFailed": "Could not open Home.",
-    "folderHostUnsupported": "Creating a folder workspace is only supported on local and Orca Server hosts.",
-    "folderCreateFailed": "Could not create folder workspace.",
-    "projectMissing": "Selected project is no longer available."
+  "quickNewChat": {
+    "projectMissing": "Selected project is no longer available.",
+    "openFailed": "Could not open Quick New Chat.",
+    "retireFailed": "Could not close the previous blank chat tab."
   },
   "links": {
     "openRequestFailed": "Orca couldn't open that. Try again."

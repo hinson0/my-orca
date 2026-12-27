@@ -118,19 +118,15 @@ export function sanitizeWorkspaceCleanupDismissals(
 }
 
 export function sanitizeHydratedActiveView(
-  value: PersistedUIState['activeView'],
+  value: unknown,
   webClient = isWebClientLocation()
 ): TopLevelView {
-  // Why: older data (pre-activeView) or a view a different build doesn't have falls back to terminal rather than rendering nothing.
+  // Why: older data (pre-activeView), legacy transient quick-composer, or a view a different build lacks falls back to terminal.
   if (!isTopLevelView(value)) {
     return 'terminal'
   }
   // Why: a paired web client reads the desktop's last view, but plugins run only in the desktop app.
   if (value === 'plugins' && webClient) {
-    return 'terminal'
-  }
-  // Quick Composer is transient and never persisted as the startup view.
-  if (value === 'quick-composer') {
     return 'terminal'
   }
   return value

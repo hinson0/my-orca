@@ -12,7 +12,7 @@ import { leaveRailPageForWorkspaces } from '@/components/app-rail/app-rail-navig
 import { isWorkspaceBoardAvailable } from '../../../../shared/settings/workspace-board-availability'
 import { toggleAgentDashboardFromShortcut } from './agent-dashboard-command'
 import { openNewWorkspaceFromShortcut } from './new-workspace-command'
-import { openQuickComposerFromShortcut } from '@/components/quick-composer/quick-composer-store'
+import { openQuickNewChatFromShortcut } from '@/lib/quick-new-chat/quick-new-chat-launch'
 import { toggleQuickOpenFromShortcut } from './quick-open-command'
 import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/worktree-creation-surface'
 import { canNavigateWorktreeHistory } from '@/app-shell/chrome/titlebar-worktree-history-controls'
@@ -42,7 +42,7 @@ export function toggleAgentDashboardFromWindowShortcut(): void {
 }
 
 export function openQuickComposerWindowShortcut(): void {
-  runBuiltInOrReplacement('composer.quickNew', openQuickComposerFromShortcut)
+  runBuiltInOrReplacement('composer.quickNew', openQuickNewChatFromShortcut)
 }
 
 export function openTasksFromShortcut(): void {

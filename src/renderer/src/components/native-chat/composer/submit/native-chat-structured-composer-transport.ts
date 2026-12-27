@@ -23,6 +23,11 @@ import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 import type { NativeChatComposerErrorDetail } from '../controls/native-chat-composer-error-detail'
 import type { NativeChatSideChat } from '../../messages/actions/use-native-chat-side-chat'
 
+export type NativeChatNewWorktreeToggleState = {
+  armed: boolean
+  onToggle: () => void
+}
+
 export type NativeChatStructuredComposerTransport = {
   capturePresentation: CaptureStructuredAgentSessionPresentation
   /** A group addresses a quoted reply before the composer adds its quote; a command goes without one. */
@@ -99,6 +104,8 @@ export type NativeChatStructuredComposerTransport = {
   /** The host has not confirmed this chat: session uploads wait for publication. */
   sessionPending?: boolean
   sessionPendingNotice?: string
+  /** Shown beside the workspace identity control in an unstarted Git project Quick New Chat tab. */
+  newWorktreeToggle?: NativeChatNewWorktreeToggleState
 }
 
 /** A live composer's transport, without the running session's interaction mode while a switch to another agent is staged. */
