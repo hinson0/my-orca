@@ -104,22 +104,29 @@ export const STRUCTURED_AGENT_SESSION_OPTIONS_READ_METHODS = [
     permission: 'workspace',
     share: 'not-shared',
     params: CommandsParams,
-    handler: async ({ sessionId, pickedAgent, worktree }, ctx) => {
+    handler: async (params, ctx) => {
+      const { pickedAgent } = params
       // A pick this client can't run gets no list; a refusal would only be retried.
       if (pickedAgent && !clientReadsStructuredSessionAgent(ctx, pickedAgent.agent)) {
         return {}
       }
       // atRestCommands live on the structured host's registered agent adapters, and only chat composers query them.
-      const host = await requireInstalledStructuredHost(ctx, sessionId)
+      const host = await requireInstalledStructuredHost(
+        ctx,
+        'sessionId' in params ? params.sessionId : undefined
+      )
       let reply: AgentSessionCommandsResult
-      if (sessionId === undefined) {
-        reply = pickedAgent
-          ? await readPreLaunchAgentCommands(host, ctx.runtime, pickedAgent, worktree)
-          : {}
+      if (!('sessionId' in params)) {
+        reply = await readPreLaunchAgentCommands(
+          host,
+          ctx.runtime,
+          params.pickedAgent,
+          params.worktree
+        )
       } else if (pickedAgent === undefined) {
-        reply = await host.readCommands(sessionId, clientRequestsCommands(ctx))
+        reply = await host.readCommands(params.sessionId, clientRequestsCommands(ctx))
       } else {
-        reply = await readPickedAgentCommands(host, ctx.runtime, sessionId, pickedAgent)
+        reply = await readPickedAgentCommands(host, ctx.runtime, params.sessionId, pickedAgent)
       }
       return ctx.clientKind === 'mobile' ? projectCommandsReplyForMobile(reply) : reply
     }

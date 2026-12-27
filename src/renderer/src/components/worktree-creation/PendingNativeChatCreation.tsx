@@ -86,11 +86,11 @@ export default function PendingNativeChatCreation({
   const agent = pendingCreationChatAgent(entry)
   const options = usePendingNativeChatOptions(entry, executionHostId, sourceWorktreeId)
   const { dispatchCommand, optionPickerRequest } = usePreLaunchComposerCommandDispatch({
-    agent: agent ?? 'codex',
+    agent,
     optionsSurface: options.surface,
     optionSnapshot: options.snapshot
   })
-  const commandDiscoveryTarget = React.useMemo(
+  const runtimeTarget = React.useMemo(
     () => structuredAgentSessionTargetForHost(executionHostId),
     [executionHostId]
   )
@@ -171,16 +171,14 @@ export default function PendingNativeChatCreation({
       pendingCreationId: creationId,
       worktreeId: sourceWorktreeId,
       ...(executionHostId ? { launchExecutionHostId: executionHostId } : {}),
-      commandDiscoveryTarget,
       attachmentStagingScope: pendingCreationChatDraftScopeKey(creationId),
       onError: reportComposerError,
-      runtime: commandDiscoveryTarget?.kind === 'environment' ? 'remote' : 'local',
+      runtime: runtimeTarget?.kind === 'environment' ? 'remote' : 'local',
       sessionId: pendingCreationChatDraftScopeKey(creationId),
       runtimeEnvironmentId:
-        commandDiscoveryTarget?.kind === 'environment' ? commandDiscoveryTarget.environmentId : null
+        runtimeTarget?.kind === 'environment' ? runtimeTarget.environmentId : null
     }
   }, [
-    commandDiscoveryTarget,
     creationId,
     dispatchCommand,
     executionHostId,
@@ -190,6 +188,7 @@ export default function PendingNativeChatCreation({
     options.snapshot,
     options.surface,
     reportComposerError,
+    runtimeTarget,
     sourceWorktreeId,
     status,
     t

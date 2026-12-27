@@ -1,3 +1,4 @@
+import type { TuiAgent } from '../../../agent-launch/catalog/tui-agent'
 import type { SessionOptionDescriptor } from '../../../native-chat/input/native-chat-session-options'
 import type { StructuredAgentSessionOptionState } from '../structured-agent-session-options'
 
@@ -37,14 +38,62 @@ export function structuredAgentSessionInteractionDescriptor(
   }
 }
 
+const INTERACTION_MODE_SUPPORT_BY_AGENT = {
+  claude: true,
+  'claude-agent-teams': false,
+  codebuddy: false,
+  openclaude: false,
+  codex: true,
+  autohand: false,
+  opencode: true,
+  opencode2: true,
+  'mimo-code': true,
+  'minimax-code': false,
+  pi: false,
+  omp: false,
+  qoder: false,
+  'qoder-cn': false,
+  gemini: false,
+  antigravity: false,
+  aider: false,
+  goose: false,
+  amp: false,
+  kilo: true,
+  kiro: false,
+  crush: false,
+  aug: false,
+  cline: false,
+  codebuff: false,
+  freebuff: false,
+  'command-code': false,
+  continue: false,
+  cursor: false,
+  droid: false,
+  kimi: false,
+  'mistral-vibe': false,
+  'qwen-code': false,
+  rovo: false,
+  hermes: false,
+  openclaw: false,
+  copilot: true,
+  grok: false,
+  devin: false,
+  ante: false,
+  trae: false,
+  muse: false,
+  zcode: false,
+  'prime-agent': false,
+  dsh: false,
+  reasonix: false,
+  jcode: false
+} as const satisfies Record<TuiAgent, boolean>
+
 /** Agents whose structured chat supports host-managed Plan/Build `interactionMode`. */
-export const INTERACTION_MODE_SUPPORTED_AGENTS: ReadonlySet<string> = new Set([
-  'claude',
-  'codex',
-  'copilot',
-  'opencode',
-  'opencode2'
-])
+export const INTERACTION_MODE_SUPPORTED_AGENTS: ReadonlySet<string> = new Set(
+  Object.entries(INTERACTION_MODE_SUPPORT_BY_AGENT)
+    .filter(([, supported]) => supported)
+    .map(([agent]) => agent)
+)
 
 export function supportsAgentSessionInteractionMode(agent: string): boolean {
   return INTERACTION_MODE_SUPPORTED_AGENTS.has(agent)

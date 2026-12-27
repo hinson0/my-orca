@@ -86,15 +86,21 @@ export function useNativeChatSkills(
   )
   const launchWorktreeId = launchScope?.worktreeId
   const launchExecutionHostId = launchScope?.executionHostId
+  const normalizedScope = useMemo<NativeChatSkillLaunchScope | undefined>(
+    () =>
+      launchWorktreeId !== undefined
+        ? { worktreeId: launchWorktreeId, executionHostId: launchExecutionHostId }
+        : launchExecutionHostId
+          ? { executionHostId: launchExecutionHostId }
+          : undefined,
+    [launchExecutionHostId, launchWorktreeId]
+  )
   const resolvedContext = useMemo(
     () =>
       inputs
-        ? resolveNativeChatSkillDiscoveryContext(inputs, terminalTabId, {
-            worktreeId: launchWorktreeId,
-            executionHostId: launchExecutionHostId
-          })
+        ? resolveNativeChatSkillDiscoveryContext(inputs, terminalTabId, normalizedScope)
         : null,
-    [inputs, terminalTabId, launchWorktreeId, launchExecutionHostId]
+    [inputs, normalizedScope, terminalTabId]
   )
   const contextKey = resolvedContext?.key ?? null
   const executionHostKind = resolvedContext?.executionHostKind ?? null
@@ -259,7 +265,7 @@ export function useNativeChatSkills(
 }
 
 function getOrStartDiscovery(
-  context: NativeChatSkillDiscoveryContext,
+  context: Extract<NativeChatSkillDiscoveryContext, { executionHostKind: 'local' | 'runtime' }>,
   refresh = false
 ): Promise<SkillDiscoveryResult> {
   const existing = inFlightDiscovery.get(context.key)

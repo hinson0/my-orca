@@ -32,6 +32,7 @@ import {
 } from './quick-composer-context'
 import { useQuickComposerStore } from './quick-composer-store'
 import { agentPickerLaunchInputs } from '../../../../shared/agent-launch/picker/agent-launch-picker'
+import { TUI_AGENT_CONFIG } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import { tuiAgentToAgentKind } from '../../../../shared/agent-status/identity/agent-kind'
 
@@ -69,7 +70,10 @@ async function launchChatInWorkspace(args: {
     requestedSurface: 'chat',
     prompt: args.text,
     ...(args.promptSkills?.length ? { promptSkills: args.promptSkills } : {}),
-    promptDelivery: 'auto-submit',
+    promptDelivery:
+      TUI_AGENT_CONFIG[args.agent].promptInjectionMode === 'stdin-after-start'
+        ? 'submit-after-ready'
+        : 'auto-submit',
     ...(Object.keys(args.sessionOptions).length > 0
       ? {
           sessionOptions: args.sessionOptions,

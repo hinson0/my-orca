@@ -20,12 +20,20 @@ export function threadHomePath() {
   return join(profileStateRoot(), 'threads', 'home')
 }
 
+async function ensureThreadHomeDirectory(): Promise<string> {
+  const path = threadHomePath()
+  await mkdir(path, { recursive: true })
+  if (!(await lstat(path)).isDirectory()) {
+    throw new Error('Thread home must be a directory')
+  }
+  return path
+}
+
 export async function ensureThreadHomeProbeTarget(): Promise<{
   location: AgentSessionExecutionLocation
   launchDirectory: string
 }> {
-  const launchDirectory = threadHomePath()
-  await mkdir(launchDirectory, { recursive: true })
+  const launchDirectory = await ensureThreadHomeDirectory()
   return {
     location: {
       executionHostId: LOCAL_EXECUTION_HOST_ID,
@@ -84,11 +92,7 @@ async function allocate(
   store: RuntimeStore,
   create: (projectGroupId: string) => Promise<FolderWorkspaceCreateResult>
 ) {
-  const path = threadHomePath()
-  await mkdir(path, { recursive: true })
-  if (!(await lstat(path)).isDirectory()) {
-    throw new Error('Thread home must be a directory')
-  }
+  const path = await ensureThreadHomeDirectory()
   const group =
     store.getProjectGroups?.().find((group) => isThreadHomeGroup(group, path)) ??
     store.createProjectGroup?.({ name: 'Home', parentPath: path, createdFrom: 'thread-home' })

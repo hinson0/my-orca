@@ -23,7 +23,6 @@ import {
   normalizeSyntaxColorScheme,
   SyntaxColorSchemeContext
 } from '@/lib/syntax-highlighting/syntax-color-scheme'
-import { structuredAgentSessionTargetForHost } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import {
   QUICK_COMPOSER_DRAFT_SCOPE_KEY,
   resolveQuickComposerDiscoveryScope
@@ -134,10 +133,6 @@ export default function QuickComposerPage(): React.JSX.Element {
     () => resolveQuickComposerDiscoveryScope(target, repos, worktreesByRepo),
     [repos, target, worktreesByRepo]
   )
-  const commandDiscoveryTarget = useMemo(
-    () => structuredAgentSessionTargetForHost(target.hostId),
-    [target.hostId]
-  )
 
   const handleSend = useCallback(
     async (
@@ -171,7 +166,6 @@ export default function QuickComposerPage(): React.JSX.Element {
       harnessSwitch: options.harnessSwitch,
       ...(discoveryScope.worktreeId ? { worktreeId: discoveryScope.worktreeId } : {}),
       launchExecutionHostId: discoveryScope.executionHostId,
-      commandDiscoveryTarget,
       onError: reportComposerError,
       runtime: parsedHost?.kind === 'runtime' ? 'remote' : 'local',
       sessionId: QUICK_COMPOSER_DRAFT_SCOPE_KEY,
@@ -179,7 +173,6 @@ export default function QuickComposerPage(): React.JSX.Element {
       runtimeEnvironmentId: parsedHost?.kind === 'runtime' ? parsedHost.environmentId : null
     }),
     [
-      commandDiscoveryTarget,
       discoveryScope.executionHostId,
       discoveryScope.worktreeId,
       dispatchCommand,

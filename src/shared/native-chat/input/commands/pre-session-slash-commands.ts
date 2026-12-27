@@ -3,6 +3,7 @@ import {
   STRUCTURED_AGENT_SESSION_MCP_COMMAND,
   STRUCTURED_AGENT_SESSION_SLASH_COMMANDS
 } from '../../../agent-session/view/structured-agent-session-slash-menu'
+import type { SessionOptionDescriptor } from '../native-chat-session-options'
 import { isNativeChatSideChatCommand } from './native-chat-side-chat-command'
 
 const CONVERSATION_ONLY_NAMES: ReadonlySet<string> = new Set([
@@ -22,24 +23,34 @@ function isConversationDependentCommand(name: string): boolean {
   return CONVERSATION_ONLY_NAMES.has(name) || isNativeChatSideChatCommand(name)
 }
 
-/** Filters `/` menu commands before a session exists:
- *  - `launch` (popover prompt box with no options bar): drops all host option and conversation commands.
- *  - `pending` (Quick Composer / worktree creation): keeps host option/mode commands and agent built-ins,
- *    dropping conversation-only commands. */
+export type PreSessionSlashCommandScope =
+  | { mode: 'launch' }
+  | {
+      mode: 'pending'
+      options: readonly Pick<SessionOptionDescriptor, 'id' | 'category' | 'settable'>[]
+    }
+
+/** Drop live-session commands pre-launch, plus host option commands unavailable on the current pre-launch surface. */
 export function preSessionSlashCommandAvailable(
-  mode: 'launch' | 'pending',
-  hasModelOptions: boolean
+  scope: PreSessionSlashCommandScope
 ): (name: string) => boolean {
   return (name) => {
     const normalized = name.trim().toLowerCase()
     if (isConversationDependentCommand(normalized)) {
       return false
     }
-    if (mode === 'launch') {
+    if (scope.mode === 'launch') {
       return !HOST_OPTION_NAMES.has(normalized)
     }
-    if (!hasModelOptions && (normalized === 'model' || normalized === 'effort')) {
-      return false
+    if (normalized === 'model') {
+      return scope.options.some((entry) => entry.category === 'model' && entry.settable)
+    }
+    if (normalized === 'effort') {
+      return scope.options.some((entry) => entry.id === 'effort' && entry.settable)
+    }
+    if (normalized === 'plan' || normalized === 'default') {
+      const interactionMode = scope.options.find((entry) => entry.id === 'interactionMode')
+      return interactionMode ? interactionMode.settable : true
     }
     return true
   }

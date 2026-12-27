@@ -164,6 +164,7 @@ export function adoptAgentSessionLaunchVerdict(
 ): AgentSessionLaunchPlan {
   verdict = {
     ...verdict,
+    ...(verdict.promptSkills !== undefined ? { promptSkills: [...verdict.promptSkills] } : {}),
     ...(verdict.launchOptions !== undefined ? { launchOptions: { ...verdict.launchOptions } } : {}),
     ...(verdict.chatLaunchOptions !== undefined
       ? { chatLaunchOptions: { ...verdict.chatLaunchOptions } }

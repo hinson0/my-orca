@@ -1,4 +1,3 @@
-import { ensureThreadHomeProbeTarget } from '../../repositories/thread-home'
 import { structuredAgentCreateSupportAt } from '../../agent-session/launch/structured-agent-create-support-at'
 import type { RuntimeAutomationTarget } from '../../integrations/automations/runtime-automation-target'
 import { prepareStructuredWorkspaceAuthority } from './structured-workspace-authority'
@@ -305,9 +304,12 @@ export abstract class StructuredSessionWorkspaceScope extends OrcaRuntimeWithStr
 
   private async resolveCatalogWorkspaceTarget(selector: string) {
     try {
-      return isFloatingWorkspaceSelector(selector)
+      const target = isFloatingWorkspaceSelector(selector)
         ? await this.resolveRuntimeFileTarget(selector)
         : this.structuredAgentCatalogTarget(selector)
+      return target
+        ? { target, location: this.structuredAgentSessionLocationForTarget(target) }
+        : null
     } catch {
       return null
     }
@@ -316,9 +318,9 @@ export abstract class StructuredSessionWorkspaceScope extends OrcaRuntimeWithStr
   /** The folder a model catalog read may inspect for project settings; null when the selected
    *  workspace is not a native local directory or names no single workspace. */
   async resolveStructuredAgentCatalogWorkspacePath(selector: string): Promise<string | null> {
-    const target = await this.resolveCatalogWorkspaceTarget(selector)
-    return target && isNativeLocalLocation(this.structuredAgentSessionLocationForTarget(target))
-      ? target.worktree.path
+    const resolved = await this.resolveCatalogWorkspaceTarget(selector)
+    return resolved && isNativeLocalLocation(resolved.location)
+      ? resolved.target.worktree.path
       : null
   }
 
@@ -330,14 +332,15 @@ export abstract class StructuredSessionWorkspaceScope extends OrcaRuntimeWithStr
       : null
   }
 
-  /** Location and optional directory for a session-less pre-launch command probe. */
-  async resolvePreLaunchCommandTarget(
-    worktreeSelector?: string
-  ): Promise<{ location: AgentSessionExecutionLocation; launchDirectory?: string } | null> {
-    if (!worktreeSelector) {
-      return ensureThreadHomeProbeTarget()
+  /** Location and optional pinned directory for a session-less pre-launch workspace command probe. */
+  async resolvePreLaunchCommandTarget(worktreeSelector: string) {
+    const resolved = await this.resolveCatalogWorkspaceTarget(worktreeSelector)
+    if (!resolved) {
+      return null
     }
-    const target = await this.resolveCatalogWorkspaceTarget(worktreeSelector)
-    return target ? { location: this.structuredAgentSessionLocationForTarget(target) } : null
+    const launchDirectory = isFloatingWorkspaceSelector(worktreeSelector)
+      ? resolved.target.worktree.path
+      : undefined
+    return { location: resolved.location, ...(launchDirectory ? { launchDirectory } : {}) }
   }
 }

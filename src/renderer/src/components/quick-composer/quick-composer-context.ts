@@ -239,7 +239,7 @@ export function isQuickComposerDraftNonEmpty(
   return hasStagedFiles
 }
 
-/** Map a Quick Composer target to its skill and pre-launch command discovery scope. */
+/** New Git worktrees borrow a non-bare checkout on the same host so repo-scoped skills appear before creation. */
 export function resolveQuickComposerDiscoveryScope(
   target: QuickComposerTarget,
   repos: readonly Repo[],
@@ -266,8 +266,11 @@ export function resolveQuickComposerDiscoveryScope(
   const hostWorktrees = (worktreesByRepo[repo.id] ?? []).filter(
     (wt) => (wt.hostId ?? LOCAL_EXECUTION_HOST_ID) === target.hostId
   )
+  if (hostWorktrees.length === 0) {
+    return { executionHostId: target.hostId, ...(mainId ? { worktreeId: mainId } : {}) }
+  }
   const mainRow = mainId ? hostWorktrees.find((wt) => wt.id === mainId) : undefined
   const chosenId =
-    mainId && mainRow?.isBare !== true ? mainId : hostWorktrees.find((wt) => !wt.isBare)?.id
+    mainRow && !mainRow.isBare ? mainRow.id : hostWorktrees.find((wt) => !wt.isBare)?.id
   return { executionHostId: target.hostId, ...(chosenId ? { worktreeId: chosenId } : {}) }
 }

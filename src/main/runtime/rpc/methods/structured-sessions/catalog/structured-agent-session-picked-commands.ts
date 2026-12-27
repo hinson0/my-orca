@@ -1,4 +1,5 @@
 import type { AgentSessionCommandsResult } from '../../../../../../shared/agent-session/agent-session-wire'
+import { isAgentSessionRefusalError } from '../../../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import type { AgentSessionExecutionLocation } from '../../../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { StructuredAgentSessionTargetSelection } from '../../../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { isAgentSessionProviderSwitchReleased } from '../../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
@@ -11,6 +12,7 @@ import {
 import { AT_REST_COMMANDS_READ_BUDGET_MS } from '../../../../../native-chat/agent-session-wire/options/at-rest-command-catalog'
 import type { StructuredAgentSessionAtRestCommands } from '../../../../../native-chat/agent-session-wire/options/structured-agent-session-at-rest-commands'
 import { foundAgentSessionRecord } from '../../../../agent-session/records/agent-session-record-founding'
+import { ensureThreadHomeProbeTarget } from '../../../../repositories/thread-home'
 import type { OrcaRuntimeService } from '../../../../orca-runtime'
 
 const PRE_LAUNCH_COMMAND_PROBE_ID = 'orca:pre-launch-commands'
@@ -46,9 +48,18 @@ async function readAtRestCatalogForTarget(args: {
       launchDirectory,
       permissionMode
     })
-  } catch {
-    // An account the pick can't use (signed out, removed) won't resolve on a retry either.
-    return {}
+  } catch (error) {
+    if (isAgentSessionRefusalError(error)) {
+      // An account or host refusal won't resolve on an immediate menu poll either.
+      return {}
+    }
+    host.deps.logger.warn('Failed to resolve account home for at-rest command catalog', {
+      scope: 'at-rest-commands',
+      agent,
+      sessionId,
+      error
+    })
+    throw error
   }
   const picked = foundAgentSessionRecord(
     { sessionId, location, launchDirectory, provider: agent, accountHome },
@@ -131,7 +142,10 @@ export async function readPreLaunchAgentCommands(
   if (!catalog) {
     return {}
   }
-  const target = await runtime.resolvePreLaunchCommandTarget(worktree)
+  // Workspace-less probes pin threads/home directly because THREAD_HOME_REQUEST has no stored workspace row yet.
+  const target = worktree
+    ? await runtime.resolvePreLaunchCommandTarget(worktree)
+    : await ensureThreadHomeProbeTarget()
   if (!target) {
     return {}
   }

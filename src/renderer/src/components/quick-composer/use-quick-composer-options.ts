@@ -3,7 +3,10 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
 import { structuredAgentSessionTargetForHost } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import { firstFrameOptionState } from '@/components/native-chat/session/options/structured/structured-agent-session-option-first-frame'
-import { structuredAgentSessionFirstFrameOptionState } from '../../../../shared/agent-session/options/view/structured-agent-session-first-frame'
+import {
+  admitsPreLaunchSessionOption,
+  unhostedPreLaunchOptionState
+} from '@/components/native-chat/composer/submit/use-pre-launch-composer-command-dispatch'
 import { structuredAgentSessionSeedCatalog } from '../../../../shared/agent-session/options/model-catalog/structured-agent-session-seed-catalog'
 import {
   applyStructuredAgentSessionModelCatalog,
@@ -22,7 +25,6 @@ import {
   structuredAgentSessionOptionView,
   structuredAgentSessionShownSnapshot
 } from '../../../../shared/agent-session/options/view/structured-agent-session-option-view'
-import { canSetStructuredAgentSessionOption } from '../../../../shared/agent-session/options/view/structured-agent-session-option-snapshot'
 import { encodeStructuredAgentSessionOptionValue } from '../../../../shared/agent-session/options/selection/structured-agent-session-option-codec'
 import type { AgentSessionModelCatalogResult } from '../../../../shared/agent-session/agent-session-wire'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
@@ -59,15 +61,7 @@ export function useQuickComposerOptions(
     () =>
       target
         ? firstFrameOptionState(agent, target, { newLaunch: true, seedsModel })
-        : settleStructuredAgentSessionBuiltinCatalog(
-            structuredAgentSessionFirstFrameOptionState(
-              agent,
-              structuredAgentSessionSeedCatalog(agent),
-              undefined,
-              { newLaunch: true }
-            ),
-            false
-          ),
+        : unhostedPreLaunchOptionState(agent),
     [agent, seedsModel, target]
   )
   const canDiscoverEfforts =
@@ -86,7 +80,7 @@ export function useQuickComposerOptions(
   })
 
   useEffect(() => {
-    if (!target || !seed) {
+    if (!target) {
       return
     }
     const baseState = { loading: true, attempted: new Set<string>() }
@@ -149,7 +143,7 @@ export function useQuickComposerOptions(
       : undefined
 
   useEffect(() => {
-    if (!target || !seed || !demandedModel || !currentCatalog) {
+    if (!target || !demandedModel || !currentCatalog) {
       return
     }
     const baseState = baseStateRef.current
@@ -198,27 +192,26 @@ export function useQuickComposerOptions(
   const state = currentCatalog ?? seed
   const snapshot = useMemo(
     () =>
-      state
-        ? structuredAgentSessionShownSnapshot(
-            structuredAgentSessionOptionView(state, launchSeed, sessionOptions)
-          )
-        : [],
+      structuredAgentSessionShownSnapshot(
+        structuredAgentSessionOptionView(state, launchSeed, sessionOptions)
+      ),
     [launchSeed, sessionOptions, state]
   )
 
   const surface = useMemo<SessionOptionsSurface>(() => {
     const admits: NonNullable<SessionOptionsSurface['admits']> = (id, value) =>
-      Boolean(state && canSetStructuredAgentSessionOption(state, id, value, snapshot))
+      admitsPreLaunchSessionOption(state, snapshot, id, value)
     return {
       getSnapshot: () => snapshot,
       demandModelCatalog: () => setDemand((count) => count + 1),
       admits,
       setOption: async (id, value) => {
         const encoded = encodeStructuredAgentSessionOptionValue(id, value)
-        if (encoded !== null && admits(id, value)) {
+        const accepted = encoded !== null && admits(id, value)
+        if (accepted) {
           useQuickComposerStore.getState().setSessionOption(id, encoded)
         }
-        return { snapshot }
+        return { snapshot, accepted }
       },
       invokeAction: async () => ({ snapshot }),
       subscribe: () => () => {}

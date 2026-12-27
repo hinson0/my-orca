@@ -47,18 +47,25 @@ type NativeChatSkillWorktreeState = NativeChatTabDirectoryState & {
   tabsByWorktree: Record<string, readonly NativeChatSkillTab[]>
 }
 
-export type NativeChatSkillLaunchScope = {
-  worktreeId?: string
-  executionHostId?: ExecutionHostId | null
-}
+export type NativeChatSkillLaunchScope =
+  | { worktreeId: string; executionHostId?: ExecutionHostId | null }
+  | { worktreeId?: string; executionHostId: ExecutionHostId }
 
-export type NativeChatSkillDiscoveryContext = {
-  key: string
-  cwd: string
-  executionHostKind: 'local' | 'runtime' | 'ssh'
-  runtimeTarget: RuntimeClientTarget
-  discoveryTarget: SkillDiscoveryTarget
-}
+export type NativeChatSkillDiscoveryContext =
+  | {
+      key: string
+      cwd: string
+      executionHostKind: 'ssh'
+    }
+  | {
+      key: string
+      cwd: string
+      executionHostKind: 'local' | 'runtime'
+      runtimeTarget: RuntimeClientTarget
+      discoveryTarget: SkillDiscoveryTarget
+    }
+
+const HOST_GLOBAL_SKILL_SOURCE_KINDS = ['home', 'bundled', 'plugin'] as const
 
 export function selectNativeChatSkillStateInputs(state: AppState): NativeChatSkillStateInputs {
   return {
@@ -123,11 +130,9 @@ function buildSkillDiscoveryContext(args: {
   const { hostId, parsedHost, runtimeEnvironmentId, cwd, worktreeId, projectRuntime } = args
   if (parsedHost?.kind === 'ssh') {
     return {
-      key: JSON.stringify(['ssh', hostId, cwd]),
+      key: JSON.stringify(['ssh', hostId, worktreeId, cwd]),
       cwd: cwd ?? '',
-      executionHostKind: 'ssh',
-      runtimeTarget: { kind: 'local' },
-      discoveryTarget: cwd && worktreeId ? { cwd, worktreeId } : {}
+      executionHostKind: 'ssh'
     }
   }
   const runtimeTarget: RuntimeClientTarget = runtimeEnvironmentId
@@ -137,19 +142,26 @@ function buildSkillDiscoveryContext(args: {
     projectRuntime?.status === 'resolved'
       ? projectRuntime.runtime.cacheKey
       : projectRuntime?.repair.cacheKey
+  const discoveryTarget: SkillDiscoveryTarget = worktreeId
+    ? {
+        ...(cwd ? { cwd } : {}),
+        worktreeId,
+        ...(projectRuntime ? { projectRuntime } : {})
+      }
+    : { sourceKinds: [...HOST_GLOBAL_SKILL_SOURCE_KINDS] }
   return {
     key: JSON.stringify([
       runtimeTarget.kind,
       runtimeTarget.kind === 'environment' ? runtimeTarget.environmentId : null,
       hostId,
       projectRuntimeKey ?? null,
+      worktreeId,
       cwd
     ]),
     cwd: cwd ?? '',
     executionHostKind: runtimeEnvironmentId ? 'runtime' : 'local',
     runtimeTarget,
-    discoveryTarget:
-      cwd && worktreeId ? { cwd, worktreeId, ...(projectRuntime ? { projectRuntime } : {}) } : {}
+    discoveryTarget
   }
 }
 
@@ -183,7 +195,7 @@ function buildHostOnlySkillDiscoveryContext(
   })
 }
 
-/** A launch panel has no tab yet: it scans the workspace the agent will start in, or global roots for Home. */
+/** Pre-launch panels have no tab yet: scan the target workspace, or host global roots when no workspace applies. */
 export function resolveNativeChatSkillDiscoveryContext(
   state: NativeChatSkillStateInputs,
   terminalTabId: string,
@@ -201,8 +213,8 @@ export function resolveNativeChatSkillDiscoveryContext(
     ? (resolveWorkspaceDirectory(state, launchWorktreeId, hostId) ??
       resolveRepoMainDirectoryFallback(state, launchWorktreeId, hostId))
     : resolveNativeChatSkillDiscoveryCwd(state, terminalTabId)
-  if (!cwd) {
-    return launchWorktreeId ? buildHostOnlySkillDiscoveryContext(launchExecutionHostId) : null
+  if (!cwd && !launchWorktreeId) {
+    return null
   }
 
   if (parsedHost?.kind === 'ssh') {
@@ -230,6 +242,7 @@ export function resolveNativeChatSkillDiscoveryContext(
       return null
     }
   }
+  // Let the owning runtime resolve WSL project preferences when this client lacks them.
   const projectRuntime = runtimeEnvironmentId
     ? undefined
     : getLocalProjectExecutionRuntimeContext(state, worktreeId)
@@ -239,7 +252,6 @@ export function resolveNativeChatSkillDiscoveryContext(
     runtimeEnvironmentId,
     cwd,
     worktreeId,
-    // Let the owning runtime resolve WSL project preferences when this client lacks them.
     projectRuntime
   })
 }

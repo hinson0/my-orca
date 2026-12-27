@@ -22,6 +22,9 @@ describe('CommandsParams wire contract', () => {
     expect(CommandsParams.safeParse({}).success).toBe(false)
     expect(CommandsParams.safeParse({ worktree: 'repo-a::/tmp/repo-a' }).success).toBe(false)
     expect(
+      CommandsParams.safeParse({ sessionId: SESSION_ID, worktree: 'repo-a::/tmp/repo-a' }).success
+    ).toBe(false)
+    expect(
       CommandsParams.safeParse({ pickedAgent: { agent: 'antigravity' }, unknownKey: true }).success
     ).toBe(false)
   })
