@@ -21,6 +21,8 @@ import { shouldPreserveEditableFocus } from '@/lib/text-input/focus/editable-foc
 import { NativeChatComposer } from '@/components/native-chat/composer/NativeChatComposer'
 import type { NativeChatComposerHandle } from '@/components/native-chat/composer/native-chat-composer-types'
 import type { NativeChatStructuredComposerTransport } from '@/components/native-chat/composer/submit/native-chat-structured-composer-transport'
+import { usePreLaunchComposerCommandDispatch } from '@/components/native-chat/composer/submit/use-pre-launch-composer-command-dispatch'
+import { structuredAgentSessionTargetForHost } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import { useNativeChatComposerError } from '@/components/native-chat/composer/controls/use-native-chat-composer-notice'
 import type { NativeChatComposerNotice } from '@/components/native-chat/composer/controls/native-chat-composer-notice'
 import { NativeChatEmptyState } from '@/components/native-chat/host-access/NativeChatEmptyState'
@@ -81,7 +83,17 @@ export default function PendingNativeChatCreation({
   const executionHostId = useAppStore(
     (s) => pendingChatAccountOwner(s, creationId).hostId ?? undefined
   )
+  const agent = pendingCreationChatAgent(entry)
   const options = usePendingNativeChatOptions(entry, executionHostId, sourceWorktreeId)
+  const { dispatchCommand, optionPickerRequest } = usePreLaunchComposerCommandDispatch({
+    agent,
+    optionsSurface: options.surface,
+    optionSnapshot: options.snapshot
+  })
+  const runtimeTarget = React.useMemo(
+    () => structuredAgentSessionTargetForHost(executionHostId),
+    [executionHostId]
+  )
   const appearanceStyle = useNativeChatStoreAppearanceStyle()
   const composerRef = React.useRef<NativeChatComposerHandle>(null)
   const { composerError, reportComposerError } = useNativeChatComposerError(NO_COMMAND_CAUSES)
@@ -114,8 +126,7 @@ export default function PendingNativeChatCreation({
           : undefined
     return {
       capturePresentation: () => () => true,
-      // Commands go to the agent as the first message, so nothing is handled here.
-      dispatchCommand: async () => ({ handled: false, accepted: false, error: null }),
+      dispatchCommand,
       send: (text, attachments, request) => {
         const store = useAppStore.getState()
         const current = store.pendingWorktreeCreations[creationId]
@@ -155,22 +166,29 @@ export default function PendingNativeChatCreation({
       ...(sendBlockedReason ? { sendBlockedReason } : {}),
       optionsSurface: options.surface,
       optionSnapshot: options.snapshot,
+      optionPickerRequest,
       harnessSwitch: options.harnessSwitch,
       pendingCreationId: creationId,
       worktreeId: sourceWorktreeId,
+      ...(executionHostId ? { launchExecutionHostId: executionHostId } : {}),
       attachmentStagingScope: pendingCreationChatDraftScopeKey(creationId),
       onError: reportComposerError,
-      runtime: 'local',
+      runtime: runtimeTarget?.kind === 'environment' ? 'remote' : 'local',
       sessionId: pendingCreationChatDraftScopeKey(creationId),
-      runtimeEnvironmentId: null
+      runtimeEnvironmentId:
+        runtimeTarget?.kind === 'environment' ? runtimeTarget.environmentId : null
     }
   }, [
     creationId,
+    dispatchCommand,
+    executionHostId,
     handedOff,
+    optionPickerRequest,
     options.harnessSwitch,
     options.snapshot,
     options.surface,
     reportComposerError,
+    runtimeTarget,
     sourceWorktreeId,
     status,
     t
@@ -195,7 +213,6 @@ export default function PendingNativeChatCreation({
     return () => cancelAnimationFrame(frame)
   }, [suppressFocus])
 
-  const agent = pendingCreationChatAgent(entry)
   if (!entry || agent === null) {
     return null
   }

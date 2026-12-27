@@ -37,6 +37,7 @@ import {
   resolveNativeChatSkillOrigin
 } from './native-chat-picked-skill-origin'
 import { useNativeChatSkills } from './use-native-chat-skills'
+import type { NativeChatSkillLaunchScope } from './native-chat-skill-discovery-context'
 import { useNativeChatSendClassification } from './use-native-chat-send-classification'
 import { useNativeChatPreferredSuggestion } from './use-native-chat-preferred-suggestion'
 import { useNativeChatPickerDismissal } from './use-native-chat-picker-dismissal'
@@ -64,8 +65,8 @@ export type NativeChatPickerState = {
 export function useNativeChatPickerState(args: {
   agent: AgentType
   terminalTabId: string
-  /** A launch panel's workspace, whose skills it lists before any tab exists. */
-  launchWorktreeId?: string
+  /** A launch panel's target scope, whose skills it lists before any tab exists. */
+  launchScope?: NativeChatSkillLaunchScope
   draftScopeKey: string
   draft: string
   caret: number
@@ -93,7 +94,7 @@ export function useNativeChatPickerState(args: {
   const {
     agent,
     terminalTabId,
-    launchWorktreeId,
+    launchScope,
     draftScopeKey,
     draft,
     caret,
@@ -119,12 +120,7 @@ export function useNativeChatPickerState(args: {
     disabledRef.current = disabled
   }, [disabled])
   const skillPickerTriggered = !disabled && isSkillPickerTriggered(draft.slice(0, caret), profile)
-  const discovery = useNativeChatSkills(
-    agent,
-    terminalTabId,
-    skillPickerTriggered,
-    launchWorktreeId
-  )
+  const discovery = useNativeChatSkills(agent, terminalTabId, skillPickerTriggered, launchScope)
   const pickerCommands = useMemo(
     () => nativeChatPickerCommands(agent, agentCommands, discovery.skills),
     [agent, agentCommands, discovery.skills]

@@ -42,7 +42,10 @@ import {
   PICKER_DISPLAY_NAME_MAX_CHARS
 } from '../../../../../../shared/native-chat/input/composer/bound-picker-text'
 import { structuredAgentSessionOptionModels } from '../../../../../native-chat/agent-session-wire/options/structured-agent-session-option-models'
-import { readPickedAgentCommands } from './structured-agent-session-picked-commands'
+import {
+  readPickedAgentCommands,
+  readPreLaunchAgentCommands
+} from './structured-agent-session-picked-commands'
 import { finishedListingIds } from '../../../../../../shared/agent-session/options/model-catalog/structured-agent-session-listing-verified-ids'
 
 function projectCommandForMobile(command: AgentSessionSlashCommand): AgentSessionSlashCommand {
@@ -101,16 +104,30 @@ export const STRUCTURED_AGENT_SESSION_OPTIONS_READ_METHODS = [
     permission: 'workspace',
     share: 'not-shared',
     params: CommandsParams,
-    handler: async ({ sessionId, pickedAgent }, ctx) => {
+    handler: async (params, ctx) => {
+      const { pickedAgent } = params
       // A pick this client can't run gets no list; a refusal would only be retried.
       if (pickedAgent && !clientReadsStructuredSessionAgent(ctx, pickedAgent.agent)) {
         return {}
       }
-      const host = await requireInstalledStructuredHost(ctx, sessionId)
-      const reply =
-        pickedAgent === undefined
-          ? await host.readCommands(sessionId, clientRequestsCommands(ctx))
-          : await readPickedAgentCommands(host, ctx.runtime, sessionId, pickedAgent)
+      // atRestCommands live on the structured host's registered agent adapters, and only chat composers query them.
+      const host = await requireInstalledStructuredHost(
+        ctx,
+        'sessionId' in params ? params.sessionId : undefined
+      )
+      let reply: AgentSessionCommandsResult
+      if (!('sessionId' in params)) {
+        reply = await readPreLaunchAgentCommands(
+          host,
+          ctx.runtime,
+          params.pickedAgent,
+          params.worktree
+        )
+      } else if (pickedAgent === undefined) {
+        reply = await host.readCommands(params.sessionId, clientRequestsCommands(ctx))
+      } else {
+        reply = await readPickedAgentCommands(host, ctx.runtime, params.sessionId, pickedAgent)
+      }
       return ctx.clientKind === 'mobile' ? projectCommandsReplyForMobile(reply) : reply
     }
   }),

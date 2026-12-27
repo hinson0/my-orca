@@ -13,6 +13,7 @@ import { useRepoMap } from '@/store/repos/use-repository-catalog'
 import { NativeChatComposer } from '@/components/native-chat/composer/NativeChatComposer'
 import type { NativeChatComposerHandle } from '@/components/native-chat/composer/native-chat-composer-types'
 import type { NativeChatStructuredComposerTransport } from '@/components/native-chat/composer/submit/native-chat-structured-composer-transport'
+import { usePreLaunchComposerCommandDispatch } from '@/components/native-chat/composer/submit/use-pre-launch-composer-command-dispatch'
 import { useNativeChatComposerError } from '@/components/native-chat/composer/controls/use-native-chat-composer-notice'
 import type { NativeChatComposerNotice } from '@/components/native-chat/composer/controls/native-chat-composer-notice'
 import { NativeChatPaneFileDropSurface } from '@/components/native-chat/attachments/intake/NativeChatPaneFileDropSurface'
@@ -22,7 +23,10 @@ import {
   normalizeSyntaxColorScheme,
   SyntaxColorSchemeContext
 } from '@/lib/syntax-highlighting/syntax-color-scheme'
-import { QUICK_COMPOSER_DRAFT_SCOPE_KEY } from './quick-composer-context'
+import {
+  QUICK_COMPOSER_DRAFT_SCOPE_KEY,
+  resolveQuickComposerDiscoveryScope
+} from './quick-composer-context'
 import {
   buildHostOptions,
   buildProjectOptions,
@@ -120,6 +124,15 @@ export default function QuickComposerPage(): React.JSX.Element {
   )
 
   const options = useQuickComposerOptions(agent, sessionOptions, target.hostId)
+  const { dispatchCommand, optionPickerRequest } = usePreLaunchComposerCommandDispatch({
+    agent,
+    optionsSurface: options.surface,
+    optionSnapshot: options.snapshot
+  })
+  const discoveryScope = useMemo(
+    () => resolveQuickComposerDiscoveryScope(target, repos, worktreesByRepo),
+    [repos, target, worktreesByRepo]
+  )
 
   const handleSend = useCallback(
     async (
@@ -143,13 +156,16 @@ export default function QuickComposerPage(): React.JSX.Element {
   const transport = useMemo<NativeChatStructuredComposerTransport>(
     () => ({
       capturePresentation: () => () => true,
-      dispatchCommand: async () => ({ handled: false, accepted: false, error: null }),
+      dispatchCommand,
       send: handleSend,
       sendOut: sending,
       acceptsImages: supportsDirectAttachments,
       optionsSurface: options.surface,
       optionSnapshot: options.snapshot,
+      optionPickerRequest,
       harnessSwitch: options.harnessSwitch,
+      ...(discoveryScope.worktreeId ? { worktreeId: discoveryScope.worktreeId } : {}),
+      launchExecutionHostId: discoveryScope.executionHostId,
       onError: reportComposerError,
       runtime: parsedHost?.kind === 'runtime' ? 'remote' : 'local',
       sessionId: QUICK_COMPOSER_DRAFT_SCOPE_KEY,
@@ -157,7 +173,11 @@ export default function QuickComposerPage(): React.JSX.Element {
       runtimeEnvironmentId: parsedHost?.kind === 'runtime' ? parsedHost.environmentId : null
     }),
     [
+      discoveryScope.executionHostId,
+      discoveryScope.worktreeId,
+      dispatchCommand,
       handleSend,
+      optionPickerRequest,
       options.harnessSwitch,
       options.snapshot,
       options.surface,

@@ -32,22 +32,18 @@ import {
 } from './quick-composer-context'
 import { useQuickComposerStore } from './quick-composer-store'
 import { agentPickerLaunchInputs } from '../../../../shared/agent-launch/picker/agent-launch-picker'
+import { TUI_AGENT_CONFIG } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import { tuiAgentToAgentKind } from '../../../../shared/agent-status/identity/agent-kind'
 
-function assertNoUnsupportedPayloadForDirectLaunch(
-  attachments: readonly NativeChatComposerImageAttachment[],
-  request?: StructuredAgentSessionSendRequest
+function assertNoUnsupportedAttachmentsForDirectLaunch(
+  attachments: readonly NativeChatComposerImageAttachment[]
 ): void {
-  if (
-    attachments.length > 0 ||
-    hasNativeChatStagedFiles(QUICK_COMPOSER_DRAFT_SCOPE_KEY) ||
-    (request?.skills && request.skills.length > 0)
-  ) {
+  if (attachments.length > 0 || hasNativeChatStagedFiles(QUICK_COMPOSER_DRAFT_SCOPE_KEY)) {
     throw new Error(
       translate(
         'quickComposer.directLaunchAttachmentsUnsupported',
-        'Attachments and skills are currently only supported when creating a new Git worktree.'
+        'Attachments are currently only supported when creating a new Git worktree.'
       )
     )
   }
@@ -59,6 +55,7 @@ async function launchChatInWorkspace(args: {
   agent: TuiAgent
   text: string
   sessionOptions: Readonly<Record<string, string>>
+  promptSkills?: StructuredAgentSessionSendRequest['skills']
 }): Promise<void> {
   const host = parseRoutableExecutionHostId(args.hostId)
   if (!host) {
@@ -72,7 +69,11 @@ async function launchChatInWorkspace(args: {
     workspaceExecutionHostId: host.id,
     requestedSurface: 'chat',
     prompt: args.text,
-    promptDelivery: 'auto-submit',
+    ...(args.promptSkills?.length ? { promptSkills: args.promptSkills } : {}),
+    promptDelivery:
+      TUI_AGENT_CONFIG[args.agent].promptInjectionMode === 'stdin-after-start'
+        ? 'submit-after-ready'
+        : 'auto-submit',
     ...(Object.keys(args.sessionOptions).length > 0
       ? {
           sessionOptions: args.sessionOptions,
@@ -129,9 +130,22 @@ export async function submitQuickComposerMessage(args: {
   const { target, agent, sessionOptions } = qc
   const appState = useAppStore.getState()
 
+  const sendDirect = async (worktreeId: string, hostId: ExecutionHostId) => {
+    await launchChatInWorkspace({
+      worktreeId,
+      hostId,
+      agent,
+      text,
+      sessionOptions,
+      promptSkills: request?.skills
+    })
+    qc.resetAfterSend()
+    return true
+  }
+
   // 1. Home (no project attached)
   if (target.kind === 'home') {
-    assertNoUnsupportedPayloadForDirectLaunch(attachments, request)
+    assertNoUnsupportedAttachmentsForDirectLaunch(attachments)
     const resolved = resolveQuickComposerHostForHome(target.hostId)
     const host = parseRoutableExecutionHostId(resolved.hostId)
     if (!host || host.kind === 'ssh') {
@@ -149,44 +163,20 @@ export async function submitQuickComposerMessage(args: {
     if (!home) {
       throw new Error(translate('quickComposer.homeCreateFailed', 'Could not open Home.'))
     }
-    await launchChatInWorkspace({
-      worktreeId: folderWorkspaceKey(home.folderWorkspace.id),
-      hostId: host.id,
-      agent,
-      text,
-      sessionOptions
-    })
-    qc.resetAfterSend()
-    return true
+    return sendDirect(folderWorkspaceKey(home.folderWorkspace.id), host.id)
   }
 
   // 2. Folder repo (existing workspace only; folder repos cannot call createFolderWorkspace)
   if (target.kind === 'folder-repo') {
-    assertNoUnsupportedPayloadForDirectLaunch(attachments, request)
-    await launchChatInWorkspace({
-      worktreeId: target.worktreeId,
-      hostId: target.hostId,
-      agent,
-      text,
-      sessionOptions
-    })
-    qc.resetAfterSend()
-    return true
+    assertNoUnsupportedAttachmentsForDirectLaunch(attachments)
+    return sendDirect(target.worktreeId, target.hostId)
   }
 
   // 3. Folder project group (existing or new folder workspace)
   if (target.kind === 'folder-group') {
-    assertNoUnsupportedPayloadForDirectLaunch(attachments, request)
+    assertNoUnsupportedAttachmentsForDirectLaunch(attachments)
     if (target.mode === 'existing') {
-      await launchChatInWorkspace({
-        worktreeId: target.workspaceKey,
-        hostId: target.hostId,
-        agent,
-        text,
-        sessionOptions
-      })
-      qc.resetAfterSend()
-      return true
+      return sendDirect(target.workspaceKey, target.hostId)
     }
     const host = parseRoutableExecutionHostId(target.hostId)
     if (!host || host.kind === 'ssh') {
@@ -208,13 +198,7 @@ export async function submitQuickComposerMessage(args: {
     }
     const createdKey = folderWorkspaceKey(created.folderWorkspace.id)
     try {
-      await launchChatInWorkspace({
-        worktreeId: createdKey,
-        hostId: host.id,
-        agent,
-        text,
-        sessionOptions
-      })
+      return await sendDirect(createdKey, host.id)
     } catch (error) {
       // Switch target to the created workspace so retrying reuses it instead of creating an orphan.
       qc.setTarget({
@@ -226,22 +210,12 @@ export async function submitQuickComposerMessage(args: {
       })
       throw error
     }
-    qc.resetAfterSend()
-    return true
   }
 
   // 4. Git repo: reuse existing worktree
   if (target.mode === 'existing') {
-    assertNoUnsupportedPayloadForDirectLaunch(attachments, request)
-    await launchChatInWorkspace({
-      worktreeId: target.worktreeId,
-      hostId: target.hostId,
-      agent,
-      text,
-      sessionOptions
-    })
-    qc.resetAfterSend()
-    return true
+    assertNoUnsupportedAttachmentsForDirectLaunch(attachments)
+    return sendDirect(target.worktreeId, target.hostId)
   }
 
   // 5. Git repo: New worktree (Option B — 0ms optimistic switch into PendingNativeChatCreation)
