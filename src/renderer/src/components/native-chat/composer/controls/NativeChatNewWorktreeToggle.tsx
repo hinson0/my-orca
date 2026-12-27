@@ -2,7 +2,6 @@ import { GitBranchPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import { cn } from '@/lib/class-names'
 import type { NativeChatNewWorktreeToggleState } from '../submit/native-chat-structured-composer-transport'
 
 export function NativeChatNewWorktreeToggle({
@@ -28,18 +27,13 @@ export function NativeChatNewWorktreeToggle({
       <TooltipTrigger asChild>
         <Button
           type="button"
-          variant={armed ? 'secondary' : 'ghost'}
+          variant={armed ? 'secondary-pill' : 'ghost'}
           size="xs"
           aria-pressed={armed}
           aria-label={label}
           onMouseDown={(event) => event.preventDefault()}
           onClick={onToggle}
-          className={cn(
-            'h-5.5 shrink-0 gap-1 px-1.5',
-            armed
-              ? 'border border-border/70 text-foreground'
-              : 'text-chat-foreground-faint hover:text-foreground'
-          )}
+          className="h-5.5 shrink-0"
         >
           <GitBranchPlus className="size-3 shrink-0" aria-hidden />
           <span className={textClassName}>{label}</span>

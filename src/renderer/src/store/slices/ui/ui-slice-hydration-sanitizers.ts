@@ -130,7 +130,7 @@ export function sanitizeWorkspaceCleanupDismissals(
 }
 
 export function sanitizeHydratedActiveView(
-  value: PersistedUIState['activeView'],
+  value: unknown,
   webClient = isWebClientLocation()
 ): TopLevelView {
   // Why: older data (pre-activeView), legacy transient quick-composer, or a view a different build lacks falls back to terminal.
