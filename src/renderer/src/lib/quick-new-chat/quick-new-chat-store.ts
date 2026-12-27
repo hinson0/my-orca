@@ -1,32 +1,62 @@
 import { create } from 'zustand'
+import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import type {
   QuickNewChatHostId,
   QuickNewChatProjectTarget,
   QuickNewChatTarget
 } from './quick-new-chat-target'
 
-export type QuickNewChatSlot = QuickNewChatTarget & {
+export type QuickNewChatTabRef = {
+  worktreeId: string
+  hostId: QuickNewChatHostId
   tabId: string
   sessionId: string
-  worktreeId: string
 }
 
-export type QuickNewChatToggleEntry = {
-  repoId: string
-  hostId: QuickNewChatHostId
-  worktreeId: string
+export type QuickNewChatSlot = QuickNewChatTabRef & {
+  target: QuickNewChatTarget
+}
+
+export type QuickNewChatToggleEntry = Extract<QuickNewChatTarget, { kind: 'git-project' }> & {
   tabId: string
   armed: boolean
+}
+
+export type QuickNewChatDraftLaunchState = {
+  agent: TuiAgent
+  options: Record<string, string>
+}
+
+const draftLaunchReaders = new Map<string, () => QuickNewChatDraftLaunchState>()
+
+export function registerQuickNewChatDraftLaunchReader(
+  sessionId: string,
+  reader: () => QuickNewChatDraftLaunchState
+): () => void {
+  draftLaunchReaders.set(sessionId, reader)
+  return () => {
+    if (draftLaunchReaders.get(sessionId) === reader) {
+      draftLaunchReaders.delete(sessionId)
+    }
+  }
+}
+
+export function readQuickNewChatDraftLaunchState(
+  sessionId: string
+): QuickNewChatDraftLaunchState | null {
+  return draftLaunchReaders.get(sessionId)?.() ?? null
+}
+
+type RegisterSlotOptions = {
+  lastProjectTarget?: QuickNewChatProjectTarget | null
+  armed?: boolean
 }
 
 type QuickNewChatStoreState = {
   activeSlot: QuickNewChatSlot | null
   lastProjectTarget: QuickNewChatProjectTarget | null
   toggleBySessionId: Record<string, QuickNewChatToggleEntry>
-  registerSlot: (
-    slot: QuickNewChatSlot,
-    options: { lastProjectTarget?: QuickNewChatProjectTarget | null; armed?: boolean }
-  ) => void
+  registerSlot: (slot: QuickNewChatSlot, options?: RegisterSlotOptions) => void
   setArmed: (sessionId: string, armed: boolean) => void
   toggleArmed: (sessionId: string) => void
   clearSession: (sessionId: string) => void
@@ -37,16 +67,17 @@ export const useQuickNewChatStore = create<QuickNewChatStoreState>((set) => ({
   lastProjectTarget: null,
   toggleBySessionId: {},
 
-  registerSlot: (slot, options) =>
+  registerSlot: (slot, options = {}) =>
     set((state) => {
       const nextToggles =
-        slot.kind === 'git-project'
+        slot.target.kind === 'git-project'
           ? {
               ...state.toggleBySessionId,
               [slot.sessionId]: {
-                repoId: slot.repoId,
-                hostId: slot.hostId,
-                worktreeId: slot.worktreeId,
+                kind: 'git-project' as const,
+                repoId: slot.target.repoId,
+                hostId: slot.target.hostId,
+                worktreeId: slot.target.worktreeId,
                 tabId: slot.tabId,
                 armed: options.armed ?? true
               }

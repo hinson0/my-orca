@@ -280,4 +280,170 @@ describe('quick-new-chat-target', () => {
       lastProjectTarget: null
     })
   })
+
+  it('keeps explicit hostId strictly isolated and handles runtime hosts and fallbacks', () => {
+    const runtimeSnapshot = makeSnapshot({
+      repos: [
+        makeRepo({
+          id: 'repo-rt',
+          path: '/srv/repo-rt',
+          displayName: 'repo-rt',
+          executionHostId: 'runtime:env-1'
+        }),
+        makeRepo({
+          id: 'repo-main-id',
+          path: '/tmp/repo-main-id',
+          displayName: 'repo-main-id',
+          executionHostId: 'local'
+        }),
+        makeRepo({
+          id: 'repo-archived',
+          path: '/tmp/repo-archived',
+          displayName: 'repo-archived',
+          executionHostId: 'local'
+        })
+      ],
+      folders: [
+        makeFolder({
+          id: 'fw-rt-docs',
+          projectGroupId: 'group-docs',
+          name: 'rt-docs',
+          folderPath: '/srv/docs'
+        }),
+        makeFolder({
+          id: 'fw-rt-home',
+          projectGroupId: 'thread-home-local',
+          name: 'rt-home',
+          folderPath: '/srv/home',
+          executionHostId: 'runtime:env-1'
+        })
+      ],
+      repoWorktrees: {
+        'repo-rt': [
+          makeWorktree({
+            id: 'twin-wt',
+            repoId: 'repo-rt',
+            path: '/srv/repo-rt',
+            branch: 'refs/heads/main',
+            isMainWorktree: true,
+            hostId: 'runtime:env-1'
+          }),
+          makeWorktree({
+            id: 'twin-wt',
+            repoId: 'repo-rt',
+            path: '/home/dev/repo-rt',
+            branch: 'refs/heads/main',
+            isMainWorktree: true,
+            hostId: 'ssh:dev-box'
+          })
+        ],
+        'repo-main-id': [
+          makeWorktree({
+            id: 'wt-other',
+            repoId: 'repo-main-id',
+            path: '/tmp/repo-main-id-other',
+            branch: 'refs/heads/feat',
+            hostId: 'local'
+          }),
+          makeWorktree({
+            id: 'repo-main-id::/tmp/repo-main-id',
+            repoId: 'repo-main-id',
+            path: '/tmp/repo-main-id',
+            branch: 'refs/heads/main',
+            hostId: 'local'
+          })
+        ],
+        'repo-archived': [
+          makeWorktree({
+            id: 'wt-archived',
+            repoId: 'repo-archived',
+            path: '/tmp/repo-archived',
+            branch: 'refs/heads/main',
+            isArchived: true,
+            hostId: 'local'
+          })
+        ]
+      }
+    })
+
+    // Empty active workspace falls back to Home.
+    expect(
+      resolveQuickNewChatTarget({
+        ...runtimeSnapshot,
+        activeWorktreeId: null,
+        activeWorkspaceKey: null,
+        activeWorkspaceExecutionHostId: 'local'
+      })
+    ).toEqual({ kind: 'home', hostId: 'local' })
+
+    // Twin worktreeId matches the requested runtime host exactly.
+    expect(
+      resolveQuickNewChatTarget({
+        ...runtimeSnapshot,
+        activeWorktreeId: 'twin-wt',
+        activeWorkspaceKey: 'twin-wt',
+        activeWorkspaceExecutionHostId: 'runtime:env-1'
+      })
+    ).toEqual({
+      kind: 'git-project',
+      repoId: 'repo-rt',
+      hostId: 'runtime:env-1',
+      worktreeId: 'twin-wt'
+    })
+
+    // Explicit hostId with no matching worktree never falls back across hosts.
+    expect(
+      resolveQuickNewChatTarget({
+        ...runtimeSnapshot,
+        activeWorktreeId: 'twin-wt',
+        activeWorkspaceKey: 'twin-wt',
+        activeWorkspaceExecutionHostId: 'local'
+      })
+    ).toEqual({ kind: 'home', hostId: 'local' })
+
+    // Runtime folder with unset executionHostId inherits activeWorkspaceExecutionHostId.
+    expect(
+      resolveQuickNewChatTarget({
+        ...runtimeSnapshot,
+        activeWorktreeId: 'folder:fw-rt-docs',
+        activeWorkspaceKey: 'folder:fw-rt-docs',
+        activeWorkspaceExecutionHostId: 'runtime:env-1'
+      })
+    ).toEqual({ kind: 'folder-project', hostId: 'runtime:env-1', worktreeId: 'folder:fw-rt-docs' })
+
+    // Runtime Home folder stays on its runtime host.
+    expect(
+      resolveQuickNewChatTarget({
+        ...runtimeSnapshot,
+        activeWorktreeId: 'folder:fw-rt-home',
+        activeWorkspaceKey: 'folder:fw-rt-home',
+        activeWorkspaceExecutionHostId: 'local'
+      })
+    ).toEqual({ kind: 'home', hostId: 'runtime:env-1' })
+
+    // getRepoMainWorktreeId fallback selects main checkout when isMainWorktree is false.
+    expect(
+      resolveQuickNewChatTarget({
+        ...runtimeSnapshot,
+        activeWorktreeId: 'wt-other',
+        activeWorkspaceKey: 'wt-other',
+        activeWorkspaceExecutionHostId: 'local'
+      })
+    ).toEqual({
+      kind: 'git-project',
+      repoId: 'repo-main-id',
+      hostId: 'local',
+      worktreeId: 'repo-main-id::/tmp/repo-main-id'
+    })
+
+    // Ineligible (archived) active worktree falls back to Home.
+    expect(
+      resolveQuickNewChatTarget({
+        ...runtimeSnapshot,
+        activeWorktreeId: 'wt-archived',
+        activeWorkspaceKey: 'wt-archived',
+        activeWorkspaceExecutionHostId: 'local'
+      })
+    ).toEqual({ kind: 'home', hostId: 'local' })
+  })
 })

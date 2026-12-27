@@ -109,7 +109,6 @@ export function useNativeChatStructuredComposerTransport(args: {
   reveal: { revealLatest: () => void; captureRevealLatest: () => () => void }
   /** Host reason for refusing turns and holding Send. */
   sendBlockedReason?: string | null
-  quickNewChat?: { isEmptyPreWork: boolean; historyKnown: boolean; focusComposer: () => void }
 }): NativeChatStructuredComposerTransport {
   const { props, controller, forks, sendThroughLaunch, starting, worktreeId, optionPickerRequest } =
     args
@@ -289,14 +288,20 @@ export function useNativeChatStructuredComposerTransport(args: {
     starting,
     transportEnabled
   ])
+  const hasConversation =
+    controller.messages.length > 0 ||
+    controller.journalItems.length > 0 ||
+    controller.submissions.length > 0 ||
+    controller.hasOlder ||
+    controller.turnId !== null ||
+    controller.isWorking
   return useQuickNewChatTransport({
     sessionId: props.sessionId,
     agent: props.agent,
     baseTransport,
     optionSnapshot: controller.optionSnapshot,
-    isEmptyPreWork: args.quickNewChat?.isEmptyPreWork === true,
-    historyKnown: args.quickNewChat?.historyKnown === true,
-    focusComposer: args.quickNewChat?.focusComposer ?? (() => {}),
+    isEmptyPreWork: !hasConversation,
+    historyKnown: controller.status === 'ready' || !controller.readable,
     onError
   })
 }

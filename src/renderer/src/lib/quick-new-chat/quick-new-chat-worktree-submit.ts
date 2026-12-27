@@ -1,13 +1,17 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store/index'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
-import { getRepoExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import {
+  getRepoExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID
+} from '../../../../shared/execution-host/execution-host'
 import { suggestCreatureNameForPaths } from '../../../../shared/worktree/naming/worktree-name-suggestion'
 import { agentPickerLaunchInputs } from '../../../../shared/agent-launch/picker/agent-launch-picker'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import { tuiAgentToAgentKind } from '../../../../shared/agent-status/identity/agent-kind'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
+import type { AgentType } from '../../../../shared/agent-status/contracts/agent-status-types'
 import type { SessionOptionDescriptor } from '../../../../shared/native-chat/input/native-chat-session-options'
 import { encodeStructuredAgentSessionOptionValue } from '../../../../shared/agent-session/options/selection/structured-agent-session-option-codec'
 import {
@@ -21,11 +25,15 @@ import {
   moveNativeChatStagedFiles
 } from '@/components/native-chat/drafts/native-chat-draft-attachment-staging'
 import { structuredAgentSessionDraftScopeKey } from '@/components/native-chat/drafts/native-chat-draft-scope'
-import { updateNativeChatComposerDraft } from '@/components/native-chat/drafts/native-chat-composer-draft-store'
+import { deleteNativeChatComposerDraft } from '@/components/native-chat/drafts/native-chat-composer-draft-removal'
 import type { NativeChatStructuredComposerTransport } from '@/components/native-chat/composer/submit/native-chat-structured-composer-transport'
 import type { NativeChatComposerImageAttachment } from '@/components/native-chat/attachments/chips/native-chat-image-attachment'
 import type { StructuredAgentSessionSendRequest } from '@/components/native-chat/session/structured/delivery/structured-agent-session-send-slot'
-import { useQuickNewChatStore, type QuickNewChatToggleEntry } from './quick-new-chat-store'
+import {
+  registerQuickNewChatDraftLaunchReader,
+  useQuickNewChatStore,
+  type QuickNewChatToggleEntry
+} from './quick-new-chat-store'
 import { retireUnstartedQuickNewChatTab } from './quick-new-chat-retire'
 
 const CARRIED_OPTION_IDS = new Set([
@@ -46,16 +54,15 @@ function readExplicitOptions(snapshot: readonly SessionOptionDescriptor[]): Reco
     if (descriptor.valueSource !== 'dispatched' && descriptor.valueSource !== 'applied') {
       continue
     }
-    const rawValue =
-      descriptor.kind.type === 'select'
-        ? descriptor.kind.currentValue
-        : descriptor.kind.currentValue
+    const rawValue = descriptor.kind.currentValue
     if (rawValue === undefined) {
       continue
     }
     const encoded = encodeStructuredAgentSessionOptionValue(descriptor.id, rawValue)
     if (encoded !== null) {
       options[descriptor.id] = encoded
+    } else {
+      console.warn('[quick-new-chat] failed to encode session option', descriptor.id)
     }
   }
   return options
@@ -69,10 +76,24 @@ export function submitQuickNewChatToNewWorktree(args: {
   text: string
   attachments: readonly NativeChatComposerImageAttachment[]
   request?: StructuredAgentSessionSendRequest
+  sendBlockedReason?: string | null
   onError: (message: string | null) => void
 }): boolean {
-  const { toggle, sessionId, agent, optionSnapshot, text, attachments, request, onError } = args
-  if (!text.trim() && attachments.length === 0) {
+  const {
+    toggle,
+    sessionId,
+    agent,
+    optionSnapshot,
+    text,
+    attachments,
+    request,
+    sendBlockedReason,
+    onError
+  } = args
+  if (sendBlockedReason) {
+    return false
+  }
+  if (!text.trim() && attachments.length === 0 && !request?.skills?.length) {
     return false
   }
   const appState = useAppStore.getState()
@@ -83,7 +104,9 @@ export function submitQuickNewChatToNewWorktree(args: {
     onError(translate('quickNewChat.projectMissing', 'Selected project is no longer available.'))
     return false
   }
-  const existingWorktrees = selectWorktreesByRepo(appState)[repo.id] ?? []
+  const existingWorktrees = (selectWorktreesByRepo(appState)[repo.id] ?? []).filter(
+    (wt) => (wt.hostId ?? LOCAL_EXECUTION_HOST_ID) === toggle.hostId
+  )
   const sourceWorktree = existingWorktrees.find((wt) => wt.id === toggle.worktreeId)
   const sourceBranch = sourceWorktree?.branch?.replace(/^refs\/heads\//, '').trim() || undefined
   const baseBranch = sourceBranch || repo.worktreeBaseRef
@@ -119,6 +142,7 @@ export function submitQuickNewChatToNewWorktree(args: {
     note: '',
     startupPlan: null,
     quickPrompt: text,
+    // Why: structured-native-chat holds the first prompt and auto-submits once the new worktree chat opens.
     promptDelivery: 'auto-submit',
     quickTelemetry: {
       agent_kind: tuiAgentToAgentKind(agent),
@@ -143,7 +167,7 @@ export function submitQuickNewChatToNewWorktree(args: {
     ...(images.length > 0 ? { heldChatAttachments: images } : {}),
     ...(request?.skills?.length ? { heldChatSkills: request.skills } : {})
   })
-  updateNativeChatComposerDraft(sourceScope, { text: '', images: [] }, 'immediate')
+  deleteNativeChatComposerDraft(sourceScope)
   void retireUnstartedQuickNewChatTab({
     worktreeId: toggle.worktreeId,
     hostId: toggle.hostId,
@@ -155,44 +179,58 @@ export function submitQuickNewChatToNewWorktree(args: {
 
 export function useQuickNewChatTransport(args: {
   sessionId: string
-  agent: string
+  agent: AgentType
   baseTransport: NativeChatStructuredComposerTransport
   optionSnapshot: readonly SessionOptionDescriptor[]
   isEmptyPreWork: boolean
   historyKnown: boolean
-  focusComposer: () => void
   onError: (message: string | null) => void
 }): NativeChatStructuredComposerTransport {
-  const {
-    sessionId,
-    agent,
-    baseTransport,
-    optionSnapshot,
-    isEmptyPreWork,
-    historyKnown,
-    focusComposer,
-    onError
-  } = args
+  const { sessionId, agent, baseTransport, optionSnapshot, isEmptyPreWork, historyKnown, onError } =
+    args
+  const isActiveSlot = useQuickNewChatStore((s) => s.activeSlot?.sessionId === sessionId)
   const toggle = useQuickNewChatStore((s) => s.toggleBySessionId[sessionId])
+  const tracked = isActiveSlot || toggle !== undefined
+
   useEffect(() => {
-    if (toggle && !isEmptyPreWork && historyKnown) {
+    // Why: once a conversation has history or starts a turn, Cmd+N must never treat it as a disposable blank tab.
+    if (tracked && !isEmptyPreWork && (historyKnown || toggle !== undefined)) {
       useQuickNewChatStore.getState().clearSession(sessionId)
     }
-  }, [historyKnown, isEmptyPreWork, sessionId, toggle])
-  if (!toggle || !isEmptyPreWork) {
+  }, [historyKnown, isActiveSlot, isEmptyPreWork, sessionId, toggle, tracked])
+
+  useEffect(() => {
+    if (!tracked || !isEmptyPreWork) {
+      return
+    }
+    const resolvedAgent: TuiAgent = isTuiAgent(agent) ? agent : 'codex'
+    return registerQuickNewChatDraftLaunchReader(sessionId, () => ({
+      agent: resolvedAgent,
+      options: readExplicitOptions(optionSnapshot)
+    }))
+  }, [agent, isEmptyPreWork, optionSnapshot, sessionId, tracked])
+
+  const armed = toggle?.armed
+  const newWorktreeToggle = useMemo(() => {
+    if (armed === undefined || !isEmptyPreWork) {
+      return undefined
+    }
+    return {
+      armed,
+      onToggle: () => {
+        useQuickNewChatStore.getState().toggleArmed(sessionId)
+      }
+    }
+  }, [armed, isEmptyPreWork, sessionId])
+
+  if (!tracked || !isEmptyPreWork) {
     return baseTransport
   }
   return {
     ...baseTransport,
-    newWorktreeToggle: {
-      armed: toggle.armed,
-      onToggle: () => {
-        useQuickNewChatStore.getState().toggleArmed(sessionId)
-        focusComposer()
-      }
-    },
+    ...(newWorktreeToggle ? { newWorktreeToggle } : {}),
     send: (text, attachments, request) => {
-      if (toggle.armed) {
+      if (toggle?.armed) {
         const resolvedAgent: TuiAgent = isTuiAgent(agent) ? agent : 'codex'
         return submitQuickNewChatToNewWorktree({
           toggle,
@@ -202,11 +240,20 @@ export function useQuickNewChatTransport(args: {
           text,
           attachments,
           request,
+          sendBlockedReason: baseTransport.sendBlockedReason,
           onError
         })
       }
       const result = baseTransport.send(text, attachments, request)
-      if (result) {
+      if (result instanceof Promise) {
+        return result.then((ok) => {
+          if (ok) {
+            useQuickNewChatStore.getState().clearSession(sessionId)
+          }
+          return ok
+        })
+      }
+      if (result === true || result === 'queued') {
         useQuickNewChatStore.getState().clearSession(sessionId)
       }
       return result

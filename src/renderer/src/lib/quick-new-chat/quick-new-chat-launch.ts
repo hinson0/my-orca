@@ -1,6 +1,7 @@
+import { toast } from 'sonner'
+import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store/index'
 import { appStoreActions } from '@/store/actions'
-import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
 import { selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
 import {
   selectFolderWorkspaces,
@@ -12,27 +13,32 @@ import { reportAgentWorkspaceActivation } from '@/lib/workspace/activation/workt
 import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
 import { isAgentSessionHandleProvider } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
+import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import { THREAD_HOME_REQUEST } from '../../../../shared/folder-workspaces/thread-home'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
-import { parseRoutableExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  parseRoutableExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
 import { isModalBackdropShown } from '@/lib/overlay-interaction/visible-overlay'
 import { readBots } from '@/lib/bot-catalog'
 import { readBotGroups } from '@/lib/bot-group-catalog-snapshot'
 import { structuredAgentSessionDraftScopeKey } from '@/components/native-chat/drafts/native-chat-draft-scope'
 import { moveNativeChatComposerDraft } from '@/components/native-chat/drafts/native-chat-composer-draft-move'
-import { readNativeChatComposerDraft } from '@/components/native-chat/drafts/native-chat-composer-draft-store'
-import { hasNativeChatStagedFiles } from '@/components/native-chat/drafts/native-chat-draft-attachment-staging'
 import {
   resolveNextQuickNewChatToggleTarget,
   resolveQuickNewChatTarget,
-  type QuickNewChatHostId,
   type QuickNewChatTarget
 } from './quick-new-chat-target'
 import { retireUnstartedQuickNewChatTab } from './quick-new-chat-retire'
-import { useQuickNewChatStore, type QuickNewChatSlot } from './quick-new-chat-store'
+import { waitForNewChatTab } from './quick-new-chat-tab-wait'
+import {
+  readQuickNewChatDraftLaunchState,
+  useQuickNewChatStore,
+  type QuickNewChatSlot
+} from './quick-new-chat-store'
 
-const OPEN_CHAT_TAB_TIMEOUT_MS = 10_000
 let inFlight = false
 
 function resolveDefaultStructuredAgent(): TuiAgent {
@@ -76,50 +82,6 @@ function isViewingSlot(slot: QuickNewChatSlot): boolean {
   )
 }
 
-function hasDraftContent(sessionId: string): boolean {
-  const scope = structuredAgentSessionDraftScopeKey(sessionId)
-  const draft = readNativeChatComposerDraft(scope)
-  return (
-    draft.text.trim().length > 0 ||
-    draft.images.length > 0 ||
-    Boolean(draft.pastedTextFiles && Object.keys(draft.pastedTextFiles).length > 0) ||
-    hasNativeChatStagedFiles(scope)
-  )
-}
-
-function waitForNewChatTab(
-  worktreeId: string,
-  existingIds: ReadonlySet<string>,
-  timeoutMs = OPEN_CHAT_TAB_TIMEOUT_MS
-): Promise<{ tabId: string; sessionId: string } | null> {
-  const findAdded = () => {
-    const list = useAppStore.getState().unifiedTabsByWorktree[worktreeId] ?? []
-    const added = list.find(
-      (tab) =>
-        tab.contentType === 'agent-session' && Boolean(tab.entityId) && !existingIds.has(tab.id)
-    )
-    return added?.entityId ? { tabId: added.id, sessionId: added.entityId } : null
-  }
-  const immediate = findAdded()
-  if (immediate) {
-    return Promise.resolve(immediate)
-  }
-  return new Promise((resolve) => {
-    const finish = (value: { tabId: string; sessionId: string } | null) => {
-      unsubscribe()
-      clearTimeout(timer)
-      resolve(value)
-    }
-    const timer = setTimeout(() => finish(findAdded()), timeoutMs)
-    const unsubscribe = subscribeAppStoreKeys(['unifiedTabsByWorktree'], () => {
-      const added = findAdded()
-      if (added) {
-        finish(added)
-      }
-    })
-  })
-}
-
 async function resolveWorkspaceIdForTarget(target: QuickNewChatTarget): Promise<string | null> {
   if (target.kind !== 'home') {
     return target.worktreeId
@@ -135,9 +97,19 @@ async function resolveWorkspaceIdForTarget(target: QuickNewChatTarget): Promise<
   return home ? folderWorkspaceKey(home.folderWorkspace.id) : null
 }
 
+function revealSlotWorkspace(worktreeId: string, executionHostId: QuickNewChatSlot['hostId']) {
+  return activateAndRevealWorkspaceWithOutcome(worktreeId, {
+    executionHostId,
+    providesInitialSurface: true,
+    revealInSidebar: true,
+    clearSidebarFilters: false
+  })
+}
+
 async function openChatSlot(
   target: QuickNewChatTarget,
-  agent: TuiAgent
+  agent: TuiAgent,
+  sessionOptions?: Record<string, string>
 ): Promise<QuickNewChatSlot | null> {
   const worktreeId = await resolveWorkspaceIdForTarget(target)
   if (!worktreeId) {
@@ -146,39 +118,41 @@ async function openChatSlot(
   const existingIds = new Set(
     (useAppStore.getState().unifiedTabsByWorktree[worktreeId] ?? []).map((tab) => tab.id)
   )
+  const hasSessionOptions = Boolean(sessionOptions && Object.keys(sessionOptions).length > 0)
   const outcome = launchAgentInNewTabWithOutcome({
     requestId: createNonSecureContextUuid(),
     agent,
     worktreeId,
     workspaceExecutionHostId: target.hostId,
     requestedSurface: 'chat',
-    beforeSurfaceOpen: () => {
-      const result = activateAndRevealWorkspaceWithOutcome(worktreeId, {
-        executionHostId: target.hostId,
-        providesInitialSurface: true,
-        revealInSidebar: true,
-        clearSidebarFilters: false
-      })
-      return reportAgentWorkspaceActivation(result, agent)
-    }
+    ...(hasSessionOptions ? { sessionOptions, chatSessionOptions: sessionOptions } : {}),
+    beforeSurfaceOpen: () =>
+      reportAgentWorkspaceActivation(revealSlotWorkspace(worktreeId, target.hostId), agent)
   })
   if (!outcome || 'refused' in outcome) {
     return null
   }
-  const added = await waitForNewChatTab(worktreeId, existingIds)
+  const expectedTabId = outcome.surface.kind === 'local-chat' ? outcome.surface.tabId : undefined
+  const structuredSettlement =
+    'structuredSettlement' in outcome ? outcome.structuredSettlement : undefined
+  const added = await waitForNewChatTab(worktreeId, existingIds, {
+    expectedTabId,
+    structuredSettlement
+  })
   if (!added) {
     return null
   }
-  return { ...target, worktreeId, tabId: added.tabId, sessionId: added.sessionId }
+  return {
+    target,
+    worktreeId,
+    hostId: target.hostId,
+    tabId: added.tabId,
+    sessionId: added.sessionId
+  }
 }
 
 function focusExistingSlot(slot: QuickNewChatSlot): void {
-  activateAndRevealWorkspaceWithOutcome(slot.worktreeId, {
-    executionHostId: slot.hostId,
-    providesInitialSurface: true,
-    revealInSidebar: true,
-    clearSidebarFilters: false
-  })
+  revealSlotWorkspace(slot.worktreeId, slot.hostId)
   appStoreActions.setActiveTab(slot.tabId)
   appStoreActions.setActiveView('terminal')
 }
@@ -195,9 +169,14 @@ export function openQuickNewChatFromShortcut(): void {
     return
   }
   inFlight = true
-  void runShortcut().finally(() => {
-    inFlight = false
-  })
+  void runShortcut()
+    .catch((error) => {
+      console.warn('[quick-new-chat] failed to open from shortcut', error)
+      toast.error(translate('quickNewChat.openFailed', 'Could not open Quick New Chat.'))
+    })
+    .finally(() => {
+      inFlight = false
+    })
 }
 
 async function runShortcut(): Promise<void> {
@@ -207,64 +186,74 @@ async function runShortcut(): Promise<void> {
   if (activeSlot && !activeTab) {
     store.clearSession(activeSlot.sessionId)
   }
-  const liveSlot = activeSlot && activeTab ? activeSlot : null
-  if (liveSlot && isViewingSlot(liveSlot)) {
+  if (activeSlot && activeTab && isViewingSlot(activeSlot)) {
     const { target, lastProjectTarget } = resolveNextQuickNewChatToggleTarget(
-      liveSlot,
+      activeSlot.target,
       store.lastProjectTarget
     )
-    if (target.kind === liveSlot.kind && target.hostId === liveSlot.hostId) {
-      focusExistingSlot(liveSlot)
+    if (target.kind === activeSlot.target.kind && target.hostId === activeSlot.target.hostId) {
+      focusExistingSlot(activeSlot)
       return
     }
+    const draftState = readQuickNewChatDraftLaunchState(activeSlot.sessionId)
+    const tabAgent = activeTab.agentSessionAgent
     const agent =
-      (activeTab?.agentSessionAgent as TuiAgent | undefined) ?? resolveDefaultStructuredAgent()
-    const nextSlot = await openChatSlot(target, agent)
+      draftState?.agent ??
+      (tabAgent && isTuiAgent(tabAgent) && isAgentSessionHandleProvider(tabAgent)
+        ? tabAgent
+        : resolveDefaultStructuredAgent())
+    const nextSlot = await openChatSlot(target, agent, draftState?.options)
     if (!nextSlot) {
       return
     }
+    // Why: activeSlot may have started or closed during the async open; abort rather than closing an active chat.
+    const latestActive = useQuickNewChatStore.getState().activeSlot
+    if (latestActive?.sessionId !== activeSlot.sessionId || !findLiveSlotTab(activeSlot)) {
+      void retireUnstartedQuickNewChatTab(nextSlot)
+      return
+    }
     moveNativeChatComposerDraft(
-      structuredAgentSessionDraftScopeKey(liveSlot.sessionId),
+      structuredAgentSessionDraftScopeKey(activeSlot.sessionId),
       structuredAgentSessionDraftScopeKey(nextSlot.sessionId)
     )
     useQuickNewChatStore.getState().registerSlot(nextSlot, {
       lastProjectTarget,
-      armed: nextSlot.kind === 'git-project'
+      armed: nextSlot.target.kind === 'git-project'
     })
-    await retireUnstartedQuickNewChatTab(liveSlot)
+    void retireUnstartedQuickNewChatTab(activeSlot)
     return
   }
 
   const target = captureSnapshotTarget()
   if (
-    liveSlot &&
-    liveSlot.kind === target.kind &&
-    liveSlot.hostId === target.hostId &&
-    (target.kind === 'home' || liveSlot.worktreeId === target.worktreeId)
+    activeSlot &&
+    activeTab &&
+    activeSlot.target.kind === target.kind &&
+    activeSlot.target.hostId === target.hostId &&
+    (target.kind === 'home' || activeSlot.worktreeId === target.worktreeId)
   ) {
-    focusExistingSlot(liveSlot)
-    if (liveSlot.kind === 'git-project' && !hasDraftContent(liveSlot.sessionId)) {
-      store.setArmed(liveSlot.sessionId, true)
-    }
+    focusExistingSlot(activeSlot)
     return
   }
 
-  const hostId =
-    target.kind === 'home'
-      ? target.hostId
-      : getExecutionHostIdForWorktree(useAppStore.getState(), target.worktreeId)
-  const effectiveTarget =
-    target.kind === 'home'
-      ? target
-      : {
-          ...target,
-          hostId: hostId.startsWith('ssh:') ? ('local' as const) : (hostId as QuickNewChatHostId)
-        }
+  const effectiveTarget = resolveEffectiveTarget(target)
   const opened = await openChatSlot(effectiveTarget, resolveDefaultStructuredAgent())
   if (opened) {
     useQuickNewChatStore.getState().registerSlot(opened, {
       lastProjectTarget: null,
-      armed: opened.kind === 'git-project'
+      armed: opened.target.kind === 'git-project'
     })
   }
+}
+
+function resolveEffectiveTarget(target: QuickNewChatTarget): QuickNewChatTarget {
+  if (target.kind === 'home') {
+    return target
+  }
+  const ownerHost = getExecutionHostIdForWorktree(useAppStore.getState(), target.worktreeId)
+  const parsed = parseRoutableExecutionHostId(ownerHost)
+  if (!parsed || parsed.kind === 'ssh') {
+    return { kind: 'home', hostId: LOCAL_EXECUTION_HOST_ID }
+  }
+  return { ...target, hostId: parsed.id }
 }

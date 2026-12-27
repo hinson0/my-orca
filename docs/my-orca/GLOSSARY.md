@@ -46,9 +46,9 @@ _Avoid_: Right Sidebar, drawer panel
 Launching a **Side Chat** with a quoted selection pre-filled and focused in its composer as an unsent draft rather than immediately dispatching the first message.
 
 **Quick New Chat**:
-An unstarted real native chat tab opened directly via the default new-chat shortcut without opening the workspace-creation dialog, toggling on repeated presses between the active Git project's primary worktree (armed with **New Worktree Toggle**) and an unattached `Home` conversation while carrying unsent drafts across the toggle and discarding unused temporary tabs.
+An unstarted real native chat tab opened directly via the default new-chat shortcut without opening the workspace-creation dialog, toggling on repeated presses between the active project (Git project's primary worktree armed with **New Worktree Toggle**, or a folder project without the toggle) and an unattached `Home` conversation while carrying unsent drafts across the toggle and discarding unused temporary tabs.
 _Avoid_: Quick Composer, create-worktree modal, scratchpad drawer
 
 **New Worktree Toggle**:
-An interactive toggle control beside the branch indicator in the workspace footer of an unstarted project **Quick New Chat**, armed by default so sending the first message creates and switches into a new Git worktree under that project instead of conversing in the primary worktree, and hidden once toggled to `Home` or after the conversation begins.
+An interactive toggle control beside the workspace identity control in the workspace footer of an unstarted Git project **Quick New Chat**, armed by default so sending the first message creates and switches into a new Git worktree under that project instead of conversing in the primary worktree, and hidden once toggled to `Home` or after the conversation begins.
 _Avoid_: Target bar dropdown, create-worktree modal

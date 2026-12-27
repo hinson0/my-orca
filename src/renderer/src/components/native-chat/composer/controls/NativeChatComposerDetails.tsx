@@ -1,6 +1,7 @@
 import { memo, useMemo, type ComponentProps } from 'react'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { NativeChatComposerWorkspace } from './NativeChatComposerWorkspace'
+import type { NativeChatNewWorktreeToggleState } from '../submit/native-chat-structured-composer-transport'
 
 type WorkspaceProps = ComponentProps<typeof NativeChatComposerWorkspace>
 
@@ -9,7 +10,7 @@ export function useWorkspaceProps(
   terminalTabId: string,
   transport:
     | (WorkspaceProps['structuredTransport'] & {
-        newWorktreeToggle?: { armed: boolean; onToggle: () => void }
+        newWorktreeToggle?: NativeChatNewWorktreeToggleState
       })
     | undefined,
   isWorking: boolean

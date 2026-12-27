@@ -202,12 +202,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     harnessSwitch,
     onError: reportComposerError,
     reveal: submits,
-    sendBlockedReason: hostSendGate.sendBlockedReason ?? install.sendBlockedReason,
-    quickNewChat: {
-      isEmptyPreWork: hidePreWorkSwitchUi,
-      historyKnown: historyPhase === 'known',
-      focusComposer
-    }
+    sendBlockedReason: hostSendGate.sendBlockedReason ?? install.sendBlockedReason
   })
   const continuation = useNativeChatInterruptedContinuation({
     ...controller,

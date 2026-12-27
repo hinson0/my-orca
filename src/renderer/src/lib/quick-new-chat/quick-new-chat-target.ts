@@ -36,14 +36,18 @@ export type QuickNewChatContextSnapshot = {
   botGroupFolderIds: ReadonlySet<string>
 }
 
+function parseNonSshHostId(hostId: ExecutionHostId | null | undefined): QuickNewChatHostId | null {
+  if (!hostId) {
+    return null
+  }
+  const parsed = parseRoutableExecutionHostId(hostId)
+  return parsed && parsed.kind !== 'ssh' ? parsed.id : null
+}
+
 export function resolveQuickNewChatHost(
   hostId: ExecutionHostId | null | undefined
 ): QuickNewChatHostId {
-  if (!hostId) {
-    return LOCAL_EXECUTION_HOST_ID
-  }
-  const parsed = parseRoutableExecutionHostId(hostId)
-  return parsed && parsed.kind !== 'ssh' ? parsed.id : LOCAL_EXECUTION_HOST_ID
+  return parseNonSshHostId(hostId) ?? LOCAL_EXECUTION_HOST_ID
 }
 
 function isHomeOrBotFolder(
@@ -71,20 +75,15 @@ function findWorktree(
   worktreeId: string,
   hostId: ExecutionHostId | null
 ): Worktree | null {
-  if (hostId) {
-    for (const list of Object.values(worktreesByRepo)) {
-      const exact = list.find(
-        (wt) => wt.id === worktreeId && (wt.hostId ?? LOCAL_EXECUTION_HOST_ID) === hostId
-      )
-      if (exact) {
-        return exact
-      }
-    }
-  }
   for (const list of Object.values(worktreesByRepo)) {
-    const fallback = list.find((wt) => wt.id === worktreeId)
-    if (fallback) {
-      return fallback
+    // Explicit hostId must never silently bind to a twin worktree on another host.
+    const match = list.find(
+      (wt) =>
+        wt.id === worktreeId &&
+        (hostId === null || (wt.hostId ?? LOCAL_EXECUTION_HOST_ID) === hostId)
+    )
+    if (match) {
+      return match
     }
   }
   return null
@@ -117,33 +116,29 @@ function pickPrimaryGitWorktreeId(
 export function resolveQuickNewChatTarget(
   snapshot: QuickNewChatContextSnapshot
 ): QuickNewChatTarget {
+  const fallbackHostId = resolveQuickNewChatHost(snapshot.activeWorkspaceExecutionHostId)
   const activeKey = snapshot.activeWorkspaceKey ?? snapshot.activeWorktreeId
   if (!activeKey) {
-    return {
-      kind: 'home',
-      hostId: resolveQuickNewChatHost(snapshot.activeWorkspaceExecutionHostId)
-    }
+    return { kind: 'home', hostId: fallbackHostId }
   }
   const parsed = parseWorkspaceKey(activeKey)
   if (parsed?.type === 'folder') {
     const folder = snapshot.folders.find((row) => row.id === parsed.folderWorkspaceId)
     if (!folder || folder.isArchived) {
-      return {
-        kind: 'home',
-        hostId: resolveQuickNewChatHost(snapshot.activeWorkspaceExecutionHostId)
-      }
+      return { kind: 'home', hostId: fallbackHostId }
     }
-    const folderHost = folder.executionHostId ?? snapshot.activeWorkspaceExecutionHostId
+    const hostId = parseNonSshHostId(
+      folder.executionHostId ?? snapshot.activeWorkspaceExecutionHostId ?? LOCAL_EXECUTION_HOST_ID
+    )
+    if (!hostId) {
+      return { kind: 'home', hostId: LOCAL_EXECUTION_HOST_ID }
+    }
     if (
       isHomeOrBotFolder(folder, snapshot.projectGroups, snapshot.bots, snapshot.botGroupFolderIds)
     ) {
-      return { kind: 'home', hostId: resolveQuickNewChatHost(folderHost) }
+      return { kind: 'home', hostId }
     }
-    const parsedHost = parseRoutableExecutionHostId(getRepoExecutionHostId(folder))
-    if (!parsedHost || parsedHost.kind === 'ssh') {
-      return { kind: 'home', hostId: LOCAL_EXECUTION_HOST_ID }
-    }
-    return { kind: 'folder-project', hostId: parsedHost.id, worktreeId: activeKey }
+    return { kind: 'folder-project', hostId, worktreeId: activeKey }
   }
 
   const worktreeId = snapshot.activeWorktreeId ?? activeKey
@@ -153,33 +148,31 @@ export function resolveQuickNewChatTarget(
     snapshot.activeWorkspaceExecutionHostId
   )
   if (!wt || !isEligibleWorktree(wt)) {
-    return {
-      kind: 'home',
-      hostId: resolveQuickNewChatHost(snapshot.activeWorkspaceExecutionHostId)
-    }
+    return { kind: 'home', hostId: fallbackHostId }
   }
-  const rawHostId = wt.hostId ?? snapshot.activeWorkspaceExecutionHostId ?? LOCAL_EXECUTION_HOST_ID
-  const parsedHost = parseRoutableExecutionHostId(rawHostId)
-  if (!parsedHost || parsedHost.kind === 'ssh') {
+  const hostId = parseNonSshHostId(
+    wt.hostId ?? snapshot.activeWorkspaceExecutionHostId ?? LOCAL_EXECUTION_HOST_ID
+  )
+  if (!hostId) {
     return { kind: 'home', hostId: LOCAL_EXECUTION_HOST_ID }
   }
   const repo = snapshot.repos.find(
-    (row) => row.id === wt.repoId && getRepoExecutionHostId(row) === parsedHost.id
+    (row) => row.id === wt.repoId && getRepoExecutionHostId(row) === hostId
   )
   if (!repo) {
-    return { kind: 'home', hostId: parsedHost.id }
+    return { kind: 'home', hostId }
   }
   if (isFolderRepo(repo)) {
-    return { kind: 'folder-project', hostId: parsedHost.id, worktreeId: wt.id }
+    return { kind: 'folder-project', hostId, worktreeId: wt.id }
   }
-  const primaryWorktreeId = pickPrimaryGitWorktreeId(repo, parsedHost.id, snapshot.repoWorktrees)
+  const primaryWorktreeId = pickPrimaryGitWorktreeId(repo, hostId, snapshot.repoWorktrees)
   if (!primaryWorktreeId) {
-    return { kind: 'home', hostId: parsedHost.id }
+    return { kind: 'home', hostId }
   }
   return {
     kind: 'git-project',
     repoId: repo.id,
-    hostId: parsedHost.id,
+    hostId,
     worktreeId: primaryWorktreeId
   }
 }
@@ -194,14 +187,8 @@ export function resolveNextQuickNewChatToggleTarget(
       lastProjectTarget: current
     }
   }
-  if (lastProjectTarget) {
-    return {
-      target: lastProjectTarget,
-      lastProjectTarget: null
-    }
-  }
   return {
-    target: current,
+    target: lastProjectTarget ?? current,
     lastProjectTarget: null
   }
 }

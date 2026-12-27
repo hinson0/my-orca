@@ -3,14 +3,13 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import type { NativeChatNewWorktreeToggleState } from '../submit/native-chat-structured-composer-transport'
 
 export function NativeChatNewWorktreeToggle({
   armed,
   onToggle,
   textClassName
-}: {
-  armed: boolean
-  onToggle: () => void
+}: NativeChatNewWorktreeToggleState & {
   textClassName: string
 }): React.JSX.Element {
   const t = useTranslate()
@@ -33,6 +32,7 @@ export function NativeChatNewWorktreeToggle({
           size="xs"
           aria-pressed={armed}
           aria-label={label}
+          onMouseDown={(event) => event.preventDefault()}
           onClick={onToggle}
           className={cn(
             'h-5.5 shrink-0 gap-1 px-1.5',

@@ -160,7 +160,8 @@ function workspaceFixture({
       }
       if (newWorktreeToggle) {
         const toggle = frame.querySelector<HTMLButtonElement>('button[aria-label="New worktree"]')
-        if (!toggle) {
+        const row = toggle?.closest<HTMLElement>('[class~="@container"]')
+        if (!toggle || !row) {
           throw new Error('The New worktree toggle must be rendered beside the branch picker')
         }
         if (toggle.getAttribute('aria-pressed') !== String(newWorktreeToggle.armed)) {
@@ -169,7 +170,9 @@ function workspaceFixture({
         if (button && button.getBoundingClientRect().right > toggle.getBoundingClientRect().left) {
           throw new Error('The New worktree toggle must sit to the right of the branch picker')
         }
-        return
+        if (toggle.getBoundingClientRect().right > row.getBoundingClientRect().right + 1) {
+          throw new Error('The New worktree toggle must fit inside the composer footer')
+        }
       }
       if (button) {
         const expectedAction = !branch
@@ -317,17 +320,17 @@ export const narrowLongFolder = workspaceFixture({
 })
 export const quickNewChatArmed = workspaceFixture({
   branch: 'main',
-  checkout: 'mem0-learning',
-  directoryName: 'mem0-learning',
-  machineName: 'MacBook Pro',
+  checkout: 'orca',
+  directoryName: 'orca',
+  machineName: 'Fixture Mac',
   isMainWorktree: true,
   newWorktreeToggle: { armed: true, onToggle: () => {} }
 })
 export const quickNewChatDisarmed = workspaceFixture({
   branch: 'main',
-  checkout: 'mem0-learning',
-  directoryName: 'mem0-learning',
-  machineName: 'MacBook Pro',
+  checkout: 'orca',
+  directoryName: 'orca',
+  machineName: 'Fixture Mac',
   isMainWorktree: true,
   newWorktreeToggle: { armed: false, onToggle: () => {} }
 })

@@ -20,6 +20,7 @@ import {
 import { getComposerWorkspaceDirectory } from './native-chat-composer-workspace-directory'
 import { NativeChatComposerBranchPicker } from './NativeChatComposerBranchPicker'
 import { NativeChatNewWorktreeToggle } from './NativeChatNewWorktreeToggle'
+import type { NativeChatNewWorktreeToggleState } from '../submit/native-chat-structured-composer-transport'
 import { NativeChatSlackMirrorItem } from '../../slack-mirror/NativeChatSlackMirrorItem'
 import { NativeChatAntigravityAuthChip } from '../../antigravity-auth/NativeChatAntigravityAuthChip'
 
@@ -38,7 +39,7 @@ export function NativeChatComposerWorkspace({
   pendingCreationId?: string
   structuredTransport?: NativeChatComposerWorkspaceTarget
   isWorking?: boolean
-  newWorktreeToggle?: { armed: boolean; onToggle: () => void }
+  newWorktreeToggle?: NativeChatNewWorktreeToggleState
 }): React.JSX.Element {
   const t = useTranslate()
   const { worktreeId, runtimeEnvironmentId } = structuredTransport ?? {}
@@ -161,28 +162,29 @@ export function NativeChatComposerWorkspace({
         {identityCopy.status === 'copied' && copiedLabel}
       </span>
       <NativeChatSlackMirrorItem />
-      {identity && (
+      {(identity || newWorktreeToggle) && (
         <div className="flex min-w-[min(100%,calc(var(--spacing)*18))] flex-1 items-center gap-1">
-          {identity.kind === 'branch' &&
-          rowWorktreeId &&
-          repoId &&
-          hostId &&
-          path &&
-          // Direct SSH ids aren't served by the git switch route; those keep click-to-copy.
-          parseExecutionHostId(hostId)?.kind !== 'ssh' ? (
-            <NativeChatComposerBranchPicker
-              worktreeId={rowWorktreeId}
-              worktreePath={path}
-              hostId={hostId}
-              repoId={repoId}
-              branch={identity.branchName}
-              turnActive={isWorking}
-              textClassName={FOOTER_TEXT}
-              fallback={copyIdentityButton}
-            />
-          ) : (
-            copyIdentityButton
-          )}
+          {identity &&
+            (identity.kind === 'branch' &&
+            rowWorktreeId &&
+            repoId &&
+            hostId &&
+            path &&
+            // Direct SSH ids aren't served by the git switch route; those keep click-to-copy.
+            parseExecutionHostId(hostId)?.kind !== 'ssh' ? (
+              <NativeChatComposerBranchPicker
+                worktreeId={rowWorktreeId}
+                worktreePath={path}
+                hostId={hostId}
+                repoId={repoId}
+                branch={identity.branchName}
+                turnActive={isWorking}
+                textClassName={FOOTER_TEXT}
+                fallback={copyIdentityButton}
+              />
+            ) : (
+              copyIdentityButton
+            ))}
           {newWorktreeToggle && (
             <NativeChatNewWorktreeToggle
               armed={newWorktreeToggle.armed}

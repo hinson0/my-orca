@@ -33,7 +33,7 @@ const ACTION_KEY_LIST = [
   'clearRuntimePaneTitle clearSelfMoveEcho clearSettingsTarget clearSleepingAgentSession',
   'clearSleepingAgentSessionsByPaneKey clearSleepingAgentSessionsByWorktree clearTabLaunchAgent',
   'clearTabPtyId clearTransientAgentStatuses clearUntitled clearWorktreeDeleteState',
-  'closeActivityPage closeAgentSendPopoverTargetMode closeAllFiles closeArtifactsPage closeQuickComposerPage',
+  'closeActivityPage closeAgentSendPopoverTargetMode closeAllFiles closeArtifactsPage',
   'closeAutomationsPage closeBrowserPage closeBrowserTab closeEmptyGroup closeFile',
   'closeMobilePage closeModal closeOtherTabs closePluginsPage closeSettingsPage closeSkillsPage',
   'closeSpacePage closeTab closeTabsToLeft closeTabsToRight closeTaskPage closeUnifiedTab',
