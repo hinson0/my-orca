@@ -22,6 +22,7 @@ import {
   structuredAgentSessionOptionView,
   structuredAgentSessionShownSnapshot
 } from '../../../../shared/agent-session/options/view/structured-agent-session-option-view'
+import { canSetStructuredAgentSessionOption } from '../../../../shared/agent-session/options/view/structured-agent-session-option-snapshot'
 import { encodeStructuredAgentSessionOptionValue } from '../../../../shared/agent-session/options/selection/structured-agent-session-option-codec'
 import type { AgentSessionModelCatalogResult } from '../../../../shared/agent-session/agent-session-wire'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
@@ -58,11 +59,14 @@ export function useQuickComposerOptions(
     () =>
       target
         ? firstFrameOptionState(agent, target, { newLaunch: true, seedsModel })
-        : structuredAgentSessionFirstFrameOptionState(
-            agent,
-            structuredAgentSessionSeedCatalog(agent),
-            undefined,
-            { newLaunch: true }
+        : settleStructuredAgentSessionBuiltinCatalog(
+            structuredAgentSessionFirstFrameOptionState(
+              agent,
+              structuredAgentSessionSeedCatalog(agent),
+              undefined,
+              { newLaunch: true }
+            ),
+            false
           ),
     [agent, seedsModel, target]
   )
@@ -206,9 +210,15 @@ export function useQuickComposerOptions(
     () => ({
       getSnapshot: () => snapshot,
       demandModelCatalog: () => setDemand((count) => count + 1),
+      admits: (id, value) =>
+        Boolean(state && canSetStructuredAgentSessionOption(state, id, value, snapshot)),
       setOption: async (id, value) => {
         const encoded = encodeStructuredAgentSessionOptionValue(id, value)
-        if (encoded !== null && snapshot.some((option) => option.id === id && option.settable)) {
+        if (
+          encoded !== null &&
+          state &&
+          canSetStructuredAgentSessionOption(state, id, value, snapshot)
+        ) {
           useQuickComposerStore.getState().setSessionOption(id, encoded)
         }
         return { snapshot }
@@ -216,7 +226,7 @@ export function useQuickComposerOptions(
       invokeAction: async () => ({ snapshot }),
       subscribe: () => () => {}
     }),
-    [snapshot]
+    [snapshot, state]
   )
 
   const { released, supported, unavailable } = useHarnessSwitchAvailability(target)

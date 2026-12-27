@@ -37,34 +37,7 @@ export function prepareQueuedMessageEditText(
       hostCommand(text) ||
       (hostSetsInteractionMode && parseAgentSessionInteractionCommand(agent, text) !== null) ||
       (hostSetsGoals && isStructuredAgentSessionGoalCommand(text)) ||
-      /^\/(?:resume|btw|side)(?:\s|$)/i.test(text) ||
+      /^\/resume(?:\s|$)/i.test(text) ||
       (opensMcpPanel && /^\/mcp(?:\s|$)/i.test(text))
     )
-}
-
-const CONVERSATION_DEPENDENT_SLASH_COMMANDS: ReadonlySet<string> = new Set([
-  'clear',
-  'new',
-  'compact',
-  'resume',
-  'btw',
-  'side',
-  'mcp'
-])
-
-/** Pre-session composers with an options surface keep `/model`, `/effort`, `/plan` and agent built-ins,
- *  while dropping commands that require an existing conversation. */
-export function preparePendingSessionCommandAvailable(
-  hasModelOptions: boolean
-): (name: string) => boolean {
-  return (name) => {
-    const normalized = name.trim().toLowerCase()
-    if (CONVERSATION_DEPENDENT_SLASH_COMMANDS.has(normalized)) {
-      return false
-    }
-    if (!hasModelOptions && (normalized === 'model' || normalized === 'effort')) {
-      return false
-    }
-    return true
-  }
 }

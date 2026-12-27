@@ -37,6 +37,19 @@ export function structuredAgentSessionInteractionDescriptor(
   }
 }
 
+/** Agents whose structured chat supports host-managed Plan/Build `interactionMode`. */
+export const INTERACTION_MODE_SUPPORTED_AGENTS: ReadonlySet<string> = new Set([
+  'claude',
+  'codex',
+  'copilot',
+  'opencode',
+  'opencode2'
+])
+
+export function supportsAgentSessionInteractionMode(agent: string): boolean {
+  return INTERACTION_MODE_SUPPORTED_AGENTS.has(agent)
+}
+
 /** Agents whose chat classifies a typed /default as a host mode command. */
 export const INTERACTION_MODE_COMMAND_AGENTS: ReadonlySet<string> = new Set([
   'codex',

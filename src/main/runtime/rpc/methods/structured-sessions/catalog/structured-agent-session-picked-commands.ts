@@ -13,6 +13,8 @@ import type { StructuredAgentSessionAtRestCommands } from '../../../../../native
 import { foundAgentSessionRecord } from '../../../../agent-session/records/agent-session-record-founding'
 import type { OrcaRuntimeService } from '../../../../orca-runtime'
 
+const PRE_LAUNCH_COMMAND_PROBE_ID = 'orca:pre-launch-commands'
+
 async function readAtRestCatalogForTarget(args: {
   host: StructuredAgentSessionHost
   runtime: Pick<OrcaRuntimeService, 'resolveStructuredAgentAccountHome'>
@@ -137,8 +139,8 @@ export async function readPreLaunchAgentCommands(
     host,
     runtime,
     catalog,
-    sessionId: 'orca:pre-launch-commands',
-    claimKeyId: 'orca:pre-launch-commands',
+    sessionId: PRE_LAUNCH_COMMAND_PROBE_ID,
+    claimKeyId: PRE_LAUNCH_COMMAND_PROBE_ID,
     now: Date.now(),
     agent,
     location: target.location,

@@ -1,10 +1,9 @@
 import { useCallback, useMemo } from 'react'
 import { isAgentChatPermissionMode } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
 import { isStructuredAgentId } from '../../../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
-import {
-  preparePendingSessionCommandAvailable,
-  prepareQueuedMessageEditText
-} from '../../../../../../shared/native-chat/input/queued-messages/queued-message-edit-command'
+import { preSessionSlashCommandAvailable } from '../../../../../../shared/native-chat/input/commands/pre-session-slash-commands'
+import { prepareQueuedMessageEditText } from '../../../../../../shared/native-chat/input/queued-messages/queued-message-edit-command'
 import { useNativeChatPickedAgentCommands } from './use-native-chat-picked-agent-commands'
 import { useNativeChatComposerCatalog } from './use-native-chat-composer-catalog'
 import {
@@ -68,7 +67,7 @@ export function useNativeChatComposerCommandPicker(
       : undefined
   const menuAgent = harnessPick?.agent ?? agent
   const currentPermissionValue = structuredTransport?.optionSnapshot.find(
-    (entry) => entry.id === 'permissionMode' && entry.kind.type === 'select'
+    (entry) => entry.id === AGENT_CHAT_PERMISSION_MODE_OPTION_ID && entry.kind.type === 'select'
   )
   const preLaunchPermissionMode =
     harnessPick?.permissionMode ??
@@ -127,18 +126,21 @@ export function useNativeChatComposerCommandPicker(
       ),
     [agent, reported, hostSetsGoals, hostSetsInteractionMode, opensMcpPanel]
   )
-  const pendingCommandAvailable = useMemo(
-    () => preparePendingSessionCommandAvailable(hasModelOptions),
-    [hasModelOptions]
+  const preSessionAvailable = useMemo(
+    () =>
+      mode === 'launch' || mode === 'pending'
+        ? preSessionSlashCommandAvailable(mode, hasModelOptions)
+        : undefined,
+    [hasModelOptions, mode]
   )
   const commandAvailable = useCallback(
     (name: string) =>
       mode === undefined
         ? true
-        : mode === 'pending'
-          ? pendingCommandAvailable(name)
+        : preSessionAvailable
+          ? preSessionAvailable(name)
           : acceptsText(`/${name}`),
-    [acceptsText, mode, pendingCommandAvailable]
+    [acceptsText, mode, preSessionAvailable]
   )
   const onPickerDemand = usesQueriedCommands
     ? queriedCommands.setOpen

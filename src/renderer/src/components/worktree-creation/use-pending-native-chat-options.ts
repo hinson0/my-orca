@@ -24,6 +24,7 @@ import {
   structuredAgentSessionOptionView,
   structuredAgentSessionShownSnapshot
 } from '../../../../shared/agent-session/options/view/structured-agent-session-option-view'
+import { canSetStructuredAgentSessionOption } from '../../../../shared/agent-session/options/view/structured-agent-session-option-snapshot'
 import { encodeStructuredAgentSessionOptionValue } from '../../../../shared/agent-session/options/selection/structured-agent-session-option-codec'
 import type { AgentSessionModelCatalogResult } from '../../../../shared/agent-session/agent-session-wire'
 import {
@@ -227,6 +228,12 @@ export function usePendingNativeChatOptions(
     () => ({
       getSnapshot: () => snapshot,
       demandModelCatalog: () => setDemand((count) => count + 1),
+      admits: (id, value) =>
+        Boolean(
+          state &&
+          entry?.chatInputHandedOff !== true &&
+          canSetStructuredAgentSessionOption(state, id, value, snapshot)
+        ),
       setOption: async (id, value) => {
         const store = useAppStore.getState()
         const current = creationId ? store.pendingWorktreeCreations[creationId] : undefined
@@ -257,7 +264,7 @@ export function usePendingNativeChatOptions(
       invokeAction: async () => ({ snapshot }),
       subscribe: () => () => {}
     }),
-    [agent, creationId, snapshot]
+    [agent, creationId, entry?.chatInputHandedOff, snapshot, state]
   )
   const harnessSwitch = usePendingNativeChatHarnessSwitch(entry, target, worktreeId)
   return { surface, snapshot, harnessSwitch }

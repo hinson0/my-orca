@@ -172,3 +172,86 @@ export const homeModelPickerFromSlash = defineFixture({
     }
   }
 })
+
+export const claudePlanModeFromSlash = defineFixture({
+  width: 840,
+  setup: () => {
+    installSeededQuickComposerRuntime()
+    useQuickComposerStore.setState({
+      target: { kind: 'home', hostId: 'local' },
+      agent: 'claude',
+      sessionOptions: {},
+      notice: null
+    })
+    updateNativeChatComposerDraft(QUICK_COMPOSER_DRAFT_SCOPE_KEY, { text: '/plan' }, 'immediate')
+  },
+  render: () => (
+    <div className="relative flex h-[640px] w-full flex-col">
+      <QuickComposerPage />
+    </div>
+  ),
+  interact: async (frame) => {
+    const doc = frame.ownerDocument
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const editor = doc.querySelector<HTMLElement>('textarea, [contenteditable="true"]')
+      if (editor && doc.querySelector('[role="listbox"]')) {
+        editor.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+        )
+        break
+      }
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    }
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      if (
+        useQuickComposerStore.getState().sessionOptions.interactionMode === 'plan' &&
+        !doc.querySelector('[role="listbox"]')
+      ) {
+        break
+      }
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    }
+  }
+})
+
+export const sshRepoSlashMenu = defineFixture({
+  width: 840,
+  store: {
+    repos: [
+      {
+        id: 'ssh-repo',
+        path: '/home/dev/app',
+        displayName: 'remote-app',
+        badgeColor: '#2563eb',
+        addedAt: 1,
+        connectionId: 'dev-box',
+        executionHostId: 'ssh:dev-box'
+      }
+    ],
+    sshTargetLabels: new Map([['dev-box', 'dev-box']])
+  },
+  setup: () => {
+    installSeededQuickComposerRuntime()
+    useQuickComposerStore.setState({
+      target: { kind: 'git', hostId: 'ssh:dev-box', repoId: 'ssh-repo', mode: 'new' },
+      agent: 'claude',
+      sessionOptions: {},
+      notice: null
+    })
+    updateNativeChatComposerDraft(QUICK_COMPOSER_DRAFT_SCOPE_KEY, { text: '/' }, 'immediate')
+  },
+  render: () => (
+    <div className="relative flex h-[640px] w-full flex-col">
+      <QuickComposerPage />
+    </div>
+  ),
+  interact: async (frame) => {
+    const doc = frame.ownerDocument
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      if (doc.querySelector('[role="listbox"]')) {
+        break
+      }
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    }
+  }
+})

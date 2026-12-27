@@ -266,13 +266,12 @@ export function resolveQuickComposerDiscoveryScope(
     return { executionHostId: target.hostId }
   }
   const mainId = repo.path ? getRepoMainWorktreeId({ ...repo, path: repo.path }) : undefined
-  const repoWorktrees = worktreesByRepo[repo.id] ?? []
-  const activeOnHost = repoWorktrees.filter(
-    (wt) => !wt.isBare && !wt.isArchived && (wt.hostId ?? LOCAL_EXECUTION_HOST_ID) === target.hostId
+  const hostWorktrees = (worktreesByRepo[repo.id] ?? []).filter(
+    (wt) => (wt.hostId ?? LOCAL_EXECUTION_HOST_ID) === target.hostId
   )
-  const mainMatch = mainId ? activeOnHost.find((wt) => wt.id === mainId) : undefined
+  const mainRow = mainId ? hostWorktrees.find((wt) => wt.id === mainId) : undefined
   const chosenId =
-    mainMatch?.id ?? activeOnHost[0]?.id ?? (repoWorktrees.length === 0 ? mainId : undefined)
+    mainId && mainRow?.isBare !== true ? mainId : hostWorktrees.find((wt) => !wt.isBare)?.id
   return chosenId
     ? { executionHostId: target.hostId, worktreeId: chosenId }
     : { executionHostId: target.hostId }

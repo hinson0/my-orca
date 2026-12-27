@@ -109,6 +109,7 @@ export const STRUCTURED_AGENT_SESSION_OPTIONS_READ_METHODS = [
       if (pickedAgent && !clientReadsStructuredSessionAgent(ctx, pickedAgent.agent)) {
         return {}
       }
+      // atRestCommands live on the structured host's registered agent adapters, and only chat composers query them.
       const host = await requireInstalledStructuredHost(ctx, sessionId)
       const reply =
         sessionId === undefined

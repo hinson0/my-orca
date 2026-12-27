@@ -303,19 +303,23 @@ export abstract class StructuredSessionWorkspaceScope extends OrcaRuntimeWithStr
     return worktree ? this.runtimeFileTargetForWorktree(worktree) : null
   }
 
-  /** The folder a model catalog read may inspect for project settings; null when the selected
-   *  workspace is not a native local directory or names no single workspace. */
-  async resolveStructuredAgentCatalogWorkspacePath(selector: string): Promise<string | null> {
+  private async resolveCatalogWorkspaceTarget(selector: string) {
     try {
-      const target = isFloatingWorkspaceSelector(selector)
+      return isFloatingWorkspaceSelector(selector)
         ? await this.resolveRuntimeFileTarget(selector)
         : this.structuredAgentCatalogTarget(selector)
-      return target && isNativeLocalLocation(this.structuredAgentSessionLocationForTarget(target))
-        ? target.worktree.path
-        : null
     } catch {
       return null
     }
+  }
+
+  /** The folder a model catalog read may inspect for project settings; null when the selected
+   *  workspace is not a native local directory or names no single workspace. */
+  async resolveStructuredAgentCatalogWorkspacePath(selector: string): Promise<string | null> {
+    const target = await this.resolveCatalogWorkspaceTarget(selector)
+    return target && isNativeLocalLocation(this.structuredAgentSessionLocationForTarget(target))
+      ? target.worktree.path
+      : null
   }
 
   /** Where a structured chat here would run, from the same target as its location. */
@@ -333,13 +337,7 @@ export abstract class StructuredSessionWorkspaceScope extends OrcaRuntimeWithStr
     if (!worktreeSelector) {
       return ensureThreadHomeProbeTarget()
     }
-    try {
-      const target = isFloatingWorkspaceSelector(worktreeSelector)
-        ? await this.resolveRuntimeFileTarget(worktreeSelector)
-        : this.structuredAgentCatalogTarget(worktreeSelector)
-      return target ? { location: this.structuredAgentSessionLocationForTarget(target) } : null
-    } catch {
-      return null
-    }
+    const target = await this.resolveCatalogWorkspaceTarget(worktreeSelector)
+    return target ? { location: this.structuredAgentSessionLocationForTarget(target) } : null
   }
 }

@@ -1,7 +1,9 @@
 import {
+  getRepoExecutionHostId,
   parseExecutionHostId,
   type ExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
+import { getRepoMainWorktreeId } from '../../../../../../shared/worktree/id'
 import { getExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner'
 import { runtimeEnvironmentIdForWorkspaceOwner } from '@/lib/workspace/ownership/resolve-owner'
 import { getLocalProjectExecutionRuntimeContext } from '@/runtime/hosts/preflight/local-preflight-context'
@@ -110,76 +112,110 @@ export function isNativeChatSkillDiscoveryAwaitingDirectory(
   )
 }
 
-function resolveHostGlobalSkillDiscoveryContext(
+function buildSkillDiscoveryContext(args: {
   hostId: ExecutionHostId
-): NativeChatSkillDiscoveryContext | null {
-  const parsedHost = parseExecutionHostId(hostId)
-  if (!parsedHost) {
-    return null
-  }
-  if (parsedHost.kind === 'ssh') {
+  parsedHost: ReturnType<typeof parseExecutionHostId>
+  runtimeEnvironmentId: string | null
+  cwd: string | null
+  worktreeId: string | null
+  projectRuntime?: ReturnType<typeof getLocalProjectExecutionRuntimeContext>
+}): NativeChatSkillDiscoveryContext {
+  const { hostId, parsedHost, runtimeEnvironmentId, cwd, worktreeId, projectRuntime } = args
+  if (parsedHost?.kind === 'ssh') {
     return {
-      key: JSON.stringify(['ssh', hostId, null]),
-      cwd: '',
+      key: JSON.stringify(['ssh', hostId, cwd]),
+      cwd: cwd ?? '',
       executionHostKind: 'ssh',
       runtimeTarget: { kind: 'local' },
-      discoveryTarget: {}
+      discoveryTarget: cwd && worktreeId ? { cwd, worktreeId } : {}
     }
   }
-  const runtimeTarget: RuntimeClientTarget =
-    parsedHost.kind === 'runtime'
-      ? { kind: 'environment', environmentId: parsedHost.environmentId }
-      : { kind: 'local' }
+  const runtimeTarget: RuntimeClientTarget = runtimeEnvironmentId
+    ? { kind: 'environment', environmentId: runtimeEnvironmentId }
+    : { kind: 'local' }
+  const projectRuntimeKey =
+    projectRuntime?.status === 'resolved'
+      ? projectRuntime.runtime.cacheKey
+      : projectRuntime?.repair.cacheKey
   return {
     key: JSON.stringify([
       runtimeTarget.kind,
       runtimeTarget.kind === 'environment' ? runtimeTarget.environmentId : null,
       hostId,
-      null,
-      null
+      projectRuntimeKey ?? null,
+      cwd
     ]),
-    cwd: '',
-    executionHostKind: parsedHost.kind === 'runtime' ? 'runtime' : 'local',
+    cwd: cwd ?? '',
+    executionHostKind: runtimeEnvironmentId ? 'runtime' : 'local',
     runtimeTarget,
-    discoveryTarget: {}
+    discoveryTarget:
+      cwd && worktreeId ? { cwd, worktreeId, ...(projectRuntime ? { projectRuntime } : {}) } : {}
   }
+}
+
+function resolveRepoMainDirectoryFallback(
+  state: Pick<NativeChatSkillStateInputs, 'repos'>,
+  worktreeId: string,
+  hostId: ExecutionHostId
+): string | null {
+  const repo = state.repos.find(
+    (row) =>
+      row.path &&
+      getRepoExecutionHostId(row) === hostId &&
+      getRepoMainWorktreeId({ ...row, path: row.path }) === worktreeId
+  )
+  return repo?.path ?? null
 }
 
 /** A launch panel has no tab yet: it scans the workspace the agent will start in, or global roots for Home. */
 export function resolveNativeChatSkillDiscoveryContext(
   state: NativeChatSkillStateInputs,
   terminalTabId: string,
-  launchScope?: NativeChatSkillLaunchScope | string
+  launchScope?: NativeChatSkillLaunchScope
 ): NativeChatSkillDiscoveryContext | null {
-  const normalizedScope =
-    typeof launchScope === 'string' ? { worktreeId: launchScope } : launchScope
-  const launchWorktreeId = normalizedScope?.worktreeId
-  const launchExecutionHostId = normalizedScope?.executionHostId
+  const launchWorktreeId = launchScope?.worktreeId
+  const launchExecutionHostId = launchScope?.executionHostId
   const worktreeId = launchWorktreeId ?? findNativeChatTab(state, terminalTabId)?.worktreeId ?? null
   if (!worktreeId) {
-    return launchExecutionHostId
-      ? resolveHostGlobalSkillDiscoveryContext(launchExecutionHostId)
-      : null
+    const parsedHost = launchExecutionHostId ? parseExecutionHostId(launchExecutionHostId) : null
+    if (!launchExecutionHostId || !parsedHost) {
+      return null
+    }
+    return buildSkillDiscoveryContext({
+      hostId: launchExecutionHostId,
+      parsedHost,
+      runtimeEnvironmentId: parsedHost.kind === 'runtime' ? parsedHost.environmentId : null,
+      cwd: null,
+      worktreeId: null
+    })
   }
   const hostId = launchExecutionHostId ?? getExecutionHostIdForWorktree(state, worktreeId)
+  const parsedHost = parseExecutionHostId(hostId)
   const cwd = launchWorktreeId
-    ? resolveWorkspaceDirectory(state, launchWorktreeId, hostId)
+    ? (resolveWorkspaceDirectory(state, launchWorktreeId, hostId) ??
+      resolveRepoMainDirectoryFallback(state, launchWorktreeId, hostId))
     : resolveNativeChatSkillDiscoveryCwd(state, terminalTabId)
   if (!cwd) {
-    return launchWorktreeId && launchExecutionHostId
-      ? resolveHostGlobalSkillDiscoveryContext(launchExecutionHostId)
-      : null
+    if (!launchWorktreeId || !launchExecutionHostId || !parsedHost) {
+      return null
+    }
+    return buildSkillDiscoveryContext({
+      hostId: launchExecutionHostId,
+      parsedHost,
+      runtimeEnvironmentId: parsedHost.kind === 'runtime' ? parsedHost.environmentId : null,
+      cwd: null,
+      worktreeId: null
+    })
   }
 
-  const parsedHost = parseExecutionHostId(hostId)
   if (parsedHost?.kind === 'ssh') {
-    return {
-      key: JSON.stringify(['ssh', hostId, cwd]),
+    return buildSkillDiscoveryContext({
+      hostId,
+      parsedHost,
+      runtimeEnvironmentId: null,
       cwd,
-      executionHostKind: 'ssh',
-      runtimeTarget: { kind: 'local' },
-      discoveryTarget: { cwd, worktreeId }
-    }
+      worktreeId
+    })
   }
 
   let runtimeEnvironmentId: string | null
@@ -197,30 +233,18 @@ export function resolveNativeChatSkillDiscoveryContext(
       return null
     }
   }
-  const runtimeTarget: RuntimeClientTarget = runtimeEnvironmentId
-    ? { kind: 'environment', environmentId: runtimeEnvironmentId }
-    : { kind: 'local' }
   const projectRuntime = runtimeEnvironmentId
     ? undefined
     : getLocalProjectExecutionRuntimeContext(state, worktreeId)
-  const projectRuntimeKey =
-    projectRuntime?.status === 'resolved'
-      ? projectRuntime.runtime.cacheKey
-      : projectRuntime?.repair.cacheKey
-  return {
-    key: JSON.stringify([
-      runtimeTarget.kind,
-      runtimeTarget.kind === 'environment' ? runtimeTarget.environmentId : null,
-      hostId,
-      projectRuntimeKey ?? null,
-      cwd
-    ]),
+  return buildSkillDiscoveryContext({
+    hostId,
+    parsedHost,
+    runtimeEnvironmentId,
     cwd,
-    executionHostKind: runtimeEnvironmentId ? 'runtime' : 'local',
-    runtimeTarget,
+    worktreeId,
     // Let the owning runtime resolve WSL project preferences when this client lacks them.
-    discoveryTarget: { cwd, worktreeId, ...(projectRuntime ? { projectRuntime } : {}) }
-  }
+    projectRuntime
+  })
 }
 
 function findNativeChatTab(

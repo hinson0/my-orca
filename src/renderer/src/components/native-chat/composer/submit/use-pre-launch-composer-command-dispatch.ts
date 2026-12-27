@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react'
 import type { AgentType } from '../../../../../../shared/agent-status/contracts/agent-status-types'
-import type { AgentSessionSlashCommand } from '../../../../../../shared/agent-session/agent-session-wire'
 import { dispatchStructuredAgentSessionComposerCommand } from '../../../../../../shared/agent-session/view/structured-agent-session-composer'
 import type {
   SessionOptionDescriptor,
@@ -15,12 +14,11 @@ export function usePreLaunchComposerCommandDispatch(args: {
   agent: AgentType
   optionsSurface: SessionOptionsSurface
   optionSnapshot: readonly SessionOptionDescriptor[]
-  sessionCommands?: readonly AgentSessionSlashCommand[]
 }): {
   dispatchCommand: NativeChatStructuredComposerTransport['dispatchCommand']
   optionPickerRequest: NativeChatOptionPickerRequest | null
 } {
-  const { agent, optionsSurface, optionSnapshot, sessionCommands } = args
+  const { agent, optionsSurface, optionSnapshot } = args
   const [optionPickerRequest, setOptionPickerRequest] =
     useState<NativeChatOptionPickerRequest | null>(null)
 
@@ -32,10 +30,11 @@ export function usePreLaunchComposerCommandDispatch(args: {
           agent,
           snapshot: optionSnapshot,
           invokeAction: async (id) => {
+            optionsSurface.demandModelCatalog?.()
             const hasPicker =
               id === 'model'
-                ? optionSnapshot.some((entry) => entry.category === 'model')
-                : optionSnapshot.some((entry) => entry.id === id)
+                ? optionSnapshot.some((entry) => entry.category === 'model' && entry.settable)
+                : optionSnapshot.some((entry) => entry.id === id && entry.settable)
             if (!hasPicker) {
               return false
             }
@@ -43,29 +42,25 @@ export function usePreLaunchComposerCommandDispatch(args: {
             return true
           },
           setOption: async (id, value) => {
-            const descriptor = optionSnapshot.find((entry) => entry.id === id)
-            if (!descriptor || !descriptor.settable) {
+            if (optionsSurface.admits && !optionsSurface.admits(id, value)) {
               return false
             }
+            const descriptor = optionSnapshot.find((entry) => entry.id === id)
             if (
-              descriptor.kind.type === 'select' &&
+              descriptor?.kind.type === 'select' &&
               id !== 'model' &&
               !descriptor.kind.choices.some((choice) => choice.value === value)
             ) {
               return false
             }
-            if (id === 'model' && (typeof value !== 'string' || value.trim().length === 0)) {
-              return false
-            }
             await optionsSurface.setOption(id, value)
             return true
-          },
-          sessionCommands
+          }
         },
         onSent,
         writeOptions
       ).then(localizeStructuredComposerOutcome),
-    [agent, optionSnapshot, optionsSurface, sessionCommands]
+    [agent, optionSnapshot, optionsSurface]
   )
 
   return { dispatchCommand, optionPickerRequest }
