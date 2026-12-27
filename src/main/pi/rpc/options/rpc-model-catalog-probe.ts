@@ -11,7 +11,7 @@ import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import { requireLegacyAgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { resolveCliCommand } from '../../../../shared/shell/command-resolution/node-cli-command-resolution'
 import {
-  readCachedAgentCliVersion,
+  readAgentCliVersion,
   type AgentCliVersionReader
 } from '../../../agent-launch/preflight/agent-cli-version-probe'
 import { JsonlRpcAgentConnection } from '../../../jsonl-rpc/agent-connection'
@@ -126,7 +126,7 @@ export function createPiModelCatalogProbe(deps: PiModelCatalogProbeDeps): AgentM
         assertStructuredAgentResolutionCurrent(operation)
         const release = await checkPiRpcVersion(
           { command, prefixArgs, cwd, env, operation },
-          deps.probeVersion ?? ((input) => readCachedAgentCliVersion({ ...input, timeoutMs: null }))
+          deps.probeVersion ?? ((input) => readAgentCliVersion({ ...input, timeoutMs: null }))
         )
         assertStructuredAgentResolutionCurrent(operation)
         if (release.status === 'tooOld') {

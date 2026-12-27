@@ -346,11 +346,14 @@ it('hands back a draining relayed server in 60s even when idle retention is 30 m
     throw new Error('expected shared server')
   }
   const server = conn.host
-  const handing = vi.spyOn(server.keep, 'handToDaemon')
+  const exits: string[] = []
+  vi.spyOn(server, 'exitedWith').mockImplementation(function (this: CodexSharedServer, error) {
+    exits.push(error.message)
+  })
   await conn.close()
   pool.retireAuthForHome('/home/a/.codex')
   expect(server.draining).toBe(true)
 
   await vi.advanceTimersByTimeAsync(60_000)
-  await vi.waitFor(() => expect(handing).toHaveBeenCalledTimes(1))
+  await vi.waitFor(() => expect(exits).toContain(HANDED_BACK))
 })

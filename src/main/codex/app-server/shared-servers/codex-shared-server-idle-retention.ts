@@ -1,13 +1,17 @@
 import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
 import { getSystemCodexHomePath } from '../../configuration/homes/codex-home-paths'
 import type { CodexAppServerLaunch } from '../codex-app-server-connection'
-import { codexSharedServerSpec, type CodexSharedServerOpenOptions } from './codex-shared-server-key'
+import {
+  codexSharedServerSpec,
+  type CodexSharedServerFreshStartCheck,
+  type CodexSharedServerOpenOptions
+} from './codex-shared-server-key'
 import type { CodexSharedServer } from './codex-shared-server'
 
 /** Fast idle stop for unconfigured pools, draining relayed servers, and unused prewarms. */
-export const IDLE_SERVER_STOP_MS = 60_000
+const IDLE_SERVER_STOP_MS = 60_000
 /** Cap empty-pool retention even when `nativeChatIdleStopMinutes` is set to Never (`0`). */
-export const MAX_IDLE_SERVER_STOP_MS = 30 * 60_000
+const MAX_IDLE_SERVER_STOP_MS = 30 * 60_000
 
 export type CodexSharedServerPrewarmOptions = Pick<
   CodexSharedServerOpenOptions,
@@ -26,10 +30,6 @@ export class CodexSharedServerIdleTimers {
     return this.timers.size
   }
 
-  has(server: CodexSharedServer): boolean {
-    return this.timers.has(server)
-  }
-
   schedule(
     server: CodexSharedServer,
     idleStopMs: (() => number | null) | undefined,
@@ -38,7 +38,9 @@ export class CodexSharedServerIdleTimers {
     const delayMs = resolveCodexPoolIdleDelayMs(server, idleStopMs)
     const existing = this.timers.get(server)
     if (existing) {
-      if (existing.delayMs <= delayMs) {
+      // A draining deadline must never be pushed back; all other transitions (e.g. a new warm hold
+      // extending a 60s unleased countdown back to 30m) replace the prior timer.
+      if (server.draining && existing.delayMs <= delayMs) {
         return
       }
       clearTimeout(existing.timer)
@@ -61,7 +63,7 @@ export class CodexSharedServerIdleTimers {
   }
 }
 
-export function resolveCodexPoolIdleDelayMs(
+function resolveCodexPoolIdleDelayMs(
   server: CodexSharedServer,
   idleStopMs: (() => number | null) | undefined
 ): number {
@@ -79,17 +81,6 @@ export function resolveCodexPoolIdleDelayMs(
     return IDLE_SERVER_STOP_MS
   }
   return Math.min(Math.max(IDLE_SERVER_STOP_MS, configured), MAX_IDLE_SERVER_STOP_MS)
-}
-
-type PrewarmHost = {
-  relaying(): boolean
-  sample(): void
-  liveServer(spec: CodexSharedServer['spec']): CodexSharedServer | undefined
-  startServer(spec: CodexSharedServer['spec']): CodexSharedServer
-  scheduleIdleStop(server: CodexSharedServer): void
-  onServerFreed(server: CodexSharedServer): void
-  freeUnleased(server: CodexSharedServer | null): void
-  ready(server: CodexSharedServer): Promise<void>
 }
 
 export function retireAuthMatchingCodexServers(
@@ -126,6 +117,46 @@ export function retireAuthMatchingCodexServers(
   }
 }
 
+async function selectOrStartFreshCodexServer(
+  launch: CodexAppServerLaunch,
+  spec: CodexSharedServer['spec'],
+  freshStart: CodexSharedServerFreshStartCheck | undefined,
+  liveServer: (spec: CodexSharedServer['spec']) => CodexSharedServer | undefined,
+  startServer: (spec: CodexSharedServer['spec']) => CodexSharedServer,
+  isAborted?: () => boolean
+): Promise<CodexSharedServer | null> {
+  const existing = liveServer(spec)
+  if (existing) {
+    return existing
+  }
+  if (freshStart) {
+    const refusal = await freshStart(launch, spec.launch)
+    if (isAborted?.()) {
+      return null
+    }
+    const raced = liveServer(spec)
+    if (raced) {
+      return raced
+    }
+    const refused = refusal?.()
+    if (refused) {
+      throw refused
+    }
+  }
+  return startServer(spec)
+}
+
+type PrewarmHost = {
+  relaying(): boolean
+  sample(): void
+  liveServer(spec: CodexSharedServer['spec']): CodexSharedServer | undefined
+  startServer(spec: CodexSharedServer['spec']): CodexSharedServer
+  scheduleIdleStop(server: CodexSharedServer): void
+  onServerFreed(server: CodexSharedServer): void
+  freeUnleased(server: CodexSharedServer | null): void
+  ready(server: CodexSharedServer): Promise<void>
+}
+
 export async function prewarmCodexSharedServer(
   host: PrewarmHost,
   launch: CodexAppServerLaunch,
@@ -139,7 +170,7 @@ export async function prewarmCodexSharedServer(
   const launchSpec = await codexSharedServerSpec(
     launch,
     options.skillRoots,
-    options.codexVersion ?? null,
+    options.codexVersion,
     options.launchAccount
   )
   if (options.signal?.aborted) {
@@ -148,34 +179,22 @@ export async function prewarmCodexSharedServer(
   const spec =
     keepable || !host.relaying() ? launchSpec : { ...launchSpec, key: `${launchSpec.key}:app` }
   host.sample()
-  let server = host.liveServer(spec)
-  if (!server) {
-    if (options.freshStart) {
-      const refusal = await options.freshStart(launch, spec.launch)
-      if (options.signal?.aborted) {
-        return noop
-      }
-      server = host.liveServer(spec)
-      if (!server) {
-        const refused = refusal?.()
-        if (refused) {
-          throw refused
-        }
-        server = host.startServer(spec)
-      }
-    } else {
-      server = host.startServer(spec)
-    }
-  }
-  if (options.signal?.aborted || server.exited || server.draining) {
+  const server = await selectOrStartFreshCodexServer(
+    launch,
+    spec,
+    options.freshStart,
+    (candidate) => host.liveServer(candidate),
+    (candidate) => host.startServer(candidate),
+    () => Boolean(options.signal?.aborted)
+  )
+  if (!server || options.signal?.aborted || server.exited || server.draining) {
     host.freeUnleased(server)
     return noop
   }
   const hold = Symbol('codex-prewarm')
-  const target = server
-  target.warmHolds.add(hold)
-  if (target.leases.size === 0) {
-    host.scheduleIdleStop(target)
+  server.warmHolds.add(hold)
+  if (server.leases.size === 0) {
+    host.scheduleIdleStop(server)
   }
   let released = false
   const release = (): void => {
@@ -183,15 +202,15 @@ export async function prewarmCodexSharedServer(
       return
     }
     released = true
-    if (target.warmHolds.delete(hold) && !target.exited && target.leases.size === 0) {
-      host.onServerFreed(target)
+    if (server.warmHolds.delete(hold) && !server.exited && server.leases.size === 0) {
+      host.onServerFreed(server)
     }
   }
   const onAbort = (): void => release()
   options.signal?.addEventListener('abort', onAbort, { once: true })
   try {
-    await host.ready(target)
-    if (options.signal?.aborted || target.closed) {
+    await host.ready(server)
+    if (options.signal?.aborted || server.closed) {
       release()
       return noop
     }

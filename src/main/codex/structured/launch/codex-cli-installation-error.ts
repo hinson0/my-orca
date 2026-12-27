@@ -40,7 +40,7 @@ export function withSupportedCodexCli<
   L extends ProviderProcessLaunch & { prefixArgs?: readonly string[] }
 >(
   resolveLaunch: StructuredAgentLaunchResolver<L>,
-  readVersion: AgentCliVersionReader = readCodexCliVersion
+  readVersion: AgentCliVersionReader = readCachedCodexCliVersion
 ): StructuredAgentLaunchResolver<L> {
   return async (request) => {
     const launch = await resolveLaunch(request)

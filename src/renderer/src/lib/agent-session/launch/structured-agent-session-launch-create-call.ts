@@ -22,6 +22,7 @@ import {
 import { withFrameDrawnChatTabPlacement } from '../../../store/workspace-layout/frames/frame-drawn-chat-tab-placement'
 import { publishStructuredAgentSessionCreateHydration } from './structured-agent-session-create-hydration'
 import { askHostCreateSupport } from './structured-agent-session-host-admission'
+import { takeVerifiedHostLaunchAdmission } from './structured-agent-session-verified-admission'
 import { readStructuredChatHostPermissionVerdict } from '@/runtime/native-chat/host-capabilities/structured-chat-host-permission'
 import { abandonStructuredAgentSessionLaunchIntent } from './structured-agent-session-launch-abandon'
 import {
@@ -152,10 +153,25 @@ export async function launchStructuredAgentSession(
       refuseUnsentInheritedFork(intent, priorCreateOutcomeUnknown, error)
     }
   }
-  await requireHostForkSupport(intent)
-  const supportPromise = askHostCreateSupport(intent.target, intent.params.worktree, intent.agent)
+  const preVerified = takeVerifiedHostLaunchAdmission(
+    intent.target,
+    intent.params.worktree,
+    intent.agent,
+    intent.params.resumeFrom?.providerSessionId
+  )
+  const forkSupportPromise = requireHostForkSupport(intent)
+  const supportPromise = preVerified
+    ? Promise.resolve({ kind: 'admitted' as const, seedOptions: preVerified.seedOptions })
+    : askHostCreateSupport(
+        intent.target,
+        intent.params.worktree,
+        intent.agent,
+        intent.params.resumeFrom
+          ? { providerSessionId: intent.params.resumeFrom.providerSessionId }
+          : undefined
+      )
   const permissionPromise =
-    intent.target.kind === 'local'
+    preVerified || intent.target.kind === 'local'
       ? Promise.resolve({ kind: 'allowed' as const })
       : readStructuredChatHostPermissionVerdict(intent.target, intent.agent)
   const capabilities = !intent.createPrepared
@@ -175,6 +191,7 @@ export async function launchStructuredAgentSession(
         )
       }
     : null
+  void supportPromise.catch(() => {})
   void permissionPromise.catch(() => {})
   if (capabilities) {
     void capabilities.createMessage.catch(() => {})
@@ -182,6 +199,7 @@ export async function launchStructuredAgentSession(
     void capabilities.sendSelection.catch(() => {})
     void capabilities.sendSkills.catch(() => {})
   }
+  await forkSupportPromise
   const hostSeed = evaluateHostCreateSupport(intent, await supportPromise)
   if (intent.target.kind !== 'local') {
     onHostSeed?.(hostSeed)

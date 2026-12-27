@@ -1,6 +1,7 @@
 // Which saved account a child launched on, for an agent whose saved accounts swap one login inside
 // one home, so the home alone can't tell them apart.
 
+import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { StructuredAgentSessionGoneRun } from '../host/structured-agent-session-conversation-open'
 import type { StructuredAgentSessionExternalHistoryAdvanceInput } from '../host/structured-agent-session-idle-child-history-refresh'
 import type { StructuredAgentSessionAdapterPermission } from './structured-agent-session-adapter-permission'
@@ -22,6 +23,10 @@ export type StructuredAgentSessionAdapterAccount = {
   ): Promise<((signal?: AbortSignal) => Promise<boolean>) | undefined>
   /** Drops what reconciling cached for a closed chat. */
   forgetAtRestHistory?(sessionId: string): void
+  /** Best-effort background warm-up when an empty at-rest session is registered; never starts a turn or mutates the record. */
+  prewarmAtRestSession?(record: AgentSessionRecord): void
+  /** Release any warm-up hold for an at-rest session that closed or started. */
+  releaseAtRestPrewarm?(sessionId: string): void
 }
 
 /** How a provider stops, changes the permission mode of, and names the account of its children. */

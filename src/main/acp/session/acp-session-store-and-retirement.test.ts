@@ -72,10 +72,18 @@ describe('ACP per-chat session store hooks and unpooled login retirement', () =>
     expect(prepared.commitSessionMigration).toBe(commit1)
     expect(prepared.preparedDirectLoginRevision).toBe(1)
 
-    // 2. Queued direct-login launch detects bumped directLoginRevision via atLaunch(), refreshes
-    //    both account + store, and replaces previous sessionStoreArgs without duplication.
+    // 2. Unqueued direct-login launch (`skipDirectLoginRecheck: true`) keeps the initial slot,
+    //    whereas a queued launch detects bumped `directLoginRevision` via `atLaunch()`, refreshes
+    //    both account + store, and replaces previous `sessionStoreArgs` without duplication.
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: reads only tested launch fields
     const asCurrent = prepared as unknown as Parameters<typeof currentAcpLaunchAccount>[0]
+    const unqueued = await currentAcpLaunchAccount(asCurrent, () => undefined, {
+      skipDirectLoginRecheck: true
+    })
+    expect(atLaunch).not.toHaveBeenCalled()
+    expect(unqueued.args).toEqual(['acp', '--app-data-dir', 'slot-1'])
+    expect(unqueued.commitSessionMigration).toBe(commit1)
+
     const refreshed = await currentAcpLaunchAccount(asCurrent, () => undefined)
     expect(atLaunch).toHaveBeenCalledOnce()
     expect(prepare).toHaveBeenCalledTimes(2)

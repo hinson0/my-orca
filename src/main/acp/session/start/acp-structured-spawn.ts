@@ -174,121 +174,115 @@ export async function spawnAcpStructuredConnection(input: {
         }
         let spawnedLaunch = launch
         const connection = await shared.beforeSpawn(
-          connectAcpWithSpawnAdmission(
-            relayed ? undefined : admit,
-            launch.release,
-            async (admitQueued) => {
-              const cwd = processCwd ?? (await resolveProcessCwd())
-              // The last wait before the spawn.
-              const skipDirectLoginRecheck = !windowInfo.waited && !admitQueued
-              let spawning = await currentAcpLaunchAccount(launch, closedBeforeSpawn, {
-                assertRestart,
-                skipDirectLoginRecheck
-              })
-              spawnedLaunch = spawning
-              let opened: AcpStructuredConnection
-              if (input.sharedServers && !relayed) {
-                let accountKey = sharedLaunchAccountKey(spawning)
-                const directLoginRevision = spawning.spec.launchAccount?.directLoginRevision
-                const authSignature = spawning.antigravityChatAuth
-                  ? JSON.stringify(spawning.antigravityChatAuth)
-                  : undefined
-                const sharedServerConfig =
-                  typeof spec.sharedServer === 'object' ? spec.sharedServer : undefined
-                const refresh: { current: Promise<unknown> | null } = { current: null }
-                try {
-                  opened = await input.sharedServers.open({
-                    launch: { ...processLaunch, args: spawning.args, cwd },
-                    sessionId,
-                    credentialStoreKey: acpSpawnWindowKey(accountHome),
-                    prefixArgs: spawning.prefixArgs,
-                    stripArgs: sharedServerConfig?.stripArgs,
-                    resolveArgs: sharedServerConfig?.resolveArgs,
-                    isolatedCwd: sharedServerConfig?.isolatedCwd,
-                    options: connectionOptions,
-                    version: spawning.version,
-                    accountKey,
-                    refreshAccountKey: async () => {
-                      const run = currentAcpLaunchAccount(spawning, closedBeforeSpawn, {
-                        assertRestart,
-                        force: true
-                      }).then((next) => {
-                        spawning = next
-                        spawnedLaunch = next
-                        accountKey = sharedLaunchAccountKey(next)
-                        return accountKey
-                      })
-                      refresh.current = run
-                      try {
-                        return await run
-                      } finally {
-                        if (refresh.current === run) {
-                          refresh.current = null
-                        }
-                      }
-                    },
-                    authSignature,
-                    ...(directLoginRevision
-                      ? {
-                          loginRevision: () =>
-                            accountKey === '' ? directLoginRevision() : undefined
-                        }
-                      : {}),
-                    sharedToolProvider: spec.sharedToolProcess ? spec.agent : undefined,
-                    privateTempDirectory: spec.privateTempDirectory,
-                    agent: spec.agent,
-                    dataDirectory: deps.dataDirectory,
-                    launchGate: spec.launchGate,
-                    clientInfo: connectionOptions.clientInfo,
-                    clientCapabilities: connectionOptions.clientCapabilities,
-                    signal: acquire.signal,
-                    closedBeforeSpawn,
-                    resolveCwd: spec.processCwd,
-                    logger: deps.logger,
-                    onServerSpawned: (server) =>
-                      spec.launchAccount?.spawned?.(server, {
-                        sessionId,
-                        ...(server.spec.accountKey === undefined
-                          ? {}
-                          : { key: server.spec.accountKey })
-                      })
-                  })
-                } catch (error) {
-                  // Keep the spawn window held until an aborted mid-open credential preparation settles.
-                  await refresh.current?.catch(() => undefined)
-                  await spawning.release?.().catch(() => undefined)
-                  throw error
-                }
-                if (spawning.release) {
-                  const releaseFiles = spawning.release
-                  opened.onExit(() => void releaseFiles().catch(() => undefined))
-                }
-              } else {
-                const connect =
-                  preflighted ?? (await acpLaunchConnect(deps, spawning, closedBeforeSpawn))
-                opened = shared.connecting(connect)(
-                  { ...processLaunch, args: spawning.args, cwd },
-                  connectionOptions
-                )
-              }
-              if (!spec.permissionModeConfig) {
-                input.options.applied.set('permissionMode', fullAccess ? 'full-access' : 'ask')
-              }
-              // From here, cancellation closes this connection even before exit is proven.
+          connectAcpWithSpawnAdmission(relayed ? undefined : admit, launch.release, async () => {
+            const cwd = processCwd ?? (await resolveProcessCwd())
+            // The last wait before the spawn.
+            let spawning = await currentAcpLaunchAccount(launch, closedBeforeSpawn, {
+              assertRestart,
+              skipDirectLoginRecheck: !windowInfo.waited
+            })
+            spawnedLaunch = spawning
+            let opened: AcpStructuredConnection
+            if (input.sharedServers && !relayed) {
+              let accountKey = sharedLaunchAccountKey(spawning)
+              const directLoginRevision = spawning.spec.launchAccount?.directLoginRevision
+              const authSignature = spawning.antigravityChatAuth
+                ? JSON.stringify(spawning.antigravityChatAuth)
+                : undefined
+              const sharedServerConfig =
+                typeof spec.sharedServer === 'object' ? spec.sharedServer : undefined
+              const refresh: { current: Promise<unknown> | null } = { current: null }
               try {
-                input.track(opened, spawning, handoff(), relayed?.keptAccountKey)
+                opened = await input.sharedServers.open({
+                  launch: { ...processLaunch, args: spawning.args, cwd },
+                  sessionId,
+                  credentialStoreKey: acpSpawnWindowKey(accountHome),
+                  prefixArgs: spawning.prefixArgs,
+                  stripArgs: sharedServerConfig?.stripArgs,
+                  resolveArgs: sharedServerConfig?.resolveArgs,
+                  isolatedCwd: sharedServerConfig?.isolatedCwd,
+                  options: connectionOptions,
+                  version: spawning.version,
+                  accountKey,
+                  refreshAccountKey: async () => {
+                    const run = currentAcpLaunchAccount(spawning, closedBeforeSpawn, {
+                      assertRestart,
+                      force: true
+                    }).then((next) => {
+                      spawning = next
+                      spawnedLaunch = next
+                      accountKey = sharedLaunchAccountKey(next)
+                      return accountKey
+                    })
+                    refresh.current = run
+                    try {
+                      return await run
+                    } finally {
+                      if (refresh.current === run) {
+                        refresh.current = null
+                      }
+                    }
+                  },
+                  authSignature,
+                  ...(directLoginRevision
+                    ? {
+                        loginRevision: () => (accountKey === '' ? directLoginRevision() : undefined)
+                      }
+                    : {}),
+                  sharedToolProvider: spec.sharedToolProcess ? spec.agent : undefined,
+                  privateTempDirectory: spec.privateTempDirectory,
+                  agent: spec.agent,
+                  dataDirectory: deps.dataDirectory,
+                  launchGate: spec.launchGate,
+                  clientInfo: connectionOptions.clientInfo,
+                  clientCapabilities: connectionOptions.clientCapabilities,
+                  signal: acquire.signal,
+                  closedBeforeSpawn,
+                  resolveCwd: spec.processCwd,
+                  logger: deps.logger,
+                  onServerSpawned: (server) =>
+                    spec.launchAccount?.spawned?.(server, {
+                      sessionId,
+                      ...(server.spec.accountKey === undefined
+                        ? {}
+                        : { key: server.spec.accountKey })
+                    })
+                })
               } catch (error) {
-                const closed = await opened.close().catch(() => false)
-                if (closed || opened.sharedHasLiveSiblings) {
-                  releaseWindow()
-                } else {
-                  opened.onExit(releaseWindow)
-                }
+                // Keep the spawn window held until an aborted mid-open credential preparation settles.
+                await refresh.current?.catch(() => undefined)
+                await spawning.release?.().catch(() => undefined)
                 throw error
               }
-              return opened
+              if (spawning.release) {
+                const releaseFiles = spawning.release
+                opened.onExit(() => void releaseFiles().catch(() => undefined))
+              }
+            } else {
+              const connect =
+                preflighted ?? (await acpLaunchConnect(deps, spawning, closedBeforeSpawn))
+              opened = shared.connecting(connect)(
+                { ...processLaunch, args: spawning.args, cwd },
+                connectionOptions
+              )
             }
-          )
+            if (!spec.permissionModeConfig) {
+              input.options.applied.set('permissionMode', fullAccess ? 'full-access' : 'ask')
+            }
+            // From here, cancellation closes this connection even before exit is proven.
+            try {
+              input.track(opened, spawning, handoff(), relayed?.keptAccountKey)
+            } catch (error) {
+              const closed = await opened.close().catch(() => false)
+              if (closed || opened.sharedHasLiveSiblings) {
+                releaseWindow()
+              } else {
+                opened.onExit(releaseWindow)
+              }
+              throw error
+            }
+            return opened
+          })
         )
         return {
           connection,

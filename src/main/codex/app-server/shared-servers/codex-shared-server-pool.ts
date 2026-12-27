@@ -13,12 +13,11 @@ import type {
 export type { CodexSharedServerFreshStartCheck, CodexSharedServerOpenOptions }
 import {
   CodexSharedServerIdleTimers,
-  MAX_IDLE_SERVER_STOP_MS,
   prewarmCodexSharedServer,
   retireAuthMatchingCodexServers,
   type CodexSharedServerPrewarmOptions
-} from './codex-shared-server-prewarm'
-export { MAX_IDLE_SERVER_STOP_MS, type CodexSharedServerPrewarmOptions }
+} from './codex-shared-server-idle-retention'
+export type { CodexSharedServerPrewarmOptions }
 import { CodexSharedServer } from './codex-shared-server'
 import type { CodexSharedServerProcessSweep } from './codex-shared-server-chat-workload'
 import { CodexSharedServerMemoryCeiling } from './codex-shared-server-memory-ceiling'
@@ -107,7 +106,7 @@ export class CodexSharedServerPool {
         },
         liveServer: (spec) => this.liveServer(spec),
         startServer: (spec) => this.startServer(spec),
-        cancelIdleStop: (server) => this.cancelIdleStop(server),
+        cancelIdleStop: (server) => this.idleTimers.cancel(server),
         freeUnleased: (server) => this.freeUnleased(server),
         ready: (server) => this.contained.get(server) ?? server.ready
       },
@@ -167,7 +166,7 @@ export class CodexSharedServerPool {
   private readonly cleanupHost = {
     kept: this.kept,
     freeUnleased: (server: CodexSharedServer) => this.freeUnleased(server),
-    cancelIdleStop: (server: CodexSharedServer) => this.cancelIdleStop(server)
+    cancelIdleStop: (server: CodexSharedServer) => this.idleTimers.cancel(server)
   }
 
   private freeUnleased(server: CodexSharedServer | null): void {
@@ -229,10 +228,14 @@ export class CodexSharedServerPool {
 
   private scheduleIdleStop(server: CodexSharedServer): void {
     this.idleTimers.schedule(server, this.idleStopMs, (expired) => {
-      if (expired.leases.size > 0 || providerRelayQuitting()) {
+      if (
+        expired.leases.size > 0 ||
+        (!expired.everLeased && !expired.draining && expired.warmHolds.size > 0) ||
+        providerRelayQuitting()
+      ) {
         return
       }
-      if (expired.relay) {
+      if (expired.relay && expired.everLeased) {
         void this.retireRelayed(expired)
       } else {
         this.stop(expired)
@@ -260,10 +263,6 @@ export class CodexSharedServerPool {
     this.scheduleIdleStop(server)
   }
 
-  private cancelIdleStop(server: CodexSharedServer): void {
-    this.idleTimers.cancel(server)
-  }
-
   /** Goes back to its daemon with the work Codex reports, which stops it a minute after nothing
    *  runs. Never stopped here: the read is a snapshot (a helper's start can reach Orca after its
    *  parent's idle reply), and only the daemon counts every line after it (acks are held). */
@@ -273,11 +272,6 @@ export class CodexSharedServerPool {
       server.keep.unfence()
       return
     }
-    this.handBack(server, open)
-  }
-
-  /** Its daemon idle-stops it once nothing runs; a later open of one of its chats reattaches it. */
-  private handBack(server: CodexSharedServer, open: Record<string, string[][]> | null): void {
     this.remove(server)
     void this.kept.handBack(server, open).then((handed) => {
       if (handed) {
@@ -305,7 +299,7 @@ export class CodexSharedServerPool {
   }
 
   private remove(server: CodexSharedServer): void {
-    this.cancelIdleStop(server)
+    this.idleTimers.cancel(server)
     this.kept.forget(server)
     const group = this.servers.get(server.spec.key)
     if (!group) {
@@ -322,9 +316,11 @@ export class CodexSharedServerPool {
 
 let pool: CodexSharedServerPool | null = null
 
-export function configureSharedCodexServerPool(o: { idleStopMs?: () => number | null }): void {
-  configuredPoolIdleStopMs = o.idleStopMs
-  pool?.setIdleStopMs(o.idleStopMs)
+export function configureSharedCodexServerPool(options: {
+  idleStopMs?: () => number | null
+}): void {
+  configuredPoolIdleStopMs = options.idleStopMs
+  pool?.setIdleStopMs(options.idleStopMs)
 }
 
 /** Built on the first shared open, so a host that never opts in never creates it. */
@@ -337,9 +333,7 @@ onCodexSharedRelayChats({
   holds: (chatKey, relayId) => pool?.kept.holds(chatKey, relayId) ?? true
 })
 export function pruneSharedCodexProofs(sessionIds: readonly string[]): void {
-  for (const id of sessionIds) {
-    pool?.kept.prune(id)
-  }
+  sessionIds.forEach((id) => pool?.kept.prune(id))
 }
 
 export function retireSharedCodexServersForAuth(codexHome: string, accountId?: string): void {

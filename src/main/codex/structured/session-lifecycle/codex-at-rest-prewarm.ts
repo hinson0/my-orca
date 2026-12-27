@@ -1,21 +1,160 @@
-import {
-  AGENT_CHAT_PERMISSION_MODE_OPTION_ID,
-  isAgentChatPermissionChoice
-} from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import { withoutBlockedFullAccessWords } from '../../../../shared/agent-launch/permissions/agent-full-access-args'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import { requireLegacyAgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import { mcpServerWorkspaceKeyOf } from '../../../../shared/mcp-servers/mcp-servers'
 import { isFloatingWorkspaceId } from '../../../../shared/workspace/identity/floating-workspace-worktree'
-import { codexPooledRunOf } from '../../app-server/shared-servers/codex-shared-server-kept-runs'
-import { sharedCodexServerPool } from '../../app-server/shared-servers/codex-shared-server-pool'
+import { mcpHostListFolder } from '../../../mcp-servers/mcp-host-list-folder'
+import { mcpServersWithDigestsForLaunch } from '../../../mcp-servers/mcp-host-list-launch'
+import {
+  enabledNativeChatVisualsSkill,
+  LEGACY_NATIVE_CHAT_VISUALS_DIR_ENV,
+  NATIVE_CHAT_SCRATCH_DIR_ENV,
+  withNativeChatVisualsEnv
+} from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
 import { providerRelayFrontPinned } from '../../../provider-relay/provider-relay-front-pins'
 import { providerRelayPlacedRunOf } from '../../../provider-relay/provider-relay-placed-records'
+import { resolveProviderChildEnv } from '../../../provider-process/provider-process-launch'
+import {
+  sealStructuredLaunchChildAsync,
+  STRUCTURED_CHILD_ENV_TO_DELETE
+} from '../../../runtime/agent-session/environment/structured-session-child-env'
+import type { StructuredAgentAdapterContext } from '../../../runtime/agent-session/installation/structured-agent-runtime-registration-types'
+import { getSystemCodexHomePath } from '../../configuration/homes/codex-home-paths'
+import { codexPooledRunOf } from '../../app-server/shared-servers/codex-shared-server-kept-runs'
+import { sharedCodexServerPool } from '../../app-server/shared-servers/codex-shared-server-pool'
 import { codexSystemHomeMissingCheck } from '../acquisition/codex-system-home-missing'
-import { withLaunchModel } from '../launch/codex-structured-launch-resolution'
+import { requireSupportedCodexCli } from '../launch/codex-cli-installation-error'
+import { codexOrcaHooksOffArgs } from '../launch/codex-structured-orca-hooks-off'
+import { codexStructuredLaunchArgs } from '../launch/codex-structured-launch-args'
+import { verifyCodexLaunchAccountBinding } from '../launch/codex-structured-launch-account'
+import {
+  resolveCodexStructuredInvocation,
+  withLaunchModel
+} from '../launch/codex-structured-launch-resolution'
 import { codexSkillRoots } from '../launch/codex-structured-skill-roots'
 import type {
   CodexAcquisitionRegistry,
   CodexSession,
+  CodexStructuredLaunch,
   CodexStructuredSessionAdapterDeps
 } from './codex-structured-session-state'
+
+export type CodexPrewarmLaunchResolver = (
+  record: AgentSessionRecord,
+  signal: AbortSignal
+) => Promise<CodexStructuredLaunch | null>
+
+/** Builds a pure, zero-side-effect prewarm launch resolver that skips bots and host MCP sessions. */
+export function createCodexPrewarmLaunchResolver(
+  context: Pick<StructuredAgentAdapterContext, 'deps' | 'environment'>
+): CodexPrewarmLaunchResolver {
+  const { deps, environment } = context
+  return async (record, signal) => {
+    if (
+      deps.isBotHome?.(record.location.workspaceId) === true ||
+      deps.readOnlySession?.(record.sessionId) != null
+    ) {
+      return null
+    }
+    const hostMcp = await mcpServersWithDigestsForLaunch(
+      'codex',
+      { key: mcpServerWorkspaceKeyOf(record.location.workspaceId) },
+      mcpHostListFolder()
+    ).catch(() => null)
+    if (signal.aborted || !hostMcp || hostMcp.servers.length > 0) {
+      return null
+    }
+    const cwd =
+      record.launchDirectory ?? (await deps.resolveWorkspacePath(record.location.workspaceId))
+    if (signal.aborted) {
+      return null
+    }
+    const {
+      command,
+      prefixArgs: rawPrefixArgs,
+      configuredProgram,
+      environment: baseEnv
+    } = await resolveCodexStructuredInvocation({
+      ...(deps.resolveCodexCommand ? { resolveCommand: deps.resolveCodexCommand } : {}),
+      refreshEnvironmentAfterMiss: environment.refreshAfterMissingProgram,
+      resolveWorkingDirectory: () => cwd,
+      resolveEnvironment: () => environment.resolveAgentEnvironment('codex'),
+      signal
+    })
+    if (signal.aborted || configuredProgram) {
+      return null
+    }
+    const agentEnv = baseEnv ?? (await environment.resolveAgentEnvironment('codex'))
+    const selection = await deps.prepareLaunchAccountHome?.(record, cwd)
+    const preparedAccount = selection && 'home' in selection ? selection : null
+    const selectedHome = selection && 'home' in selection ? selection.home : selection
+    const accountHome = requireLegacyAgentSessionAccountHome(selectedHome ?? record.accountHome)
+    const codexHome = accountHome.path || agentEnv.CODEX_HOME || getSystemCodexHomePath()
+    const launchAccount = verifyCodexLaunchAccountBinding(preparedAccount, codexHome)
+    const prefixArgs = withoutBlockedFullAccessWords('codex', rawPrefixArgs, configuredProgram)
+    const args = [
+      ...prefixArgs,
+      ...codexOrcaHooksOffArgs(codexHome),
+      ...codexStructuredLaunchArgs(await deps.resolveLaunchArgs('codex')),
+      'app-server'
+    ]
+    const visualsSkill = deps.nativeChatVisuals
+      ? await enabledNativeChatVisualsSkill({ isEnabled: deps.nativeChatVisuals.isEnabled })
+      : null
+    const unsealedEnv = withNativeChatVisualsEnv(
+      { ...agentEnv, ...(codexHome ? { CODEX_HOME: codexHome } : {}) },
+      null
+    )
+    const sessionEnv = deps.resolveSessionEnv ? await deps.resolveSessionEnv(record) : null
+    const sealed = await sealStructuredLaunchChildAsync({
+      agent: 'codex',
+      sessionId: record.sessionId,
+      spawnToken: 'codex-prewarm',
+      env: unsealedEnv,
+      inheritedEnvToDelete: [
+        ...STRUCTURED_CHILD_ENV_TO_DELETE,
+        NATIVE_CHAT_SCRATCH_DIR_ENV,
+        LEGACY_NATIVE_CHAT_VISUALS_DIR_ENV
+      ],
+      explicitLaunchEnv: deps.resolveAgentLaunchEnv?.('codex') ?? {},
+      sessionEnv,
+      cliRuntimeCommand: command,
+      logger: deps.logger
+    })
+    const codexVersion = await requireSupportedCodexCli(
+      {
+        program: command,
+        prefixArgs,
+        cwd,
+        env: resolveProviderChildEnv(
+          { env: sealed.env, envToDelete: sealed.envToDelete },
+          process.env
+        )
+      },
+      deps.readCodexInstallation
+    )
+    if (!codexVersion || signal.aborted) {
+      return null
+    }
+    return {
+      command,
+      prefixArgs,
+      args,
+      cwd,
+      codexHome,
+      launchAccount,
+      codexVersion,
+      resumeThreadId: null,
+      env: sealed.env,
+      envToDelete: sealed.envToDelete,
+      commandEnv: sealed.commandEnv,
+      ...(visualsSkill ? { visuals: { folder: '', skill: visualsSkill } } : {}),
+      ...(deps.nativeChatBackgroundCompaction?.() === true
+        ? { backgroundCompaction: true as const }
+        : {})
+    }
+  }
+}
 
 export class CodexAtRestPrewarmTracker {
   private readonly prewarms = new Map<string, { abort: AbortController; release?: () => void }>()
@@ -67,21 +206,9 @@ export class CodexAtRestPrewarmTracker {
     const entry: { abort: AbortController; release?: () => void } = { abort }
     this.prewarms.set(sessionId, entry)
     try {
-      const rawMode = record.options?.[AGENT_CHAT_PERMISSION_MODE_OPTION_ID]
-      const permissionMode =
-        rawMode !== undefined && isAgentChatPermissionChoice(rawMode) ? rawMode : undefined
-      const resolved = await deps.resolvePrewarmLaunch({
-        identity: {
-          sessionId,
-          workspaceId: record.location.workspaceId,
-          hostId: record.location.executionHostId,
-          agent: 'codex',
-          providerHandle: null
-        },
-        spawnToken: 'codex-prewarm',
-        ...(permissionMode ? { permissionMode } : {})
-      })
-      if (abort.signal.aborted || this.prewarms.get(sessionId) !== entry) {
+      const resolved = await deps.resolvePrewarmLaunch(record, abort.signal)
+      if (!resolved || abort.signal.aborted || this.prewarms.get(sessionId) !== entry) {
+        this.release(sessionId)
         return
       }
       const launch = withLaunchModel(resolved, record.options)
@@ -110,10 +237,9 @@ export class CodexAtRestPrewarmTracker {
               systemDefaultHomeSelected()
           })
         : undefined
-      const pool = deps.sharedServerPool?.() ?? sharedCodexServerPool()
-      const release = await pool.prewarm(launch, {
+      const release = await sharedCodexServerPool().prewarm(launch, {
         skillRoots,
-        codexVersion: launch.codexVersion ?? null,
+        codexVersion: launch.codexVersion,
         ...(freshStart ? { freshStart } : {}),
         ...(launch.launchAccount ? { launchAccount: launch.launchAccount } : {}),
         keepable: true,

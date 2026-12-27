@@ -168,3 +168,23 @@ export function acknowledgeSessionRouteRelease(
     routes.delete(sessionId)
   }
 }
+
+export function routeGenerateText(
+  registration: StructuredAgentRegistration,
+  input: Parameters<NonNullable<StructuredAgentSessionAdapter['generateText']>>[0]
+): ReturnType<NonNullable<StructuredAgentSessionAdapter['generateText']>> {
+  if (!registration.adapter.generateText) {
+    return Promise.reject(new Error(`${input.agent} cannot run an independent text task`))
+  }
+  return registration.adapter.generateText(input)
+}
+
+export function routeCopyConversation(
+  registration: StructuredAgentRegistration,
+  input: Parameters<NonNullable<StructuredAgentSessionAdapter['copyConversation']>>[0]
+): ReturnType<NonNullable<StructuredAgentSessionAdapter['copyConversation']>> {
+  if (!registration.adapter.copyConversation) {
+    return Promise.reject(new Error(`${input.identity.agent} cannot copy a conversation`))
+  }
+  return registration.adapter.copyConversation(input)
+}

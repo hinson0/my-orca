@@ -302,9 +302,8 @@ export async function acpLaunchConnect<
 export async function connectAcpWithSpawnAdmission(
   admit: (() => Promise<() => void>) | undefined,
   releaseLaunch: (() => Promise<void>) | undefined,
-  connect: (admitQueued: boolean) => Promise<AcpStructuredConnection>
+  connect: () => Promise<AcpStructuredConnection>
 ): Promise<AcpStructuredConnection> {
-  const startedAt = Date.now()
   const release = admit
     ? await admit().catch(async (error: unknown) => {
         await releaseLaunch?.().catch(() => undefined)
@@ -312,7 +311,7 @@ export async function connectAcpWithSpawnAdmission(
       })
     : undefined
   try {
-    const connection = await connect(admit !== undefined && Date.now() - startedAt >= 50)
+    const connection = await connect()
     if (release) {
       void connection.spawned.then(release, release)
     }

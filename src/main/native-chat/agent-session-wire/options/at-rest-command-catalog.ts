@@ -1,5 +1,6 @@
 import { AtRestCommandDemand } from './at-rest-command-demand'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import { AgentModelCatalogListingStoppedError } from '../../agent-model-catalog/agent-model-catalog-failures'
 import type { AgentSessionSlashCommand } from '../../../../shared/agent-session/agent-session-wire'
 import { agentSessionPinnedLaunchDirectory } from '../../../runtime/agent-session/records/agent-session-record-launch-directory'
 import type {
@@ -291,12 +292,10 @@ export class AtRestCommandCatalog implements StructuredAgentSessionAtRestCommand
             return
           }
           entry.commands = commands
-          for (const listener of this.listeners) {
-            listener()
-          }
+          this.listeners.forEach((listener) => listener())
         },
         (error: unknown) => {
-          if (!owns()) {
+          if (!owns() || error instanceof AgentModelCatalogListingStoppedError) {
             return
           }
           entry.failures += 1
@@ -317,9 +316,7 @@ export class AtRestCommandCatalog implements StructuredAgentSessionAtRestCommand
       })
   }
 
-  private now(): number {
-    return this.source.now?.() ?? Date.now()
-  }
+  private readonly now = (): number => this.source.now?.() ?? Date.now()
 
   private canRetry(entry: Entry): boolean {
     const limit = this.source.maxFailedScans

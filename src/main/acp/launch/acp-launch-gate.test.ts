@@ -10,7 +10,7 @@ import { FakeAcpChild } from '../process/testing/acp-scripted-connection.test-fi
 import { AcpStructuredSessionAdapter } from '../session/acp-structured-session-adapter'
 import type { AcpStructuredSessionAdapterDeps } from '../session/acp-structured-session-adapter-deps'
 import { agentSessionRecordFixture } from '../../native-chat/testing/agent-session-record-test-fixture'
-import { AgentModelCatalogListingStoppedError } from '../../native-chat/agent-model-catalog/agent-model-catalog-failures'
+import { AgentModelCatalogStore } from '../../native-chat/agent-model-catalog/agent-model-catalog-store'
 import { AcpLaunchGate, acpSpawnWindowKey } from './acp-launch-gate'
 import type { AcpLaunchSpec } from './acp-launch-contract'
 
@@ -556,27 +556,33 @@ describe('ACP startup window across real session, listing, and command paths', (
     }
   })
 
-  it('preempts an in-flight model listing as stopped without overlapping children and skips duplicate direct-login recheck only when unqueued', async () => {
+  it('preempts in-flight model and command listings without negative caches and refreshes queued session stores on login change', async () => {
     const dataDirectory = await mkdtemp(join(tmpdir(), 'orca-acp-preempt-'))
     const accountPath = join(dataDirectory, '.gemini')
     dirs.push(dataDirectory)
 
     const gate = new AcpLaunchGate('Antigravity')
-    let directRev = 1
-    let atLaunchCalls = 0
+    let observedDirectRev = 1
+    let pendingExternalDirectRev = 1
     const spec: AcpLaunchSpec = {
       ...testSpec(gate, accountPath),
+      account: {
+        pin: { accountHomeVariable: 'GEMINI_HOME' },
+        resolve: async () => home(accountPath),
+        prepare: async () => ({ key: '', target: '' }),
+        environment: (_h, env) => env
+      },
       prepareSessionStore: async ({ sessionId }) => ({
-        args: ['--app-data-dir', join(dataDirectory, sessionId)]
+        args: ['--app-data-dir', `${sessionId}-rev-${observedDirectRev}`]
       }),
       launchAccount: {
         atLaunch: async () => {
-          atLaunchCalls += 1
+          observedDirectRev = pendingExternalDirectRev
           return ''
         },
         current: () => '',
         target: () => '',
-        directLoginRevision: () => directRev
+        directLoginRevision: () => observedDirectRev
       }
     }
 
@@ -601,64 +607,102 @@ describe('ACP startup window across real session, listing, and command paths', (
           })
         )
         child.agent.on('session/new', () => {
-          // Hang in session/new until preempted by the real chat launch.
           listingSessionEntered.resolve()
         })
         return child
       }
     })
 
+    const spawnedArgsBySession = new Map<string, readonly string[]>()
     const chat1OpenGate = Promise.withResolvers<void>()
-    const adapter = chatAdapter(spec, dataDirectory, accountPath, (spawn, options) => {
-      if (!listingExited) {
-        chatSpawnedBeforeListingExit = true
-      }
-      const child = new FakeAcpChild(spawn, options)
-      child.agent.on('initialize', (frame) =>
-        child.agent.reply(frame, {
-          protocolVersion: ACP_PROTOCOL_VERSION,
-          agentCapabilities: {}
-        })
-      )
-      child.agent.on('session/new', (frame) => {
-        void chat1OpenGate.promise.then(() =>
+    const launchFor = async (request: { identity: { sessionId: string } }) => ({
+      spec,
+      sessionId: request.identity.sessionId,
+      dataDirectory,
+      accountHome: home(accountPath),
+      command: 'agy',
+      prefixArgs: [],
+      args: ['acp'],
+      cwd: dataDirectory,
+      env: { HOME: dataDirectory },
+      envToDelete: [],
+      fullAccess: false,
+      resume: null
+    })
+    const adapter = new AcpStructuredSessionAdapter({
+      spec,
+      dataDirectory,
+      resolveLaunch: launchFor,
+      readLaunch: (identity) => launchFor({ identity }),
+      connect: (spawn, options) => {
+        if (!listingExited) {
+          chatSpawnedBeforeListingExit = true
+        }
+        const slotArg = spawn.args.at(-1) ?? ''
+        const chatId = slotArg.split('-rev-')[0] ?? ''
+        spawnedArgsBySession.set(chatId, spawn.args)
+        const child = new FakeAcpChild(spawn, options)
+        child.agent.on('initialize', (frame) =>
           child.agent.reply(frame, {
-            sessionId: `agy-${spawn.args.at(-1)}`,
-            models: {
-              currentModelId: 'gemini-3-pro',
-              availableModels: [{ modelId: 'gemini-3-pro', name: 'Gemini 3 Pro' }]
-            }
+            protocolVersion: ACP_PROTOCOL_VERSION,
+            agentCapabilities: {}
           })
         )
-      })
-      child.agent.on('session/set_config_option', (frame) =>
-        child.agent.reply(frame, {
-          configOptions: [
-            {
-              id: 'mode',
-              name: 'Mode',
-              type: 'select',
-              category: 'mode',
-              currentValue: 'default',
-              options: []
-            }
-          ]
+        child.agent.on('session/new', (frame) => {
+          void chat1OpenGate.promise.then(() =>
+            child.agent.reply(frame, {
+              sessionId: `agy-${slotArg}`,
+              models: {
+                currentModelId: 'gemini-3-pro',
+                availableModels: [{ modelId: 'gemini-3-pro', name: 'Gemini 3 Pro' }]
+              }
+            })
+          )
         })
-      )
-      return child
+        child.agent.on('session/set_config_option', (frame) =>
+          child.agent.reply(frame, {
+            configOptions: [
+              {
+                id: 'mode',
+                name: 'Mode',
+                type: 'select',
+                category: 'mode',
+                currentValue: 'default',
+                options: []
+              }
+            ]
+          })
+        )
+        return child
+      },
+      readProcessStartTime: async () => 1
     })
 
-    // 1. Listing holds the account window in a slow session/new; chat-1 preempts it immediately.
-    const listingPromise = probe(home(accountPath))
+    // 1. Model catalog listing via AgentModelCatalogStore is preempted with zero negative failure cached.
+    const catalogStore = new AgentModelCatalogStore()
+    const fingerprint = 'antigravity:direct-home'
+    const refreshPromise = catalogStore.refresh(
+      fingerprint,
+      'antigravity',
+      (selectedModels, owner, publish) =>
+        probe(home(accountPath), {
+          selectedModels,
+          signal: owner.signal,
+          operation: owner,
+          publish
+        })
+    )
     await listingSessionEntered.promise
 
     const chat1AcquirePromise = acquireChat(adapter, 'chat-1')
-    await expect(listingPromise).rejects.toBeInstanceOf(AgentModelCatalogListingStoppedError)
+    expect(await refreshPromise).toBeNull()
+    expect(catalogStore.hasActiveFailure(fingerprint)).toBe(false)
+    expect(catalogStore.failure(fingerprint)).toBeNull()
+
     const chat1 = await chat1AcquirePromise
     expect(listingExited).toBe(true)
     expect(chatSpawnedBeforeListingExit).toBe(false)
-    // chat-1 had to wait for the preempted listing child to exit, so it re-verified atLaunch().
-    expect(atLaunchCalls).toBe(2)
+    expect(spawnedArgsBySession.get('chat-1')).toEqual(['acp', '--app-data-dir', 'chat-1-rev-1'])
 
     chat1OpenGate.resolve()
     await adapter.open({
@@ -669,33 +713,66 @@ describe('ACP startup window across real session, listing, and command paths', (
       permissionMode: () => null
     })
 
-    // 2. Unqueued chat-2 acquires immediately and reuses the initial atLaunch() snapshot once.
-    atLaunchCalls = 0
-    const chat2 = await acquireChat(adapter, 'chat-2')
-    expect(atLaunchCalls).toBe(1)
+    // 2. On-demand `/` command discovery holding the spawn window is also preempted without retryableFailure cooldown.
+    const cmdEntered = Promise.withResolvers<void>()
+    const rig = await commandDiscoveryRig(
+      (child) => {
+        child.agent.on('initialize', (frame) =>
+          child.agent.reply(frame, {
+            protocolVersion: ACP_PROTOCOL_VERSION,
+            agentCapabilities: { sessionCapabilities: { delete: {} } }
+          })
+        )
+        child.agent.on('session/new', () => {
+          cmdEntered.resolve()
+        })
+      },
+      {
+        resolveEnvironment: async () => ({ PATH: '/bin', HOME: dataDirectory }),
+        resolveCommand: () => '/usr/local/bin/agy',
+        probeVersion: async () => ({ version: '1.6.4' })
+      },
+      spec
+    )
+    try {
+      const cmdRecord = agentSessionRecordFixture({
+        sessionId: 'chat-cmd-preempt',
+        provider: 'antigravity',
+        accountHome: home(accountPath),
+        location: { workspaceId: 'workspace-1', workspaceKind: 'folder' }
+      })
+      const scanPromise = rig.catalog.settled(cmdRecord, 5_000, true)
+      await cmdEntered.promise
 
-    // 3. Queued chat-3 behind chat-2's un-opened window still re-runs atLaunch() before spawn.
-    const chat3Promise = acquireChat(adapter, 'chat-3')
-    await flush()
-    directRev = 2
-    await adapter.open({
-      sessionId: 'chat-2',
-      fence: 1,
-      acquisitionGeneration: chat2.acquisitionGeneration,
-      signal: new AbortController().signal,
-      permissionMode: () => null
-    })
-    const chat3 = await chat3Promise
-    // chat-3 ran 1 initial atLaunch() + 1 post-queue recheck inside currentAcpLaunchAccount.
-    expect(atLaunchCalls).toBe(3)
-    await adapter.open({
-      sessionId: 'chat-3',
-      fence: 1,
-      acquisitionGeneration: chat3.acquisitionGeneration,
-      signal: new AbortController().signal,
-      permissionMode: () => null
-    })
+      const chat2 = await acquireChat(adapter, 'chat-2')
+      await scanPromise
+      expect(rig.catalog.snapshot(cmdRecord).retryableFailure).toBe(false)
 
-    await adapter.closeAll()
+      // 3. While chat-2 still holds the window before open(), chat-3 queues and external login switches to rev 2;
+      //    chat-3 re-runs atLaunch() after waiting and refreshes its session-store slot to rev-2.
+      const chat3Promise = acquireChat(adapter, 'chat-3')
+      await flush()
+      pendingExternalDirectRev = 2
+      await adapter.open({
+        sessionId: 'chat-2',
+        fence: 1,
+        acquisitionGeneration: chat2.acquisitionGeneration,
+        signal: new AbortController().signal,
+        permissionMode: () => null
+      })
+      const chat3 = await chat3Promise
+      expect(spawnedArgsBySession.get('chat-2')).toEqual(['acp', '--app-data-dir', 'chat-2-rev-1'])
+      expect(spawnedArgsBySession.get('chat-3')).toEqual(['acp', '--app-data-dir', 'chat-3-rev-2'])
+      await adapter.open({
+        sessionId: 'chat-3',
+        fence: 1,
+        acquisitionGeneration: chat3.acquisitionGeneration,
+        signal: new AbortController().signal,
+        permissionMode: () => null
+      })
+    } finally {
+      await rig.dispose().catch(() => undefined)
+      await adapter.closeAll()
+    }
   })
 })

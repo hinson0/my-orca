@@ -75,22 +75,6 @@ export function createNativeChatVisualsDelivery(
   }
 }
 
-/** Resolves the identical visuals launch shape without creating the per-chat scratch directory on disk. */
-export function createDryRunNativeChatVisualsDelivery(
-  deps: NativeChatVisualsSwitch & { stateDirectory: string }
-): PrepareNativeChatVisuals {
-  return async (sessionId) => {
-    try {
-      const skill = await enabledNativeChatVisualsSkill(deps)
-      return skill
-        ? { folder: nativeChatScratchFolderFor(deps.stateDirectory, sessionId), skill }
-        : null
-    } catch {
-      return null
-    }
-  }
-}
-
 /** Remove inherited folder values when visuals are unavailable to prevent cross-chat writes. */
 export function withNativeChatVisualsEnv(
   env: Record<string, string>,

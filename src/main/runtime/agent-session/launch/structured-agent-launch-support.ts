@@ -48,6 +48,23 @@ export type LaunchEnvironmentSettings = Pick<
   Partial<Pick<GlobalSettings, 'agentCmdOverrides' | 'antigravityChatAuth'>> &
   AgentLaunchProfileSettings
 
+/** Canonical fingerprint of the settings slice that `observeStructuredAgentLaunch` and create-support read. */
+export function structuredAgentLaunchSettingsFingerprint(
+  agent: string,
+  settings: LaunchEnvironmentSettings
+): string {
+  return JSON.stringify([
+    settings.agentCmdOverrides?.[agent] ?? null,
+    settings.agentDefaultEnv?.[agent] ?? null,
+    settings.nativeChatInheritShellEnvironment ?? null,
+    settings.nativeChatShellEnvironmentVariables ?? null,
+    settings.antigravityChatAuth ?? null,
+    settings.httpProxyUrl ?? null,
+    settings.httpProxyBypassRules ?? null,
+    structuredAgentSettingsEnv(agent, settings)
+  ])
+}
+
 /** What the check reads from the runtime asking it. */
 type LaunchSettingsRuntime = { requireStore(): { getSettings(): LaunchEnvironmentSettings } }
 

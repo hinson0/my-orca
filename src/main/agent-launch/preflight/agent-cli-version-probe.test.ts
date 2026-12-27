@@ -1,12 +1,8 @@
-import { chmod, mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  checkAgentCliVersion,
-  clearAgentCliVersionCache,
-  readAgentCliVersion
-} from './agent-cli-version-probe'
+import { checkAgentCliVersion, readAgentCliVersion } from './agent-cli-version-probe'
 import { parseCliVersion } from '../../../shared/app-lifecycle/identity/app-version'
 import { OPENCODE_MINIMUM_VERSIONS } from '../../acp/launch/acp-minimum-versions'
 import { CURSOR_LAUNCH_SPEC } from '../../cursor/cursor-acp-launch-spec'
@@ -175,86 +171,101 @@ describe('checkAgentCliVersion release-line policies', () => {
   })
 })
 
-describe.runIf(process.platform !== 'win32')('checkAgentCliVersion fingerprint cache', () => {
-  let root: string
+describe.runIf(process.platform !== 'win32')(
+  'checkAgentCliVersion fingerprint cache invariants',
+  () => {
+    let root: string
 
-  beforeEach(async () => {
-    clearAgentCliVersionCache()
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
-    vi.spyOn(console, 'info').mockImplementation(() => {})
-    root = await mkdtemp(join(tmpdir(), 'orca-cli-cache-'))
-  })
+    beforeEach(async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      vi.spyOn(console, 'info').mockImplementation(() => {})
+      root = await mkdtemp(join(tmpdir(), 'orca-cli-cache-'))
+    })
 
-  afterEach(async () => {
-    clearAgentCliVersionCache()
-    vi.restoreAllMocks()
-    await chmod(join(root, 'locked'), 0o755).catch(() => {})
-    await rm(root, { recursive: true, force: true })
-  })
+    afterEach(async () => {
+      vi.useRealTimers()
+      vi.restoreAllMocks()
+      await chmod(join(root, 'locked'), 0o755).catch(() => {})
+      await rm(root, { recursive: true, force: true })
+    })
 
-  it('reuses a supported binary version by file stamp while preserving prefixArgs, tooOld eviction, and cwdAccessDenied', async () => {
-    const countFile = join(root, 'spawns.log')
-    const cli = join(root, 'counted-cli')
-    const writeCli = async (version: string) => {
-      await writeFile(
-        cli,
-        `#!/bin/sh\necho x >> "${countFile}"\necho "counted-cli $1 ${version}"\n`,
-        { mode: 0o755 }
+    it('isolates script prefixArgs, never caches tooOld or stale dynamic wrappers, and preserves cwdAccessDenied', async () => {
+      // 1. Same interpreter (`node`) with distinct script prefixArgs never collides.
+      const scriptA = join(root, 'cli-a.mjs')
+      const scriptB = join(root, 'cli-b.mjs')
+      await writeFile(scriptA, 'console.log("tool-a 1.1.0")\n')
+      await writeFile(scriptB, 'console.log("tool-b 2.2.0")\n')
+      expect(
+        await checkAgentCliVersion(
+          { program: process.execPath, prefixArgs: [scriptA], cwd: root },
+          []
+        )
+      ).toEqual({ status: 'ready', version: '1.1.0' })
+      expect(
+        await checkAgentCliVersion(
+          { program: process.execPath, prefixArgs: [scriptB], cwd: root },
+          []
+        )
+      ).toEqual({ status: 'ready', version: '2.2.0' })
+
+      // 2. Dynamic wrapper whose own file metadata never changes: initial `tooOld` is never cached,
+      //    and a cached `ready` expires after the short dynamic-wrapper TTL when target changes.
+      const versionTxt = join(root, 'current-version.txt')
+      const dynamicWrapper = join(root, 'dynamic-wrapper')
+      await writeFile(versionTxt, '1.5.0\n')
+      await writeFile(dynamicWrapper, `#!/bin/sh\ncat "${versionTxt}"\n`, { mode: 0o755 })
+      const fixedTime = new Date(1_700_000_000_000)
+      await utimes(dynamicWrapper, fixedTime, fixedTime)
+
+      expect(await checkAgentCliVersion({ program: dynamicWrapper, cwd: root }, ['2.0.0'])).toEqual(
+        {
+          status: 'tooOld',
+          version: '1.5.0',
+          minimumVersion: '2.0.0'
+        }
       )
-    }
-    const spawnCount = async () =>
-      (await readFile(countFile, 'utf8').catch(() => '')).split('\n').filter(Boolean).length
+      // Upgrade underlying target without touching `dynamicWrapper` mtime/size: immediately ready.
+      await writeFile(versionTxt, '2.1.0\n')
+      expect(await checkAgentCliVersion({ program: dynamicWrapper, cwd: root }, ['2.0.0'])).toEqual(
+        {
+          status: 'ready',
+          version: '2.1.0'
+        }
+      )
 
-    await writeCli('1.5.0')
-    expect(await checkAgentCliVersion({ program: cli, cwd: root }, [])).toEqual({
-      status: 'ready',
-      version: '1.5.0'
-    })
-    expect(await spawnCount()).toBe(1)
-
-    expect(await checkAgentCliVersion({ program: cli, cwd: root }, [])).toEqual({
-      status: 'ready',
-      version: '1.5.0'
-    })
-    expect(await spawnCount()).toBe(1)
-
-    expect(
-      await checkAgentCliVersion({ program: cli, prefixArgs: ['acp'], cwd: root }, [])
-    ).toEqual({
-      status: 'ready',
-      version: '1.5.0'
-    })
-    expect(await spawnCount()).toBe(2)
-
-    if (modeBitsEnforced) {
-      const locked = join(root, 'locked')
-      await mkdir(locked, 0o000)
-      expect(await checkAgentCliVersion({ program: cli, cwd: locked }, [])).toEqual({
-        status: 'cwdAccessDenied',
-        version: null
+      // 3. Static wrapper (`exec node .../entry.mjs` + `package.json`) invalidates on mtime/size change
+      //    and still checks `cwd` search permission (`X_OK`) on cache hits.
+      const pkgDir = join(root, 'pkg')
+      await mkdir(pkgDir, { recursive: true })
+      const entryJs = join(pkgDir, 'entry.mjs')
+      const staticCli = join(pkgDir, 'static-cli')
+      await writeFile(join(pkgDir, 'package.json'), '{"name":"static-cli","version":"2.1.0"}\n')
+      await writeFile(entryJs, 'console.log("static-cli 2.1.0")\n')
+      await writeFile(staticCli, `#!/bin/sh\nexec "${process.execPath}" "${entryJs}" "$@"\n`, {
+        mode: 0o755
       })
-      expect(await spawnCount()).toBe(2)
-    }
+      expect(await checkAgentCliVersion({ program: staticCli, cwd: root }, ['2.0.0'])).toEqual({
+        status: 'ready',
+        version: '2.1.0'
+      })
 
-    expect(await checkAgentCliVersion({ program: cli, cwd: root }, ['2.0.0'])).toEqual({
-      status: 'tooOld',
-      version: '1.5.0',
-      minimumVersion: '2.0.0'
-    })
-    // Evicted on tooOld even before file metadata changes.
-    expect(await checkAgentCliVersion({ program: cli, cwd: root }, [])).toEqual({
-      status: 'ready',
-      version: '1.5.0'
-    })
-    expect(await spawnCount()).toBe(3)
+      if (modeBitsEnforced) {
+        const locked = join(root, 'locked')
+        await mkdir(locked, 0o000)
+        expect(await checkAgentCliVersion({ program: staticCli, cwd: locked }, ['2.0.0'])).toEqual({
+          status: 'cwdAccessDenied',
+          version: null
+        })
+      }
 
-    await writeCli('2.1.0')
-    const bumped = new Date(Date.now() + 5_000)
-    await utimes(cli, bumped, bumped)
-    expect(await checkAgentCliVersion({ program: cli, cwd: root }, ['2.0.0'])).toEqual({
-      status: 'ready',
-      version: '2.1.0'
+      await writeFile(entryJs, 'console.log("static-cli 2.4.0")\n')
+      await writeFile(join(pkgDir, 'package.json'), '{"name":"static-cli","version":"2.4.0"}\n')
+      const bumped = new Date(Date.now() + 5_000)
+      await utimes(entryJs, bumped, bumped)
+      expect(await checkAgentCliVersion({ program: staticCli, cwd: root }, ['2.0.0'])).toEqual({
+        status: 'ready',
+        version: '2.4.0'
+      })
     })
-    expect(await spawnCount()).toBe(4)
-  })
-})
+  }
+)

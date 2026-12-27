@@ -327,7 +327,10 @@ export type StructuredAgentSessionAdapter = AdapterControls & {
     options: Readonly<Record<string, string>>
   ): StructuredAgentSessionOptionProjection | undefined
   /** Memory projection only; optional native observations belong to provider activity. */
-  readOptions?(i: { sessionId: string; fence: number }): Promise<StructuredAgentSessionLiveOptions>
+  readOptions?(input: {
+    sessionId: string
+    fence: number
+  }): Promise<StructuredAgentSessionLiveOptions>
   /** A fresh independent text task; never acquires or writes a turn in the chat. */
   generateText?(input: {
     agent: string
@@ -367,10 +370,6 @@ export type StructuredAgentSessionAdapter = AdapterControls & {
   promptSuggestionInterestChanged?(sessionId: string, wanted: boolean): void
   /** A person's client is starting the session's agent and may subscribe only after it has launched. */
   promptSuggestionReaderExpected?(sessionId: string): void
-  /** Best-effort background warm-up when an empty at-rest session is registered; never starts a turn or mutates the record. */
-  prewarmAtRestSession?(record: AgentSessionRecord): void
-  /** Release any warm-up hold for an at-rest session that closed or started. */
-  releaseAtRestPrewarm?(sessionId: string): void
   /** Prepare an open provider session for chat deletion before closing it (e.g. interrupt/unsubscribe subtree). */
   prepareChatDelete?(sessionId: string, rootThreadIds?: readonly string[]): Promise<void>
   /** True proves child exit; root/processless verdicts throw only after finalization (stopAgentSessionProviderRoot). */

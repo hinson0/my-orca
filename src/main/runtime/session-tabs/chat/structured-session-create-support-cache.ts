@@ -1,7 +1,10 @@
 import { BoundedMap } from '../../../../shared/collections/bounded-map'
 import type { AgentSessionExecutionLocation } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { StructuredAgentId } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
-import type { LaunchEnvironmentSettings } from '../../agent-session/launch/structured-agent-launch-support'
+import {
+  structuredAgentLaunchSettingsFingerprint,
+  type LaunchEnvironmentSettings
+} from '../../agent-session/launch/structured-agent-launch-support'
 import { onAgentCliUpdateFinished } from '../../../agent-cli-update/agent-cli-update-events'
 import { onAgentsRefreshedOnHost } from '../../../preflight/agents-refreshed-on-host'
 import { hostShellEnvironmentRevision } from '../../agent-session/environment/structured-agent-shell-environment'
@@ -47,7 +50,6 @@ export class StructuredCreateSupportCache {
     bindInvalidation()
     let cacheKey: string | null = null
     try {
-      const settings = input.readSettings()
       const { agent, options } = input
       cacheKey = JSON.stringify([
         createSupportCacheEpoch,
@@ -58,13 +60,7 @@ export class StructuredCreateSupportCache {
         Boolean(options?.requireInstalledChatProgram),
         Boolean(options?.requireChatToolIdentity),
         Boolean(options?.resumesConversation),
-        settings.agentCmdOverrides?.[agent] ?? null,
-        settings.agentDefaultEnv?.[agent] ?? null,
-        settings.nativeChatInheritShellEnvironment ?? null,
-        settings.nativeChatShellEnvironmentVariables ?? null,
-        settings.antigravityChatAuth ?? null,
-        settings.httpProxyUrl ?? null,
-        settings.httpProxyBypassRules ?? null
+        structuredAgentLaunchSettingsFingerprint(agent, input.readSettings())
       ])
     } catch {
       cacheKey = null

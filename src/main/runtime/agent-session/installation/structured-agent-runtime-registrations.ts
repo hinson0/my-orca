@@ -1,5 +1,6 @@
 import { registerAcpRelayAgent } from '../../../acp/process/acp-relay-work-markers'
 import { freshCatalogListsModel } from '../model-catalog/fresh-model-listing'
+import { withSupportedCodexCli } from '../../../codex/structured/launch/codex-cli-installation-error'
 import { codexStructuredLaunchPart } from '../../../codex/structured/launch/codex-structured-launch-resolution'
 import { claudeStructuredLaunchPart } from '../../../claude/structured/launch/claude-structured-launch-resolution'
 import { withClaudeWorkspaceTrust } from '../../../claude/structured/launch/claude-structured-workspace-trust'
@@ -7,7 +8,9 @@ import { withCursorAcpWorkspaceTrust } from '../../../cursor/cursor-acp-workspac
 import { claudeNamingInvocation } from '../../../claude/conversation-naming/claude-naming-invocation'
 import { createClaudeCommandCatalogProbe } from '../../../claude/command-catalog/claude-command-catalog-probe'
 import { CodexStructuredSessionAdapter } from '../../../codex/structured/session-lifecycle/codex-structured-session-adapter'
+import { createCodexPrewarmLaunchResolver } from '../../../codex/structured/session-lifecycle/codex-at-rest-prewarm'
 import { createCodexAtRestSkillCatalog } from '../../../codex/structured/catalog/codex-at-rest-skills-probe'
+import { CODEX_STRUCTURED_AGENT } from '../../../codex/structured/launch/codex-structured-agent-definition'
 import { CLAUDE_STRUCTURED_AGENT } from '../../../claude/structured/claude-structured-agent-definition'
 import { agentModelCatalogStore } from '../../../native-chat/agent-model-catalog/agent-model-catalog-store'
 import { agentSessionAttachmentStoreRoot } from '../../../native-chat/agent-session-attachments/agent-session-attachment-references'
@@ -39,7 +42,6 @@ import {
   composeStructuredLaunchRead,
   structuredAgentLaunchSources
 } from '../launch/structured-agent-launch-composition'
-import { createCodexLaunchResolvers } from '../launch/structured-agent-prewarm-launch'
 import {
   STRUCTURED_AGENT_RUNTIME_CATALOG,
   type StructuredAgentRuntimeCatalogEntry
@@ -50,8 +52,9 @@ import type {
   StructuredAgentRuntimeRegistration
 } from './structured-agent-runtime-registration-types'
 
-function savedProviderTurns(context: StructuredAgentAdapterContext): SavedProviderTurnReads {
-  const { readers } = context.journalDatabase
+function savedProviderTurns({
+  journalDatabase: { readers }
+}: StructuredAgentAdapterContext): SavedProviderTurnReads {
   return {
     hasProviderTurn: (sessionId, nativeId, sinceFence) =>
       journalSqlReads(readers, sessionId).hasProviderTurn(nativeId, sinceFence),
@@ -60,11 +63,8 @@ function savedProviderTurns(context: StructuredAgentAdapterContext): SavedProvid
   }
 }
 
-function optionalBackgroundCompaction(backgroundCompaction?: () => boolean): {
-  backgroundCompaction?: () => boolean
-} {
-  return backgroundCompaction ? { backgroundCompaction } : {}
-}
+const optionalBackgroundCompaction = (backgroundCompaction?: () => boolean) =>
+  backgroundCompaction ? { backgroundCompaction } : {}
 
 function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredAgentRuntimeAdapter {
   const { deps, followUps, host } = context
@@ -95,7 +95,15 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
         : {}),
       skillRoots: codexAtRestSkillRoots(deps)
     }),
-    ...createCodexLaunchResolvers(context, codexPart),
+    resolveLaunch: withSupportedCodexCli(
+      composeStructuredLaunch(
+        CODEX_STRUCTURED_AGENT,
+        structuredAgentLaunchSources(context),
+        codexPart
+      ),
+      deps.readCodexInstallation
+    ),
+    resolvePrewarmLaunch: createCodexPrewarmLaunchResolver(context),
     ...(deps.openCodexConnection ? { openConnection: deps.openCodexConnection } : {}),
     ...(deps.sharedCodexServers ? { sharedServers: deps.sharedCodexServers } : {}),
     ...optionalBackgroundCompaction(deps.nativeChatBackgroundCompaction),

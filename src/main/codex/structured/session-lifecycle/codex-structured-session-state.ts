@@ -32,7 +32,7 @@ import type { StructuredAgentSessionLifecycleEvent } from '../../../native-chat/
 import type { CodexStructuredPermissionPolicy } from '../../../../shared/agent-launch/permissions/codex-permission-policy'
 import type { StructuredLaunchRequest } from '../../../runtime/agent-session/launch/structured-agent-launch-composition'
 import type { AgentModelCatalogStore } from '../../../native-chat/agent-model-catalog/agent-model-catalog-store'
-import type { CodexSharedServerPool } from '../../app-server/shared-servers/codex-shared-server-pool'
+import type { CodexPrewarmLaunchResolver } from './codex-at-rest-prewarm'
 import type { CodexSessionCatalogAccess } from '../catalog/codex-session-catalog-access'
 import type { StructuredAgentSessionProviderOpen } from '../../../native-chat/agent-session-wire/startup/structured-agent-session-provider-open-contract'
 import type { NativeChatVisualsLaunch } from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
@@ -156,8 +156,7 @@ export type CodexStructuredSessionAdapterDeps = {
   /** The host's Background compaction setting; changes retire an idle thread before the next turn. */
   backgroundCompaction?: () => boolean
   /** Side-effect-free launch resolution for prewarming the shared app-server on empty new tabs. */
-  resolvePrewarmLaunch?: CodexStructuredSessionAdapterDeps['resolveLaunch']
-  sharedServerPool?: () => Pick<CodexSharedServerPool, 'prewarm'>
+  resolvePrewarmLaunch?: CodexPrewarmLaunchResolver
 }
 
 export type CodexSession = Pick<CodexBotLaunchOptions, 'readOnly' | 'ephemeral'> & {
@@ -347,9 +346,7 @@ export class CodexAcquisitionRegistry {
   }
 
   close(): void {
-    for (const attempt of this.attempts.values()) {
-      attempt.historyCatchUp?.abort()
-    }
+    this.attempts.forEach((attempt) => attempt.historyCatchUp?.abort())
     this.closing = true
     this.endings.clear()
   }
