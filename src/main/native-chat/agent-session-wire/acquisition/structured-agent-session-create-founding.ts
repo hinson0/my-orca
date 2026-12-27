@@ -23,27 +23,19 @@ import type {
   AgentSessionAttachResult,
   AgentSessionMutationResult
 } from '../../../../shared/agent-session/agent-session-wire'
-
 import type { StructuredAgentSessionCaller } from '../host/structured-agent-session-host-types'
-
 import { journalOpenRefusalError } from '../../agent-session-journal/replay/journal-open-failure'
-
 import type { StructuredAgentSessionAttachContext } from './structured-agent-session-attach-context'
-
 import { reserveRequestFor, type AgentSessionAttachParams } from './structured-agent-session-attach'
-
 import { openStructuredAgentSessionConversationJournal } from '../host/structured-agent-session-conversation-open'
-
 import {
   prepareCreateTranscript,
   importAdoptedTranscript
 } from './structured-agent-session-adopted-import'
-
 import {
   pinnedAgentSessionLaunchArgs,
   pinnedAgentSessionLaunchEnv
 } from './structured-agent-session-launch-env'
-
 import {
   adapterSupportsCreateIfDeclared,
   hostCanStartRecord
@@ -163,7 +155,7 @@ export async function foundConversation(
     return {
       ok: false,
       refusal: isAgentSessionCreateAdmissionRefusal(refusal)
-        ? { ...refusal, createAttemptRefusedBeforeCommit: true }
+        ? { ...refusal, createAttemptRefusedBeforeCommit: true as const }
         : refusal
     }
   }
@@ -280,38 +272,37 @@ export async function foundConversation(
         error
       })
       await register()
+      const msg = 'The chat may have been created, but its tab could not be confirmed.'
       return {
         ok: false,
-        refusal: refuse(
-          'agent_session_operation_unknown',
-          { reason: 'tabUnconfirmed' },
-          'The chat may have been created, but its tab could not be confirmed.'
-        )
+        refusal: refuse('agent_session_operation_unknown', { reason: 'tabUnconfirmed' }, msg)
       }
     }
     await register()
+    const created =
+      !replayed && !options.firstMessage && !params.adopt && !params.fork
+        ? store.getRecord(sessionId)
+        : null
+    if (created) {
+      deps.adapter.prewarmAtRestSession?.(created)
+    }
     context.publishStatus(sessionId)
     const tabId = store.getSessionTabId(sessionId)
     const [cursor, firstMessage] = await Promise.all([
       session.journal.reads.cursor(),
       options.firstMessage && session.journal.reads.submission(options.firstMessage.clientMessageId)
     ])
-    const result = {
-      ok: true as const,
-      replayed,
+    const page = await readForkHydration(session.journal, fence, store, sessionId)
+    const value = {
+      sessionId,
       fence,
-      cursor,
-      value: {
-        sessionId,
-        fence,
-        page: await readForkHydration(session.journal, fence, store, sessionId),
-        unconfirmedClientMessageIds: [],
-        ...(firstMessage ? { firstMessage } : {}),
-        ...(tabId ? { tabId } : {})
-      }
+      page,
+      unconfirmedClientMessageIds: [],
+      ...(firstMessage ? { firstMessage } : {}),
+      ...(tabId ? { tabId } : {})
     }
     context.wakeDelivery?.(sessionId)
-    return result
+    return { ok: true as const, replayed, fence, cursor, value }
   } finally {
     await params.fork?.prepared.close()
     if (!committed && installation) {

@@ -26,6 +26,7 @@ import { resolveStructuredWorkerIdentityForRoot } from '../../orchestration/term
 import { structuredAgentSettingGates } from '../launch/structured-agent-setting-gates'
 import { structuredChatWorkspaceTrustDecision } from '../../../agent-launch/trust/agent-workspace-trust-spawn'
 import { claudeCliFlagSupport } from '../../../claude/cli-capabilities/claude-cli-flag-support'
+import { configureSharedCodexServerPool } from '../../../codex/app-server/shared-servers/codex-shared-server-pool'
 import { nativeChatIdleStopMs } from '../../../../shared/native-chat/settings/native-chat-idle-stop'
 import type { prWatchWorkspaceSources } from '../lifecycle/pr-watch-workspace-sources'
 import { workerDockFailureSink } from '../../orchestration/dock/worker-dock-provider-failures'
@@ -145,6 +146,9 @@ export async function ensureRuntimeStructuredAgentSessionHost(
         logger
       )
     )
+    configureSharedCodexServerPool({
+      idleStopMs: () => nativeChatIdleStopMs(context.requireStore().getSettings())
+    })
     return {
       legacySessionTabIds: context.legacySessionTabIds,
       teammateHomeBots: context.teammateHomeBots,

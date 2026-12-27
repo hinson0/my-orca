@@ -10,6 +10,7 @@ import { FakeAcpChild } from '../process/testing/acp-scripted-connection.test-fi
 import { AcpStructuredSessionAdapter } from '../session/acp-structured-session-adapter'
 import type { AcpStructuredSessionAdapterDeps } from '../session/acp-structured-session-adapter-deps'
 import { agentSessionRecordFixture } from '../../native-chat/testing/agent-session-record-test-fixture'
+import { AgentModelCatalogListingStoppedError } from '../../native-chat/agent-model-catalog/agent-model-catalog-failures'
 import { AcpLaunchGate, acpSpawnWindowKey } from './acp-launch-gate'
 import type { AcpLaunchSpec } from './acp-launch-contract'
 
@@ -553,5 +554,148 @@ describe('ACP startup window across real session, listing, and command paths', (
       timeoutSpy.mockRestore()
       vi.useRealTimers()
     }
+  })
+
+  it('preempts an in-flight model listing as stopped without overlapping children and skips duplicate direct-login recheck only when unqueued', async () => {
+    const dataDirectory = await mkdtemp(join(tmpdir(), 'orca-acp-preempt-'))
+    const accountPath = join(dataDirectory, '.gemini')
+    dirs.push(dataDirectory)
+
+    const gate = new AcpLaunchGate('Antigravity')
+    let directRev = 1
+    let atLaunchCalls = 0
+    const spec: AcpLaunchSpec = {
+      ...testSpec(gate, accountPath),
+      prepareSessionStore: async ({ sessionId }) => ({
+        args: ['--app-data-dir', join(dataDirectory, sessionId)]
+      }),
+      launchAccount: {
+        atLaunch: async () => {
+          atLaunchCalls += 1
+          return ''
+        },
+        current: () => '',
+        target: () => '',
+        directLoginRevision: () => directRev
+      }
+    }
+
+    const listingSessionEntered = Promise.withResolvers<void>()
+    let listingExited = false
+    let chatSpawnedBeforeListingExit = false
+    const probe = createAcpModelCatalogProbe(spec, {
+      dataDirectory,
+      homePath: dataDirectory,
+      resolveEnvironment: async () => ({ HOME: dataDirectory }),
+      resolveCommand: () => '/usr/local/bin/agy',
+      probeVersion: async () => ({ version: '1.6.4' }),
+      connectSession: (spawn, options) => {
+        const child = new FakeAcpChild(spawn, options)
+        child.onExit(() => {
+          listingExited = true
+        })
+        child.agent.on('initialize', (frame) =>
+          child.agent.reply(frame, {
+            protocolVersion: ACP_PROTOCOL_VERSION,
+            agentCapabilities: { sessionCapabilities: { delete: {} } }
+          })
+        )
+        child.agent.on('session/new', () => {
+          // Hang in session/new until preempted by the real chat launch.
+          listingSessionEntered.resolve()
+        })
+        return child
+      }
+    })
+
+    const chat1OpenGate = Promise.withResolvers<void>()
+    const adapter = chatAdapter(spec, dataDirectory, accountPath, (spawn, options) => {
+      if (!listingExited) {
+        chatSpawnedBeforeListingExit = true
+      }
+      const child = new FakeAcpChild(spawn, options)
+      child.agent.on('initialize', (frame) =>
+        child.agent.reply(frame, {
+          protocolVersion: ACP_PROTOCOL_VERSION,
+          agentCapabilities: {}
+        })
+      )
+      child.agent.on('session/new', (frame) => {
+        void chat1OpenGate.promise.then(() =>
+          child.agent.reply(frame, {
+            sessionId: `agy-${spawn.args.at(-1)}`,
+            models: {
+              currentModelId: 'gemini-3-pro',
+              availableModels: [{ modelId: 'gemini-3-pro', name: 'Gemini 3 Pro' }]
+            }
+          })
+        )
+      })
+      child.agent.on('session/set_config_option', (frame) =>
+        child.agent.reply(frame, {
+          configOptions: [
+            {
+              id: 'mode',
+              name: 'Mode',
+              type: 'select',
+              category: 'mode',
+              currentValue: 'default',
+              options: []
+            }
+          ]
+        })
+      )
+      return child
+    })
+
+    // 1. Listing holds the account window in a slow session/new; chat-1 preempts it immediately.
+    const listingPromise = probe(home(accountPath))
+    await listingSessionEntered.promise
+
+    const chat1AcquirePromise = acquireChat(adapter, 'chat-1')
+    await expect(listingPromise).rejects.toBeInstanceOf(AgentModelCatalogListingStoppedError)
+    const chat1 = await chat1AcquirePromise
+    expect(listingExited).toBe(true)
+    expect(chatSpawnedBeforeListingExit).toBe(false)
+    // chat-1 had to wait for the preempted listing child to exit, so it re-verified atLaunch().
+    expect(atLaunchCalls).toBe(2)
+
+    chat1OpenGate.resolve()
+    await adapter.open({
+      sessionId: 'chat-1',
+      fence: 1,
+      acquisitionGeneration: chat1.acquisitionGeneration,
+      signal: new AbortController().signal,
+      permissionMode: () => null
+    })
+
+    // 2. Unqueued chat-2 acquires immediately and reuses the initial atLaunch() snapshot once.
+    atLaunchCalls = 0
+    const chat2 = await acquireChat(adapter, 'chat-2')
+    expect(atLaunchCalls).toBe(1)
+
+    // 3. Queued chat-3 behind chat-2's un-opened window still re-runs atLaunch() before spawn.
+    const chat3Promise = acquireChat(adapter, 'chat-3')
+    await flush()
+    directRev = 2
+    await adapter.open({
+      sessionId: 'chat-2',
+      fence: 1,
+      acquisitionGeneration: chat2.acquisitionGeneration,
+      signal: new AbortController().signal,
+      permissionMode: () => null
+    })
+    const chat3 = await chat3Promise
+    // chat-3 ran 1 initial atLaunch() + 1 post-queue recheck inside currentAcpLaunchAccount.
+    expect(atLaunchCalls).toBe(3)
+    await adapter.open({
+      sessionId: 'chat-3',
+      fence: 1,
+      acquisitionGeneration: chat3.acquisitionGeneration,
+      signal: new AbortController().signal,
+      permissionMode: () => null
+    })
+
+    await adapter.closeAll()
   })
 })

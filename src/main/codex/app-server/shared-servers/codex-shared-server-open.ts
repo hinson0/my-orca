@@ -148,6 +148,8 @@ export async function openCodexSharedServer(
     kept && run ? run.workload : null,
     keepable || kept !== null
   )
+  server.everLeased = true
+  server.warmHolds.clear()
   server.leases.add(lease)
   try {
     await host.ready(server)

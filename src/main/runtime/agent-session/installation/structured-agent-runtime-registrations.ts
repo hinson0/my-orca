@@ -1,6 +1,5 @@
 import { registerAcpRelayAgent } from '../../../acp/process/acp-relay-work-markers'
 import { freshCatalogListsModel } from '../model-catalog/fresh-model-listing'
-import { withSupportedCodexCli } from '../../../codex/structured/launch/codex-cli-installation-error'
 import { codexStructuredLaunchPart } from '../../../codex/structured/launch/codex-structured-launch-resolution'
 import { claudeStructuredLaunchPart } from '../../../claude/structured/launch/claude-structured-launch-resolution'
 import { withClaudeWorkspaceTrust } from '../../../claude/structured/launch/claude-structured-workspace-trust'
@@ -9,7 +8,6 @@ import { claudeNamingInvocation } from '../../../claude/conversation-naming/clau
 import { createClaudeCommandCatalogProbe } from '../../../claude/command-catalog/claude-command-catalog-probe'
 import { CodexStructuredSessionAdapter } from '../../../codex/structured/session-lifecycle/codex-structured-session-adapter'
 import { createCodexAtRestSkillCatalog } from '../../../codex/structured/catalog/codex-at-rest-skills-probe'
-import { CODEX_STRUCTURED_AGENT } from '../../../codex/structured/launch/codex-structured-agent-definition'
 import { CLAUDE_STRUCTURED_AGENT } from '../../../claude/structured/claude-structured-agent-definition'
 import { agentModelCatalogStore } from '../../../native-chat/agent-model-catalog/agent-model-catalog-store'
 import { agentSessionAttachmentStoreRoot } from '../../../native-chat/agent-session-attachments/agent-session-attachment-references'
@@ -41,6 +39,7 @@ import {
   composeStructuredLaunchRead,
   structuredAgentLaunchSources
 } from '../launch/structured-agent-launch-composition'
+import { createCodexLaunchResolvers } from '../launch/structured-agent-prewarm-launch'
 import {
   STRUCTURED_AGENT_RUNTIME_CATALOG,
   type StructuredAgentRuntimeCatalogEntry
@@ -76,6 +75,16 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
     refreshEnvironmentAfterMiss: context.environment.refreshAfterMissingProgram,
     ...(deps.resolveCodexCommand ? { resolveCommand: deps.resolveCodexCommand } : {})
   }
+  const codexPart = codexStructuredLaunchPart({
+    resolveLaunchArgs: () => deps.resolveLaunchArgs('codex'),
+    savedSession: savedProviderTurns(context),
+    ...(deps.prepareLaunchAccountHome
+      ? { prepareLaunchAccountHome: deps.prepareLaunchAccountHome }
+      : {}),
+    ...(deps.resolveCodexCommand ? { resolveCommand: deps.resolveCodexCommand } : {}),
+    ...(deps.sharedCodexServers ? { sharedServers: deps.sharedCodexServers } : {}),
+    ...optionalBackgroundCompaction(deps.nativeChatBackgroundCompaction)
+  })
   return new CodexStructuredSessionAdapter({
     providerInvocation,
     resolveAccountKind: deps.resolveCodexAccountKind,
@@ -86,23 +95,7 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
         : {}),
       skillRoots: codexAtRestSkillRoots(deps)
     }),
-    resolveLaunch: withSupportedCodexCli(
-      composeStructuredLaunch(
-        CODEX_STRUCTURED_AGENT,
-        structuredAgentLaunchSources(context),
-        codexStructuredLaunchPart({
-          resolveLaunchArgs: () => deps.resolveLaunchArgs('codex'),
-          savedSession: savedProviderTurns(context),
-          ...(deps.prepareLaunchAccountHome
-            ? { prepareLaunchAccountHome: deps.prepareLaunchAccountHome }
-            : {}),
-          ...(deps.resolveCodexCommand ? { resolveCommand: deps.resolveCodexCommand } : {}),
-          ...(deps.sharedCodexServers ? { sharedServers: deps.sharedCodexServers } : {}),
-          ...optionalBackgroundCompaction(deps.nativeChatBackgroundCompaction)
-        })
-      ),
-      deps.readCodexInstallation
-    ),
+    ...createCodexLaunchResolvers(context, codexPart),
     ...(deps.openCodexConnection ? { openConnection: deps.openCodexConnection } : {}),
     ...(deps.sharedCodexServers ? { sharedServers: deps.sharedCodexServers } : {}),
     ...optionalBackgroundCompaction(deps.nativeChatBackgroundCompaction),

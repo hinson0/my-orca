@@ -1,5 +1,5 @@
 import { access, constants } from 'node:fs/promises'
-import { join, win32 } from 'node:path'
+import { win32 } from 'node:path'
 import {
   assertStructuredAgentResolutionCurrent,
   bareCommandAbsentFromSpawnPath,
@@ -23,40 +23,16 @@ import {
   isWindowsNoMemoryExitCode,
   windowsPathLength
 } from '../../../shared/shell/launch/windows-path-budget'
-import { isRunnableCommandAsync } from '../../../shared/shell/command-resolution/cli-fs-reads'
 import { withCliRuntimeOnPathAsync } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
-import { stripWindowsPathQuotes } from '../../../shared/shell/command-resolution/node-cli-command-resolution'
 import { readWindowsDiscoveryPath } from '../../pty/environment/windows-app-path'
+import {
+  clearAgentCliVersionCache,
+  evictCachedAgentCliVersion,
+  readCachedVersionWithProbe,
+  resolveBareWindowsDiscoveryProgram
+} from './agent-cli-version-cache'
 
-const EXPLICIT_WINDOWS_EXEC_EXT = /\.(com|exe|cmd|bat)$/i
-
-async function resolveBareWindowsDiscoveryProgram(
-  program: string,
-  pathEnv: string | undefined,
-  signal?: AbortSignal
-): Promise<string | null> {
-  // Match Process Host (windows-path-executable.ts): absolute PATH entries only,
-  // native .com/.exe for extensionless bare names, and literal names for explicit extensions.
-  const names = EXPLICIT_WINDOWS_EXEC_EXT.test(program)
-    ? [program]
-    : [`${program}.com`, `${program}.exe`]
-  if (!pathEnv) {
-    return null
-  }
-  for (const rawEntry of pathEnv.split(';')) {
-    const dir = stripWindowsPathQuotes(rawEntry.trim()).trim()
-    if (!dir || !win32.isAbsolute(dir)) {
-      continue
-    }
-    for (const name of names) {
-      const candidate = join(dir, name)
-      if (await isRunnableCommandAsync('win32', candidate, { signal })) {
-        return candidate
-      }
-    }
-  }
-  return null
-}
+export { clearAgentCliVersionCache }
 
 function warnRefused(program: string, why: string, output = ''): void {
   const said = output.trim().replace(/\s+/g, ' ').slice(0, 200)
@@ -79,10 +55,19 @@ export type AgentCliVersionReader = (
   input: AgentCliVersionInput
 ) => Promise<{ version: string | null; started?: false; cwdAccessDenied?: true }>
 
+export function readCachedAgentCliVersion(
+  input: AgentCliVersionInput,
+  parseVersion: typeof parseCliVersion = parseCliVersion
+): Promise<{ version: string | null; started?: false; cwdAccessDenied?: true }> {
+  return readCachedVersionWithProbe(input, parseVersion, readAgentCliVersion, (program, error) =>
+    warnRefused(program, `cannot enter its working directory (${String(error)})`)
+  )
+}
+
 export async function checkAgentCliVersion(
   input: AgentCliVersionInput,
   minimumVersions: AgentCliMinimumVersionPolicy,
-  read: AgentCliVersionReader = readAgentCliVersion
+  read: AgentCliVersionReader = readCachedAgentCliVersion
 ): Promise<AgentCliVersionCheck> {
   const { version, started, cwdAccessDenied } = await read(input)
   if (version === null) {
@@ -93,6 +78,7 @@ export async function checkAgentCliVersion(
   }
   const minimumVersion = agentCliMinimumVersion(version, minimumVersions)
   if (minimumVersion !== null && compareAppVersions(version, minimumVersion) < 0) {
+    await evictCachedAgentCliVersion(input)
     warnRefused(input.program, `${version} is older than ${minimumVersion}`)
     return { status: 'tooOld', version, minimumVersion }
   }

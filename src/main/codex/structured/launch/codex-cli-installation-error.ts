@@ -5,6 +5,7 @@ import {
 import {
   checkAgentCliVersion,
   readAgentCliVersion,
+  readCachedAgentCliVersion,
   type AgentCliVersionReader
 } from '../../../agent-launch/preflight/agent-cli-version-probe'
 import { AgentCliInstallationError } from '../../../native-chat/agent-launch/agent-cli-installation-error'
@@ -17,9 +18,12 @@ import {
 export const readCodexCliVersion: AgentCliVersionReader = (input) =>
   readAgentCliVersion(input, parseCodexCliVersion)
 
+const readCachedCodexCliVersion: AgentCliVersionReader = (input) =>
+  readCachedAgentCliVersion(input, parseCodexCliVersion)
+
 export async function requireSupportedCodexCli(
   input: Parameters<AgentCliVersionReader>[0],
-  readVersion: AgentCliVersionReader = readCodexCliVersion
+  readVersion: AgentCliVersionReader = readCachedCodexCliVersion
 ): Promise<string | null> {
   const check = await checkAgentCliVersion(input, [CODEX_MINIMUM_SUPPORTED_VERSION], readVersion)
   if (check.status === 'tooOld') {

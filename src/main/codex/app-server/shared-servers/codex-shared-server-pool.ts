@@ -11,6 +11,14 @@ import type {
   CodexSharedServerOpenOptions
 } from './codex-shared-server-key'
 export type { CodexSharedServerFreshStartCheck, CodexSharedServerOpenOptions }
+import {
+  CodexSharedServerIdleTimers,
+  MAX_IDLE_SERVER_STOP_MS,
+  prewarmCodexSharedServer,
+  retireAuthMatchingCodexServers,
+  type CodexSharedServerPrewarmOptions
+} from './codex-shared-server-prewarm'
+export { MAX_IDLE_SERVER_STOP_MS, type CodexSharedServerPrewarmOptions }
 import { CodexSharedServer } from './codex-shared-server'
 import type { CodexSharedServerProcessSweep } from './codex-shared-server-chat-workload'
 import { CodexSharedServerMemoryCeiling } from './codex-shared-server-memory-ceiling'
@@ -33,16 +41,13 @@ import { cleanKept, preparePlacedRun, type KeptChat } from './codex-shared-serve
 import { reportCodexSharedServerProblem } from '../codex-server-launch-telemetry'
 import { codexSharedServerProblemFacts } from './codex-shared-server-problem-facts'
 import { openCodexSharedServer } from './codex-shared-server-open'
-import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
-import { getSystemCodexHomePath } from '../../configuration/homes/codex-home-paths'
 
-/** A server with no chats waits this long for the next one before it stops. */
-const IDLE_SERVER_STOP_MS = 60_000
+let configuredPoolIdleStopMs: (() => number | null) | undefined
 
 /** One server per launch key serves every chat on it; a new one starts only once it drains. */
 export class CodexSharedServerPool {
   private readonly servers = new Map<string, CodexSharedServer[]>()
-  private readonly idleTimers = new Map<CodexSharedServer, ReturnType<typeof setTimeout>>()
+  private readonly idleTimers = new CodexSharedServerIdleTimers()
   /** Out of selection, kept until their exit is proven so none is orphaned. */
   private readonly stopping = new Set<CodexSharedServer>()
   /** Stops that couldn't prove an exit, retried when the next chat opens. */
@@ -64,7 +69,9 @@ export class CodexSharedServerPool {
     private readonly connect?: typeof spawnCodexAppServerConnection,
     private readonly sweep?: CodexSharedServerProcessSweep,
     /** Windows: each server's job; null when one can't be made. Undefined elsewhere. */
-    private readonly createWindowsJob?: () => CodexSharedServerWindowsJob | null | undefined
+    private readonly createWindowsJob?: () => CodexSharedServerWindowsJob | null | undefined,
+    /** Configured chat idle-stop window (`null` means Never, capped at 30 minutes). */
+    private idleStopMs?: () => number | null
   ) {
     onProviderRelayQuit(() => {
       this.kept.clearProofs()
@@ -72,6 +79,10 @@ export class CodexSharedServerPool {
         server.keep.settleQuit()
       }
     })
+  }
+
+  setIdleStopMs(idleStopMs: (() => number | null) | undefined): void {
+    this.idleStopMs = idleStopMs
   }
 
   /** The daemon runs servers where it can (never for an injected test spawn). */
@@ -106,6 +117,27 @@ export class CodexSharedServerPool {
     )
   }
 
+  /** Ensures a matching shared server has completed `initialize` without leasing a thread or placing a run. */
+  prewarm(
+    launch: CodexAppServerLaunch,
+    options: CodexSharedServerPrewarmOptions
+  ): Promise<() => void> {
+    return prewarmCodexSharedServer(
+      {
+        relaying: () => this.relaying,
+        sample: () => this.ceiling.sampleIfStale(),
+        liveServer: (spec) => this.liveServer(spec),
+        startServer: (spec) => this.startServer(spec),
+        scheduleIdleStop: (server) => this.scheduleIdleStop(server),
+        onServerFreed: (server) => this.onServerFreed(server),
+        freeUnleased: (server) => this.freeUnleased(server),
+        ready: (server) => this.contained.get(server) ?? server.ready
+      },
+      launch,
+      options
+    )
+  }
+
   /** Stops an unopened kept chat's threads on its shared server (or confirms the server is gone). */
   stopKeptChat(input: KeptChat): Promise<boolean> {
     return cleanKept(this.cleanupHost, input)
@@ -127,35 +159,9 @@ export class CodexSharedServerPool {
   /** Marks pooled servers for `codexHome` (or `accountId`) as auth-retired so no chat joins them
    *  and idle non-relayed ones stop immediately. */
   retireAuthForHome(codexHome: string, accountId?: string): void {
-    const normalizedHome = normalizeRuntimePathForComparison(codexHome)
-    for (const server of [...this.servers.values()].flat()) {
-      if (!this.serverMatchesAuth(server, normalizedHome, accountId)) {
-        continue
-      }
-      server.draining = true
-      server.authRetired = true
-      if (!server.exited && server.leases.size === 0) {
-        this.onServerFreed(server)
-      }
-    }
-  }
-
-  private serverMatchesAuth(
-    server: CodexSharedServer,
-    normalizedHome: string,
-    accountId?: string
-  ): boolean {
-    if (server.relayed?.attach) {
-      return false
-    }
-    if (accountId && server.spec.launchAccount?.accountId === accountId) {
-      return true
-    }
-    const home =
-      server.spec.launchAccount?.codexHome ??
-      server.spec.launch.env?.CODEX_HOME ??
-      (!server.spec.launch.envToDelete?.includes('CODEX_HOME') ? getSystemCodexHomePath() : null)
-    return home !== null && normalizeRuntimePathForComparison(home) === normalizedHome
+    retireAuthMatchingCodexServers(this.servers.values(), codexHome, accountId, (server) =>
+      this.onServerFreed(server)
+    )
   }
 
   private readonly cleanupHost = {
@@ -210,12 +216,28 @@ export class CodexSharedServerPool {
   }
 
   private track(server: CodexSharedServer): CodexSharedServer {
+    if (server.relayed?.attach) {
+      server.everLeased = true
+    }
     server.ready.catch(() => this.remove(server))
     const group = this.servers.get(server.spec.key) ?? []
     group.push(server)
     this.servers.set(server.spec.key, group)
     this.kept.noteAttached(server)
     return server
+  }
+
+  private scheduleIdleStop(server: CodexSharedServer): void {
+    this.idleTimers.schedule(server, this.idleStopMs, (expired) => {
+      if (expired.leases.size > 0 || providerRelayQuitting()) {
+        return
+      }
+      if (expired.relay) {
+        void this.retireRelayed(expired)
+      } else {
+        this.stop(expired)
+      }
+    })
   }
 
   /** Called when a chat leaves a server or the server exits. */
@@ -235,29 +257,11 @@ export class CodexSharedServerPool {
       this.stop(server)
       return
     }
-    if (!this.idleTimers.has(server)) {
-      const timer = setTimeout(() => {
-        this.idleTimers.delete(server)
-        if (server.leases.size > 0 || providerRelayQuitting()) {
-          return
-        }
-        if (server.relay) {
-          void this.retireRelayed(server)
-        } else {
-          this.stop(server)
-        }
-      }, IDLE_SERVER_STOP_MS)
-      timer.unref?.()
-      this.idleTimers.set(server, timer)
-    }
+    this.scheduleIdleStop(server)
   }
 
   private cancelIdleStop(server: CodexSharedServer): void {
-    const timer = this.idleTimers.get(server)
-    if (timer) {
-      clearTimeout(timer)
-      this.idleTimers.delete(server)
-    }
+    this.idleTimers.cancel(server)
   }
 
   /** Goes back to its daemon with the work Codex reports, which stops it a minute after nothing
@@ -318,9 +322,14 @@ export class CodexSharedServerPool {
 
 let pool: CodexSharedServerPool | null = null
 
+export function configureSharedCodexServerPool(o: { idleStopMs?: () => number | null }): void {
+  configuredPoolIdleStopMs = o.idleStopMs
+  pool?.setIdleStopMs(o.idleStopMs)
+}
+
 /** Built on the first shared open, so a host that never opts in never creates it. */
 export function sharedCodexServerPool(): CodexSharedServerPool {
-  pool ??= new CodexSharedServerPool()
+  pool ??= new CodexSharedServerPool(undefined, undefined, undefined, configuredPoolIdleStopMs)
   return pool
 }
 

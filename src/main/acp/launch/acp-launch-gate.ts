@@ -9,8 +9,28 @@ import {
   type AgentSessionAccountHome
 } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 
+export type AcpSpawnWindowPriority = 'session' | 'listing'
+
+export type AcpSpawnWindowOptions = {
+  priority?: AcpSpawnWindowPriority
+  onPreempt?: () => void
+}
+
+type SpawnWindowHolder = {
+  priority: AcpSpawnWindowPriority
+  onPreempt?: () => void
+  preempted: boolean
+}
+
 type SpawnWindowWaiter = {
+  priority: AcpSpawnWindowPriority
+  onPreempt?: () => void
   grant: () => void
+}
+
+type SpawnWindowState = {
+  holder: SpawnWindowHolder
+  waiters: SpawnWindowWaiter[]
 }
 
 /** Account-home key for startup serialization; another home never waits on this one. */
@@ -39,15 +59,18 @@ export async function withAcpSpawnWindow<T>(
   accountHome: AgentSessionAccountHome | undefined,
   signal: AbortSignal | undefined,
   onPreSpawnAbort: () => void,
-  spawn: (release: () => void, handoff: () => () => void) => Promise<T>
+  spawn: (release: () => void, handoff: () => () => void, info: { waited: boolean }) => Promise<T>
 ): Promise<T> {
   if (!gate) {
     const noop = (): void => {}
-    return spawn(noop, () => noop)
+    return spawn(noop, () => noop, { waited: false })
   }
   let releaseWindow: (() => void) | undefined
+  let waited = false
   try {
-    releaseWindow = await gate.enterSpawnWindow(acpSpawnWindowKey(accountHome), signal)
+    const acquired = await gate.enterSpawnWindowDetailed(acpSpawnWindowKey(accountHome), signal)
+    releaseWindow = acquired.release
+    waited = acquired.waited
   } catch (error) {
     onPreSpawnAbort()
     throw new AgentSessionPreSpawnError(error)
@@ -59,10 +82,14 @@ export async function withAcpSpawnWindow<T>(
   }
   let handedOff = false
   try {
-    return await spawn(release, () => {
-      handedOff = true
-      return release
-    })
+    return await spawn(
+      release,
+      () => {
+        handedOff = true
+        return release
+      },
+      { waited }
+    )
   } catch (error) {
     if (!handedOff) {
       release()
@@ -74,7 +101,7 @@ export async function withAcpSpawnWindow<T>(
 export class AcpLaunchGate {
   private operating = false
   private readonly starts = new Map<AbortController, Promise<void>>()
-  private readonly spawnWindows = new Map<string, SpawnWindowWaiter[]>()
+  private readonly spawnWindows = new Map<string, SpawnWindowState>()
   private readonly retained = new Set<ProviderAcquisitionConnection>()
   private readonly refusal: string
 
@@ -110,18 +137,54 @@ export class AcpLaunchGate {
    * child exits). Aborting a queued waiter leaves the queue immediately; once held, the caller's
    * cleanup owns release so the next process cannot overlap an exiting one.
    */
-  enterSpawnWindow(key: string, signal?: AbortSignal): Promise<() => void> {
+  enterSpawnWindow(
+    key: string,
+    signal?: AbortSignal,
+    options?: AcpSpawnWindowOptions
+  ): Promise<() => void> {
+    return this.enterSpawnWindowDetailed(key, signal, options).then(({ release }) => release)
+  }
+
+  enterSpawnWindowDetailed(
+    key: string,
+    signal?: AbortSignal,
+    options?: AcpSpawnWindowOptions
+  ): Promise<{ release: () => void; waited: boolean }> {
     if (signal?.aborted) {
       return Promise.reject(signal.reason ?? new Error('aborted'))
     }
-    const waiters = this.spawnWindows.get(key)
-    if (!waiters) {
-      const queue: SpawnWindowWaiter[] = []
-      this.spawnWindows.set(key, queue)
-      return Promise.resolve(this.createSpawnWindowRelease(key, queue))
+    const priority = options?.priority ?? 'session'
+    const existing = this.spawnWindows.get(key)
+    if (!existing) {
+      const state: SpawnWindowState = {
+        holder: {
+          priority,
+          onPreempt: options?.onPreempt,
+          preempted: false
+        },
+        waiters: []
+      }
+      this.spawnWindows.set(key, state)
+      return Promise.resolve({
+        release: this.createSpawnWindowRelease(key, state),
+        waited: false
+      })
     }
-    return new Promise<() => void>((resolve, reject) => {
+    if (
+      priority === 'session' &&
+      existing.holder.priority === 'listing' &&
+      !existing.holder.preempted
+    ) {
+      existing.holder.preempted = true
+      try {
+        existing.holder.onPreempt?.()
+      } catch {
+        // Preemption is advisory; cleanup release still governs the window.
+      }
+    }
+    return new Promise<{ release: () => void; waited: boolean }>((resolve, reject) => {
       let settled = false
+      const { waiters } = existing
       const onAbort = (): void => {
         if (settled) {
           return
@@ -134,6 +197,8 @@ export class AcpLaunchGate {
         reject(signal?.reason ?? new Error('aborted'))
       }
       const waiter: SpawnWindowWaiter = {
+        priority,
+        onPreempt: options?.onPreempt,
         grant: () => {
           if (settled) {
             return
@@ -141,36 +206,62 @@ export class AcpLaunchGate {
           settled = true
           signal?.removeEventListener('abort', onAbort)
           if (signal?.aborted) {
-            this.releaseSpawnWindow(key, waiters)
+            this.releaseSpawnWindow(key, existing)
             reject(signal.reason ?? new Error('aborted'))
             return
           }
-          resolve(this.createSpawnWindowRelease(key, waiters))
+          resolve({
+            release: this.createSpawnWindowRelease(key, existing),
+            waited: true
+          })
         }
       }
       signal?.addEventListener('abort', onAbort, { once: true })
-      waiters.push(waiter)
+      if (priority === 'session') {
+        const firstListingIndex = waiters.findIndex((queued) => queued.priority === 'listing')
+        if (firstListingIndex === -1) {
+          waiters.push(waiter)
+        } else {
+          waiters.splice(firstListingIndex, 0, waiter)
+        }
+      } else {
+        waiters.push(waiter)
+      }
     })
   }
 
-  private createSpawnWindowRelease(key: string, waiters: SpawnWindowWaiter[]): () => void {
+  private createSpawnWindowRelease(key: string, state: SpawnWindowState): () => void {
     let released = false
     return () => {
       if (released) {
         return
       }
       released = true
-      this.releaseSpawnWindow(key, waiters)
+      this.releaseSpawnWindow(key, state)
     }
   }
 
-  private releaseSpawnWindow(key: string, waiters: SpawnWindowWaiter[]): void {
-    const next = waiters.shift()
+  private releaseSpawnWindow(key: string, state: SpawnWindowState): void {
+    const next = state.waiters.shift()
     if (next) {
+      const hasQueuedSession =
+        next.priority === 'listing' && state.waiters.some((queued) => queued.priority === 'session')
+      state.holder = {
+        priority: next.priority,
+        onPreempt: next.onPreempt,
+        preempted: hasQueuedSession
+      }
+      if (hasQueuedSession) {
+        try {
+          next.onPreempt?.()
+        } catch {
+          // Waiter cleanup handles abort on grant.
+        }
+      }
       next.grant()
       return
     }
-    if (this.spawnWindows.get(key) === waiters) {
+    if (this.spawnWindows.get(key) === state) {
       this.spawnWindows.delete(key)
     }
   }

@@ -56,6 +56,8 @@ export function createStructuredAgentSessionConversationLifetime(
   const shutdown = new AbortController()
   const { sessions, serialize } = host
   const deps = () => host.context().deps
+  const missingRecord = () =>
+    agentSessionRefusalError('agent_session_identity_required', { reason: 'recordMissing' })
   const readRefusals = createJournalOpenReadRefusals(
     deferredStructuredAgentSessionLogger(() => deps().logger)
   )
@@ -71,6 +73,7 @@ export function createStructuredAgentSessionConversationLifetime(
       {
         sessions,
         closeStatus: (id) => {
+          deps().adapter.releaseAtRestPrewarm?.(id)
           const tabs = deps().store.getVisibleSessionTabIndex()
           // Legacy stores cannot enumerate tabs; retain the row until restart.
           host.closeStatus(id, { listed: !tabs.present || tabs.sessionIds.includes(id) })
@@ -321,8 +324,4 @@ export function createStructuredAgentSessionConversationLifetime(
       })
     }
   }
-}
-
-function missingRecord(): AgentSessionRefusalError {
-  return agentSessionRefusalError('agent_session_identity_required', { reason: 'recordMissing' })
 }

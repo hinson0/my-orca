@@ -70,10 +70,10 @@ function definitiveStructuredAgentSessionCreateErrorCode(error: unknown): string
 }
 
 /** Only the executing host can classify create support for either provider. Retry unresolvable selectors; unknown attempts stay recoverable because create may have succeeded with a lost reply. Return the actual create seed. */
-async function requireHostCreateSupport(
-  intent: StructuredAgentSessionLaunchIntent
-): Promise<LaunchSeed> {
-  const support = await askHostCreateSupport(intent.target, intent.params.worktree, intent.agent)
+function evaluateHostCreateSupport(
+  intent: StructuredAgentSessionLaunchIntent,
+  support: Awaited<ReturnType<typeof askHostCreateSupport>>
+): LaunchSeed {
   if (support.kind === 'unreachable') {
     throw new StructuredAgentSessionCreateUnknownOutcomeError(
       support.message,
@@ -101,11 +101,10 @@ async function requireHostCreateSupport(
 /** Refuse paired hosts that would grant more access than requested; the chat permission gate owns the explanation. */
 const STRUCTURED_LAUNCH_HOST_PERMISSION_REFUSAL = 'structured_agent_session_host_permission'
 
-async function requireHostPermission(intent: StructuredAgentSessionLaunchIntent): Promise<void> {
-  const permission =
-    intent.target.kind === 'local'
-      ? { kind: 'allowed' as const }
-      : await readStructuredChatHostPermissionVerdict(intent.target, intent.agent)
+function evaluateHostPermission(
+  intent: StructuredAgentSessionLaunchIntent,
+  permission: Awaited<ReturnType<typeof readStructuredChatHostPermissionVerdict>>
+): void {
   if (permission.kind === 'allowed') {
     return
   }
@@ -154,28 +153,49 @@ export async function launchStructuredAgentSession(
     }
   }
   await requireHostForkSupport(intent)
-  const hostSeed = await requireHostCreateSupport(intent)
+  const supportPromise = askHostCreateSupport(intent.target, intent.params.worktree, intent.agent)
+  const permissionPromise =
+    intent.target.kind === 'local'
+      ? Promise.resolve({ kind: 'allowed' as const })
+      : readStructuredChatHostPermissionVerdict(intent.target, intent.agent)
+  const capabilities = !intent.createPrepared
+    ? {
+        createMessage: supportsStructuredAgentSessionCreateMessage(intent.target),
+        optionsMode:
+          intent.explicitLaunchOptions !== undefined
+            ? supportsStructuredAgentSessionCreateOptionsMode(intent.target)
+            : undefined,
+        sendSelection: structuredAgentSessionHostSupports(
+          intent.target,
+          AGENT_SESSION_SEND_SELECTION_RUNTIME_CAPABILITY
+        ),
+        sendSkills: structuredAgentSessionHostSupports(
+          intent.target,
+          AGENT_SESSION_SEND_SKILLS_RUNTIME_CAPABILITY
+        )
+      }
+    : null
+  void permissionPromise.catch(() => {})
+  if (capabilities) {
+    void capabilities.createMessage.catch(() => {})
+    void capabilities.optionsMode?.catch(() => {})
+    void capabilities.sendSelection.catch(() => {})
+    void capabilities.sendSkills.catch(() => {})
+  }
+  const hostSeed = evaluateHostCreateSupport(intent, await supportPromise)
   if (intent.target.kind !== 'local') {
     onHostSeed?.(hostSeed)
   }
-  await requireHostPermission(intent)
-  if (!intent.createPrepared) {
+  evaluateHostPermission(intent, await permissionPromise)
+  if (capabilities && !intent.createPrepared) {
     let supported = false
     let takesExplicitOptions = false
     try {
-      supported = await supportsStructuredAgentSessionCreateMessage(intent.target)
+      supported = await capabilities.createMessage
       takesExplicitOptions =
-        supported &&
-        intent.explicitLaunchOptions !== undefined &&
-        (await supportsStructuredAgentSessionCreateOptionsMode(intent.target))
-      intent.sendSelectionSupport = await structuredAgentSessionHostSupports(
-        intent.target,
-        AGENT_SESSION_SEND_SELECTION_RUNTIME_CAPABILITY
-      )
-      intent.sendSkillsSupport = await structuredAgentSessionHostSupports(
-        intent.target,
-        AGENT_SESSION_SEND_SKILLS_RUNTIME_CAPABILITY
-      )
+        supported && capabilities.optionsMode !== undefined ? await capabilities.optionsMode : false
+      intent.sendSelectionSupport = await capabilities.sendSelection
+      intent.sendSkillsSupport = await capabilities.sendSkills
     } catch {
       // Unknown capability stays on the compatible create path.
     }

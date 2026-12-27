@@ -186,15 +186,17 @@ function preparationFailureFor(closedBeforeSpawn: () => void) {
   }
 }
 
+type CurrentAccountOptions = {
+  force?: boolean
+  skipDirectLoginRecheck?: boolean
+  assertRestart?: (prepared?: AcpPreparedAccount) => void
+}
+
 /** Right before the spawn, with nothing awaited after it: a login prepared for a selection that
  *  was replaced meanwhile is prepared once more, so the chat starts on the new one. */
 export async function currentAcpLaunchAccount<
   Launch extends StoreLaunchBase & Pick<AcpStructuredLaunch, 'spec' | 'preparedAccount' | 'release'>
->(
-  launch: Launch,
-  closedBeforeSpawn: () => void,
-  options?: { force?: boolean; assertRestart?: (prepared?: AcpPreparedAccount) => void }
-): Promise<Launch> {
+>(launch: Launch, closedBeforeSpawn: () => void, options?: CurrentAccountOptions): Promise<Launch> {
   const failBeforeSpawn = preparationFailureFor(closedBeforeSpawn)
   const prepared = launch.preparedAccount
   const account = launch.spec.launchAccount
@@ -203,7 +205,8 @@ export async function currentAcpLaunchAccount<
   try {
     options?.assertRestart?.()
     let current = usesLaunchAccount ? account?.current() : undefined
-    if (usesLaunchAccount && launch.spec.prepareSessionStore && current === '') {
+    const recheckDirect = options?.force === true || !options?.skipDirectLoginRecheck
+    if (usesLaunchAccount && launch.spec.prepareSessionStore && current === '' && recheckDirect) {
       await account?.atLaunch().catch(failBeforeSpawn)
       closedBeforeSpawn()
       current = account?.current()
@@ -299,8 +302,9 @@ export async function acpLaunchConnect<
 export async function connectAcpWithSpawnAdmission(
   admit: (() => Promise<() => void>) | undefined,
   releaseLaunch: (() => Promise<void>) | undefined,
-  connect: () => Promise<AcpStructuredConnection>
+  connect: (admitQueued: boolean) => Promise<AcpStructuredConnection>
 ): Promise<AcpStructuredConnection> {
+  const startedAt = Date.now()
   const release = admit
     ? await admit().catch(async (error: unknown) => {
         await releaseLaunch?.().catch(() => undefined)
@@ -308,7 +312,7 @@ export async function connectAcpWithSpawnAdmission(
       })
     : undefined
   try {
-    const connection = await connect()
+    const connection = await connect(admit !== undefined && Date.now() - startedAt >= 50)
     if (release) {
       void connection.spawned.then(release, release)
     }

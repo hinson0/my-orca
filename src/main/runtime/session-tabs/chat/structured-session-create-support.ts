@@ -17,8 +17,14 @@ import {
 } from '../../agent-session/ownership/structured-agent-session-create-adoption'
 import type { AgentSessionAttachParams } from '../../../native-chat/agent-session-wire/acquisition/structured-agent-session-attach'
 import { resolveHostStructuredAgentLaunchEnvironment } from '../../agent-session/launch/structured-agent-launch-support'
-import { structuredAgentCreateSupportAt } from '../../agent-session/launch/structured-agent-create-support-at'
-import type { StructuredAgentCreateSupportOptions } from '../../agent-session/launch/structured-agent-create-support-at'
+import {
+  runCachedStructuredCreateSupport,
+  StructuredCreateSupportCache
+} from './structured-session-create-support-cache'
+import type {
+  structuredAgentCreateSupportAt,
+  StructuredAgentCreateSupportOptions
+} from '../../agent-session/launch/structured-agent-create-support-at'
 import { structuredAgentRuntimeMetadata } from '../../agent-session/installation/structured-agent-runtime-metadata'
 import { structuredLaunchSeedOptions } from '../../../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
 import { hasPersistedStructuredAgentSessionStore as hasPersistedStructuredAgentSessionStoreOnDisk } from '../../agent-session/records/agent-session-record-store-slot'
@@ -31,10 +37,13 @@ import {
   isLocalBotHomeDirectory,
   lookupFolderWorkspace
 } from '../../../workspaces/cleanup/chat-history/deleted-bot-home-paths'
+import type { AgentSessionExecutionLocation } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { StructuredAgentId } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 
 export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport extends OrcaRuntimeWithStructuredResumeFolderCheck {
+  private readonly createSupportCache = new StructuredCreateSupportCache()
+
   protected abstract restoreStructuredAgentSessionTabsOnce(
     ...args: Parameters<
       RestoreStructuredAgentSessionTabsOnceMethods['restoreStructuredAgentSessionTabsOnce']
@@ -49,20 +58,21 @@ export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport exte
     agent: StructuredAgentId,
     options?: StructuredAgentCreateSupportOptions
   ): ReturnType<typeof structuredAgentCreateSupportAt> {
-    const accountHome = () => this.resolveStructuredAgentAccountHome(agent, 'read')
-    const at = { ...options, agent, runtime: this, accountHome }
-    if (typeof place === 'string') {
-      const target = () => this.resolveRuntimeFileTarget(place)
-      const location = await this.resolveStructuredAgentSessionLocation(place)
-      return structuredAgentCreateSupportAt({
-        ...at,
-        location,
-        workspacePath: async () => (await target()).worktree.path
-      })
-    }
-    const repo = await this.resolveRepoSelector(place.repo)
-    const location = this.structuredAgentSessionLocationForRepo(repo)
-    return structuredAgentCreateSupportAt({ ...at, location, workspacePath: async () => repo.path })
+    return runCachedStructuredCreateSupport(this.createSupportCache, place, agent, options, {
+      runtime: this,
+      accountHome: () => this.resolveStructuredAgentAccountHome(agent, 'read'),
+      readSettings: () => this.requireStore().getSettings(),
+      resolveWorktreeLocation: (sel) => this.resolveStructuredAgentSessionLocation(sel),
+      resolveWorktreePath: async (sel) => (await this.resolveRuntimeFileTarget(sel)).worktree.path,
+      resolveRepoLocation: async (sel) => {
+        const repo = await this.resolveRepoSelector(sel)
+        return {
+          placeKey: `r:${repo.id}:${repo.path}`,
+          location: this.structuredAgentSessionLocationForRepo(repo),
+          path: repo.path
+        }
+      }
+    })
   }
 
   /** Use this runtime's registered definition to pin account home; reads/create must not install the host just to inspect it. */
@@ -147,15 +157,7 @@ export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport exte
     input: StructuredAgentSessionCreateIntentInput,
     resolveAccountHome:
       | ((
-          context: {
-            launchEnv: NodeJS.ProcessEnv
-            location: {
-              executionHostId: string
-              wslDistro: string | null
-              workspaceId: string
-              workspaceKind: 'folder' | 'git-worktree'
-            }
-          },
+          context: { launchEnv: NodeJS.ProcessEnv; location: AgentSessionExecutionLocation },
           permissionMode?: string
         ) => AgentSessionAccountHome | Promise<AgentSessionAccountHome>)
       | null

@@ -1,8 +1,12 @@
-import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { checkAgentCliVersion, readAgentCliVersion } from './agent-cli-version-probe'
+import {
+  checkAgentCliVersion,
+  clearAgentCliVersionCache,
+  readAgentCliVersion
+} from './agent-cli-version-probe'
 import { parseCliVersion } from '../../../shared/app-lifecycle/identity/app-version'
 import { OPENCODE_MINIMUM_VERSIONS } from '../../acp/launch/acp-minimum-versions'
 import { CURSOR_LAUNCH_SPEC } from '../../cursor/cursor-acp-launch-spec'
@@ -168,5 +172,89 @@ describe('checkAgentCliVersion release-line policies', () => {
       warn.mockRestore()
       info.mockRestore()
     }
+  })
+})
+
+describe.runIf(process.platform !== 'win32')('checkAgentCliVersion fingerprint cache', () => {
+  let root: string
+
+  beforeEach(async () => {
+    clearAgentCliVersionCache()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    root = await mkdtemp(join(tmpdir(), 'orca-cli-cache-'))
+  })
+
+  afterEach(async () => {
+    clearAgentCliVersionCache()
+    vi.restoreAllMocks()
+    await chmod(join(root, 'locked'), 0o755).catch(() => {})
+    await rm(root, { recursive: true, force: true })
+  })
+
+  it('reuses a supported binary version by file stamp while preserving prefixArgs, tooOld eviction, and cwdAccessDenied', async () => {
+    const countFile = join(root, 'spawns.log')
+    const cli = join(root, 'counted-cli')
+    const writeCli = async (version: string) => {
+      await writeFile(
+        cli,
+        `#!/bin/sh\necho x >> "${countFile}"\necho "counted-cli $1 ${version}"\n`,
+        { mode: 0o755 }
+      )
+    }
+    const spawnCount = async () =>
+      (await readFile(countFile, 'utf8').catch(() => '')).split('\n').filter(Boolean).length
+
+    await writeCli('1.5.0')
+    expect(await checkAgentCliVersion({ program: cli, cwd: root }, [])).toEqual({
+      status: 'ready',
+      version: '1.5.0'
+    })
+    expect(await spawnCount()).toBe(1)
+
+    expect(await checkAgentCliVersion({ program: cli, cwd: root }, [])).toEqual({
+      status: 'ready',
+      version: '1.5.0'
+    })
+    expect(await spawnCount()).toBe(1)
+
+    expect(
+      await checkAgentCliVersion({ program: cli, prefixArgs: ['acp'], cwd: root }, [])
+    ).toEqual({
+      status: 'ready',
+      version: '1.5.0'
+    })
+    expect(await spawnCount()).toBe(2)
+
+    if (modeBitsEnforced) {
+      const locked = join(root, 'locked')
+      await mkdir(locked, 0o000)
+      expect(await checkAgentCliVersion({ program: cli, cwd: locked }, [])).toEqual({
+        status: 'cwdAccessDenied',
+        version: null
+      })
+      expect(await spawnCount()).toBe(2)
+    }
+
+    expect(await checkAgentCliVersion({ program: cli, cwd: root }, ['2.0.0'])).toEqual({
+      status: 'tooOld',
+      version: '1.5.0',
+      minimumVersion: '2.0.0'
+    })
+    // Evicted on tooOld even before file metadata changes.
+    expect(await checkAgentCliVersion({ program: cli, cwd: root }, [])).toEqual({
+      status: 'ready',
+      version: '1.5.0'
+    })
+    expect(await spawnCount()).toBe(3)
+
+    await writeCli('2.1.0')
+    const bumped = new Date(Date.now() + 5_000)
+    await utimes(cli, bumped, bumped)
+    expect(await checkAgentCliVersion({ program: cli, cwd: root }, ['2.0.0'])).toEqual({
+      status: 'ready',
+      version: '2.1.0'
+    })
+    expect(await spawnCount()).toBe(4)
   })
 })

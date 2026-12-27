@@ -334,3 +334,23 @@ it('reopens after hand-back and failed retirement only when the relay is proven 
   expect(pool.kept['ends'].size).toBe(0)
   await fresh.close()
 })
+
+it('hands back a draining relayed server in 60s even when idle retention is 30 minutes', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+  const pool = relayedPool(async () => true)
+  pool.setIdleStopMs(() => 30 * 60_000)
+  const conn = leaseOf(
+    await pool.open(launch(), chatHandlers().handlers, { sessionId: SESSION, skillRoots: [] })
+  )
+  if (!(conn.host instanceof CodexSharedServer)) {
+    throw new Error('expected shared server')
+  }
+  const server = conn.host
+  const handing = vi.spyOn(server.keep, 'handToDaemon')
+  await conn.close()
+  pool.retireAuthForHome('/home/a/.codex')
+  expect(server.draining).toBe(true)
+
+  await vi.advanceTimersByTimeAsync(60_000)
+  await vi.waitFor(() => expect(handing).toHaveBeenCalledTimes(1))
+})

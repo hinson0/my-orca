@@ -1,4 +1,5 @@
 import * as codexGoneRun from '../threads/codex-gone-run-catch-up'
+import { CodexAtRestPrewarmTracker } from './codex-at-rest-prewarm'
 import { createCodexMcpApps } from '../mcp-apps/codex-mcp-apps'
 import { copyCodexConversation } from '../../codex-conversation-copy'
 import { readCodexSessionAccountUsage } from './codex-session-account-usage'
@@ -47,6 +48,11 @@ import { isCodexSessionAuthRetired } from '../launch/codex-auth-retirement'
 export class CodexStructuredSessionAdapter implements SessionAdapter {
   private readonly sessions = new Map<string, CodexSession>()
   private readonly acquisitions = new CodexAcquisitionRegistry()
+  private readonly prewarms = new CodexAtRestPrewarmTracker(
+    () => this.deps,
+    this.sessions,
+    this.acquisitions
+  )
   private readonly notificationRetries: ReturnType<typeof createCodexStructuredNotificationRetry>
   private readonly teardown: CodexStructuredSessionTeardown
   private readonly predictions = new CodexComposerPredictions(this.sessions, () => this.deps)
@@ -54,7 +60,7 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
   constructor(private readonly deps: CodexStructuredSessionAdapterDeps) {
     this.atRestCommands = deps.atRestCommands
     this.notificationRetries = createCodexStructuredNotificationRetry({
-      sessionFor: (sessionId) => this.sessions.get(sessionId),
+      sessionFor: (id) => this.sessions.get(id),
       translate: (sessionId, session, method, params, observedAt, dispatchSequenceAtReceipt) =>
         ev.translateCodexNotification({
           sessionId,
@@ -63,7 +69,7 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
           params,
           observedAt,
           dispatchSequenceAtReceipt,
-          emit: (current, event) => this.emit(current, event)
+          emit: (c, e) => this.emit(c, e)
         })
     })
     this.teardown = new CodexStructuredSessionTeardown({
@@ -111,8 +117,9 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
 
   settlePermissionTransition = permission.createCodexPermissionTransition(this.sessions, this)
 
-  acquire: SessionAdapter['acquire'] = (input) =>
-    acquireCodexStructuredSession({
+  acquire: SessionAdapter['acquire'] = (input) => {
+    this.releaseAtRestPrewarm(input.identity.sessionId)
+    return acquireCodexStructuredSession({
       input,
       deps: this.deps,
       sessions: this.sessions,
@@ -131,10 +138,12 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
     }).catch((error: unknown) => {
       throw codexAcquireFailure(error)
     })
+  }
 
   open: SessionAdapter['open'] = (input) => openCodexStart(this.acquisitions, input)
-
   promptSuggestionInterestChanged = this.predictions.interestChanged
+  prewarmAtRestSession = this.prewarms.start
+  releaseAtRestPrewarm = this.prewarms.release
 
   /** Buffers pre-publication events and drops events from superseded children. */
   private deliver(
@@ -193,71 +202,49 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
     this.sessions.get(sessionId)?.backgroundTasks.state
 
   relayOpenWork = backgroundStops.codexRelayOpenWork(this.sessions)
-  keptLaunchOutgrown: NonNullable<SessionAdapter['keptLaunchOutgrown']> = (id, outdated, owes) =>
-    codexSessionLaunchOutgrown(
-      this.sessions.get(id),
-      outdated,
-      owes,
-      this.deps.backgroundCompaction
-    )
+  keptLaunchOutgrown: NonNullable<SessionAdapter['keptLaunchOutgrown']> = (id, out, owes) =>
+    codexSessionLaunchOutgrown(this.sessions.get(id), out, owes, this.deps.backgroundCompaction)
   heldSends = (id: string) => this.sessions.get(id)?.dispatchEchoes.heldSends()
-
   holdsLiveProviderProcess = codexHoldsLiveProviderProcess(this.sessions, this.acquisitions)
   requiresCliUpgradeRestart = cliFreshness.codexCliUpgradeRestart(this.sessions)
-  launchAuthRetired: NonNullable<SessionAdapter['launchAuthRetired']> = (sessionId) =>
-    isCodexSessionAuthRetired(this.sessions.get(sessionId))
-
-  backgroundTaskStops: NonNullable<SessionAdapter['backgroundTaskStops']> = (sessionId) =>
-    backgroundStops.codexBackgroundTaskStops(this.sessions.get(sessionId))
-
-  stopBackgroundTasks: NonNullable<SessionAdapter['stopBackgroundTasks']> = (input) =>
-    backgroundStops.stopCodexBackgroundTasks(this.sessions, input, this.deps.requestTimeoutMs)
-
-  bindPromptItemId = (
-    sessionId: string,
-    journalItemId: string,
-    promptKey: string,
-    turnId?: string | null,
-    threadId?: string
-  ): void =>
+  launchAuthRetired: NonNullable<SessionAdapter['launchAuthRetired']> = (id) =>
+    isCodexSessionAuthRetired(this.sessions.get(id))
+  backgroundTaskStops: NonNullable<SessionAdapter['backgroundTaskStops']> = (id) =>
+    backgroundStops.codexBackgroundTaskStops(this.sessions.get(id))
+  stopBackgroundTasks: NonNullable<SessionAdapter['stopBackgroundTasks']> = (i) =>
+    backgroundStops.stopCodexBackgroundTasks(this.sessions, i, this.deps.requestTimeoutMs)
+  bindPromptItemId = (id: string, itemId: string, key: string, turn?: string | null, th?: string) =>
     this.sessions
-      .get(sessionId)
-      ?.prompts.bindJournalItemId(
-        journalItemId,
-        threadId ?? this.session(sessionId).threadId,
-        promptKey,
-        turnId
-      )
+      .get(id)
+      ?.prompts.bindJournalItemId(itemId, th ?? this.session(id).threadId, key, turn)
 
   async dispatch(
-    input: Parameters<SessionAdapter['dispatch']>[0]
+    i: Parameters<SessionAdapter['dispatch']>[0]
   ): ReturnType<SessionAdapter['dispatch']> {
-    const session = this.session(input.sessionId)
-    session.dispatchPending = true
+    const s = this.session(i.sessionId)
+    s.dispatchPending = true
     try {
-      const outcome = await dispatchCodexTurn(
-        session,
-        await messageOptions.prepareCodexMessageDispatch(
-          session,
-          input,
-          () => this.sessions.get(input.sessionId) === session
-        ),
-        this.deps.requestTimeoutMs
+      const prepared = await messageOptions.prepareCodexMessageDispatch(
+        s,
+        i,
+        () => this.sessions.get(i.sessionId) === s
       )
+      const outcome = await dispatchCodexTurn(s, prepared, this.deps.requestTimeoutMs)
+      const reportedOptions = {
+        model: '',
+        reportedPermissionMode: s.reportedOptions.reportedPermissionMode
+      }
       this.deps.onEvent?.({
         type: 'options-reported',
-        sessionId: input.sessionId,
-        fence: session.fence,
-        acquisitionGeneration: session.acquisitionGeneration,
-        reportedOptions: {
-          model: '',
-          reportedPermissionMode: session.reportedOptions.reportedPermissionMode
-        }
+        sessionId: i.sessionId,
+        fence: s.fence,
+        acquisitionGeneration: s.acquisitionGeneration,
+        reportedOptions
       })
       return outcome
     } finally {
-      session.dispatchPending = false
-      requestEndWait.settleCodexRequestEndWaiters(session)
+      s.dispatchPending = false
+      requestEndWait.settleCodexRequestEndWaiters(s)
     }
   }
 
@@ -267,58 +254,41 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
       sessions: this.sessions,
       requestTimeoutMs: this.deps.requestTimeoutMs
     })
-
   interruptTurn: NonNullable<SessionAdapter['interruptTurn']> = (request) =>
     prompts.interruptCodexStructuredTurn(request, this.sessions, this.deps.requestTimeoutMs)
-
   awaitStoppedRequestEnd = requestEndWait.codexStoppedRequestEndWait(this.sessions)
-
   rewindSupport: NonNullable<SessionAdapter['rewindSupport']> = (sessionId) =>
     this.sessions.get(sessionId)?.historyMode === 'legacy'
       ? { supported: false, reason: 'history-not-paginated' }
       : { supported: true }
-
-  prepareRewind: NonNullable<SessionAdapter['prepareRewind']> = (input) =>
-    codexRewind.prepareCodexRewind(this.session(input.sessionId), input, this.deps.requestTimeoutMs)
-
-  rewind: NonNullable<SessionAdapter['rewind']> = (input) =>
-    codexRewind.rewindCodexSession(this.session(input.sessionId), input, this.deps.requestTimeoutMs)
-
-  recoverRewind: NonNullable<SessionAdapter['recoverRewind']> = (input) =>
-    recoverCodexRewindAtStart(this.sessions, input, this.deps.requestTimeoutMs)
-
+  prepareRewind: NonNullable<SessionAdapter['prepareRewind']> = (i) =>
+    codexRewind.prepareCodexRewind(this.session(i.sessionId), i, this.deps.requestTimeoutMs)
+  rewind: NonNullable<SessionAdapter['rewind']> = (i) =>
+    codexRewind.rewindCodexSession(this.session(i.sessionId), i, this.deps.requestTimeoutMs)
+  recoverRewind: NonNullable<SessionAdapter['recoverRewind']> = (i) =>
+    recoverCodexRewindAtStart(this.sessions, i, this.deps.requestTimeoutMs)
   startupEnding = (id: string, generation: string) => this.acquisitions.endings.get(id, generation)
-  retireStartup = (id: string, generation: string) =>
-    this.acquisitions.endings.retire(id, generation)
-
-  compact: NonNullable<SessionAdapter['compact']> = (input) =>
-    prompts.compactCodexStructuredSession(this.sessions, input, this.deps.requestTimeoutMs)
-
-  changeThreadGoal: NonNullable<SessionAdapter['changeThreadGoal']> = (input) => {
-    const session = this.session(input.sessionId)
+  retireStartup = (id: string, gen: string) => this.acquisitions.endings.retire(id, gen)
+  compact: NonNullable<SessionAdapter['compact']> = (i) =>
+    prompts.compactCodexStructuredSession(this.sessions, i, this.deps.requestTimeoutMs)
+  changeThreadGoal: NonNullable<SessionAdapter['changeThreadGoal']> = (i) => {
+    const s = this.session(i.sessionId)
     return changeCodexThreadGoalWithSettings(
-      session,
-      input,
+      s,
+      i,
       this.deps.requestTimeoutMs,
-      () => this.sessions.get(input.sessionId) === session
+      () => this.sessions.get(i.sessionId) === s
     )
   }
-
   answerPrompt: SessionAdapter['answerPrompt'] = (request) =>
     prompts.answerCodexStructuredPrompt({ request, sessions: this.sessions })
-
   async setOption(
-    input: Parameters<SessionAdapter['setOption']>[0]
+    i: Parameters<SessionAdapter['setOption']>[0]
   ): Promise<Readonly<Record<string, string>>> {
-    // Legacy fastMode maps to a service tier before dispatch.
-    if (!isCodexTurnOptionKey(input.key) && input.key !== 'fastMode') {
-      throw new Error(`codex app-server has no thread option named ${input.key}`)
+    if (!isCodexTurnOptionKey(i.key) && i.key !== 'fastMode') {
+      throw new Error(`codex app-server has no thread option named ${i.key}`)
     }
-    return opt.applyCodexStructuredSessionOption(
-      this.session(input.sessionId),
-      input.key,
-      input.value
-    )
+    return opt.applyCodexStructuredSessionOption(this.session(i.sessionId), i.key, i.value)
   }
 
   readOptions = (input: { sessionId: string; fence: number }) =>
@@ -334,14 +304,19 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
   prepareChatDelete: NonNullable<SessionAdapter['prepareChatDelete']> = (id, roots) =>
     prepareCodexSessionDelete(this.sessions.get(id), roots, this.deps.requestTimeoutMs)
 
-  closeSession: NonNullable<SessionAdapter['closeSession']> = (sessionId, observeClose) =>
-    this.teardown.close(sessionId, observeClose)
-  forceCloseSession: NonNullable<SessionAdapter['forceCloseSession']> = (sessionId, observeClose) =>
-    this.teardown.forceClose(sessionId, observeClose)
+  closeSession: NonNullable<SessionAdapter['closeSession']> = (id, obs) => (
+    this.releaseAtRestPrewarm(id),
+    this.teardown.close(id, obs)
+  )
+  forceCloseSession: NonNullable<SessionAdapter['forceCloseSession']> = (id, obs) => (
+    this.releaseAtRestPrewarm(id),
+    this.teardown.forceClose(id, obs)
+  )
   disposeSession: NonNullable<SessionAdapter['disposeSession']> = this.closeSession
-  closeAll = (): Promise<void> => this.teardown.closeAll()
-  releaseAcquisition = (input: { sessionId: string }): Promise<boolean> =>
-    this.teardown.close(input.sessionId)
+  closeAll = (): Promise<void> => (this.prewarms.releaseAll(), this.teardown.closeAll())
+  releaseAcquisition = (i: { sessionId: string }): Promise<boolean> =>
+    this.closeSession(i.sessionId)
+  acknowledgeSessionRelease = (id: string): void => this.releaseAtRestPrewarm(id)
   hasOwnedAcquisition = (sessionId: string): boolean =>
     this.acquisitions.get(sessionId) !== undefined || this.sessions.has(sessionId)
 
