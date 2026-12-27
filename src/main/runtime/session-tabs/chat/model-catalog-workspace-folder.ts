@@ -34,12 +34,30 @@ export class ModelCatalogWorkspaceFolder {
   /** The folder a model catalog read may inspect for project settings; null when the selected
    *  workspace is not a native local directory or names no single workspace. */
   async resolve(selector: string): Promise<string | null> {
+    const resolved = await this.resolveTarget(selector)
+    return resolved && isNativeLocalLocation(resolved.location) ? resolved.path : null
+  }
+
+  /** Command probes use the chat's actual host, including remote workspaces. Only a
+   * floating workspace needs a pinned directory because it has no workspace row. */
+  async resolvePreLaunchCommandTarget(selector: string) {
+    const resolved = await this.resolveTarget(selector)
+    if (!resolved) {
+      return null
+    }
+    return {
+      location: resolved.location,
+      ...(isFloatingWorkspaceSelector(selector) ? { launchDirectory: resolved.path } : {})
+    }
+  }
+
+  private async resolveTarget(selector: string) {
     try {
       const target = isFloatingWorkspaceSelector(selector)
         ? await this.host.resolveFileTarget(selector)
         : this.targetNamed(selector)
-      return target && isNativeLocalLocation(this.locations.ofTarget(target))
-        ? target.worktree.path
+      return target
+        ? { location: this.locations.ofTarget(target), path: target.worktree.path }
         : null
     } catch {
       return null

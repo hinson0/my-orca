@@ -1,5 +1,6 @@
 import type { AgentSessionModelCatalogResult } from '../../agent-session-wire'
 import type { AgentSessionOptionCatalog } from '../catalog-providers/agent-session-option-catalog-types'
+import { supportsAgentSessionInteractionMode } from '../permissions/agent-session-interaction-mode'
 import {
   applyStructuredAgentSessionModelCatalog,
   createStructuredAgentSessionOptionState,
@@ -16,7 +17,12 @@ export function structuredAgentSessionFirstFrameOptionState(
 ): StructuredAgentSessionOptionState {
   const seeded = {
     ...createStructuredAgentSessionOptionState(agent, seed),
-    ...(options.newLaunch ? { newChat: true as const } : {})
+    ...(options.newLaunch
+      ? {
+          newChat: true as const,
+          ...(supportsAgentSessionInteractionMode(agent) ? { interactionModeSupported: true } : {})
+        }
+      : {})
   }
   return held && seed
     ? applyStructuredAgentSessionModelCatalog(seeded, seed, held, options)

@@ -11,6 +11,7 @@ import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folde
 import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
 import type { Repo } from '../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../shared/worktree/types'
+import { getRepoMainWorktreeId } from '#shared/worktree/id'
 import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import type { NativeChatComposerDraft } from '@/store/native-chat/drafts/native-chat-composer-draft-storage'
 
@@ -236,4 +237,40 @@ export function isQuickComposerDraftNonEmpty(
     return true
   }
   return hasStagedFiles
+}
+
+/** New Git worktrees borrow a non-bare checkout on the same host so repo-scoped skills appear before creation. */
+export function resolveQuickComposerDiscoveryScope(
+  target: QuickComposerTarget,
+  repos: readonly Repo[],
+  worktreesByRepo: Readonly<Record<string, readonly Worktree[]>>
+): { executionHostId: ExecutionHostId; worktreeId?: string } {
+  if (target.kind === 'home') {
+    return { executionHostId: target.hostId }
+  }
+  if (target.kind === 'folder-group') {
+    return target.mode === 'existing'
+      ? { executionHostId: target.hostId, worktreeId: target.workspaceKey }
+      : { executionHostId: target.hostId }
+  }
+  if (target.kind === 'folder-repo' || target.mode === 'existing') {
+    return { executionHostId: target.hostId, worktreeId: target.worktreeId }
+  }
+  const repo = repos.find(
+    (row) => row.id === target.repoId && getRepoExecutionHostId(row) === target.hostId
+  )
+  if (!repo) {
+    return { executionHostId: target.hostId }
+  }
+  const mainId = repo.path ? getRepoMainWorktreeId({ ...repo, path: repo.path }) : undefined
+  const hostWorktrees = (worktreesByRepo[repo.id] ?? []).filter(
+    (wt) => (wt.hostId ?? LOCAL_EXECUTION_HOST_ID) === target.hostId
+  )
+  if (hostWorktrees.length === 0) {
+    return { executionHostId: target.hostId, ...(mainId ? { worktreeId: mainId } : {}) }
+  }
+  const mainRow = mainId ? hostWorktrees.find((wt) => wt.id === mainId) : undefined
+  const chosenId =
+    mainRow && !mainRow.isBare ? mainRow.id : hostWorktrees.find((wt) => !wt.isBare)?.id
+  return { executionHostId: target.hostId, ...(chosenId ? { worktreeId: chosenId } : {}) }
 }

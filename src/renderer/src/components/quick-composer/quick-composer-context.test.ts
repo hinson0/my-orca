@@ -10,6 +10,7 @@ import type { Worktree } from '../../../../shared/worktree/types'
 import {
   isQuickComposerDraftNonEmpty,
   resolveQuickComposerDefaultTarget,
+  resolveQuickComposerDiscoveryScope,
   resolveQuickComposerHostForHome,
   toggleQuickComposerHomeTarget,
   type QuickComposerContextSnapshot
@@ -370,5 +371,64 @@ describe('quick-composer-context', () => {
       sessionOptions: opts,
       notice: null
     })
+  })
+
+  it('resolves discovery scope across Home, multi-host repos, and bare checkouts', () => {
+    const snap = makeSnapshot({
+      repoWorktrees: {
+        'repo-a': [
+          makeWorktree({
+            id: 'repo-a::/tmp/repo-a',
+            repoId: 'repo-a',
+            path: '/tmp/repo-a',
+            branch: '',
+            isBare: true,
+            hostId: 'local'
+          }),
+          makeWorktree({
+            id: 'wt-local-feature',
+            repoId: 'repo-a',
+            path: '/tmp/repo-a-feature',
+            branch: 'refs/heads/feat',
+            hostId: 'local'
+          }),
+          makeWorktree({
+            id: 'wt-ssh-main',
+            repoId: 'repo-a',
+            path: '/home/dev/repo-a',
+            branch: 'refs/heads/main',
+            hostId: 'ssh:dev-box'
+          })
+        ]
+      }
+    })
+    expect(
+      resolveQuickComposerDiscoveryScope(
+        { kind: 'home', hostId: 'local' },
+        snap.repos,
+        snap.repoWorktrees
+      )
+    ).toEqual({ executionHostId: 'local' })
+    expect(
+      resolveQuickComposerDiscoveryScope(
+        { kind: 'folder-group', hostId: 'local', projectGroupId: 'group-docs', mode: 'new' },
+        snap.repos,
+        snap.repoWorktrees
+      )
+    ).toEqual({ executionHostId: 'local' })
+    expect(
+      resolveQuickComposerDiscoveryScope(
+        { kind: 'git', hostId: 'local', repoId: 'repo-a', mode: 'new' },
+        snap.repos,
+        snap.repoWorktrees
+      )
+    ).toEqual({ executionHostId: 'local', worktreeId: 'wt-local-feature' })
+    expect(
+      resolveQuickComposerDiscoveryScope(
+        { kind: 'git', hostId: 'ssh:dev-box', repoId: 'repo-a', mode: 'new' },
+        snap.repos,
+        snap.repoWorktrees
+      )
+    ).toEqual({ executionHostId: 'ssh:dev-box', worktreeId: 'wt-ssh-main' })
   })
 })

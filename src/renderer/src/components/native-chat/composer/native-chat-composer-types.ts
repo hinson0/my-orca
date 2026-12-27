@@ -102,10 +102,9 @@ export type NativeChatComposerProps = {
   launchSeed?: NativeChatLaunchSeed
   /** Structured journal transport; absent keeps the existing PTY path unchanged. */
   structuredTransport?: NativeChatStructuredComposerTransport
-  /** Compose against the source checkout until the new workspace and session exist. */
+  /** Pre-session composer with option controls (Quick Composer or pending worktree creation). */
   workspacePending?: true
-  /** The first prompt in an agent's launch panel: two lines that grow, Attach and dictation as its only controls,
-   *  no /resume, the launch workspace's skills, and a draft kept in memory until the launch. */
+  /** Bare first-prompt box in an agent's launch panel: Attach/dictation only, target skills and agent built-ins, in-memory draft. */
   launchPrompt?: { placeholder: string; onEmptySubmit: () => void }
   /** Cmd/Ctrl+Shift+Enter steers the head queued card; false when it can't. */
   steerHead?: () => boolean

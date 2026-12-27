@@ -88,9 +88,9 @@ export function useNativeChatComposerSubmit(args: {
     }
   }, [held, structuredTransport])
   const threadGoal = structuredTransport?.threadGoal
-  // Goal entry is part of the draft: it survives the chat view being released.
+  // Goal entry is part of the draft: it survives the chat view being released. Launch prompts render no goal chip.
   const [entered, setEntered] = useNativeChatViewState(`goal-entry:${draftScopeKey}`, false)
-  const active = entered && structuredTransport !== undefined
+  const active = entered && structuredTransport !== undefined && submitEmpty === undefined
 
   const interceptPick = useCallback(
     <TItem extends NativeChatPickerItem>(pick: (item: TItem) => void) =>
@@ -102,10 +102,10 @@ export function useNativeChatComposerSubmit(args: {
         const modePick =
           mode !== null &&
           structuredTransport?.optionSnapshot.some((entry) => entry.id === 'interactionMode')
-        if (
-          !structuredTransport ||
-          (!modePick && !structuredAgentSessionPickEntersGoalMode(item, threadGoal !== undefined))
-        ) {
+        const entersGoal =
+          submitEmpty === undefined &&
+          structuredAgentSessionPickEntersGoalMode(item, threadGoal !== undefined)
+        if (!structuredTransport || (!modePick && !entersGoal)) {
           pick(item)
           return
         }
@@ -146,6 +146,7 @@ export function useNativeChatComposerSubmit(args: {
       setDraft,
       setEntered,
       structuredTransport,
+      submitEmpty,
       textareaRef,
       threadGoal
     ]

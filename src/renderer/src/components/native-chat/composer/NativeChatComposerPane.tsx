@@ -117,7 +117,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
 
     const { picker, orcaCommands, sideChat, sideChatOpening, sideChatSent } =
       useNativeChatComposerCommandPicker({
-        mode: editSession ? 'edit' : launchPrompt || pending ? 'launch' : undefined,
+        mode: editSession ? 'edit' : launchPrompt ? 'launch' : pending ? 'pending' : undefined,
         agent,
         terminalTabId,
         draftScopeKey,

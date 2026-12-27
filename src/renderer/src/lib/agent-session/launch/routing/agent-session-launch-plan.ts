@@ -52,6 +52,7 @@ export type AgentSessionLaunchRequest = AgentLaunchRouteArgs & {
   /** Options this launch asks for over the saved chat defaults, e.g. an action's model. */
   launchOptions?: Readonly<Record<string, string>>
   chatLaunchOptions?: Readonly<Record<string, string>>
+  promptSkills?: AgentSessionLaunchVerdict['promptSkills']
 }
 
 /** Carry the decided route and delivery fields in memory so post-create launches and same-session retries reuse them without re-resolving. */
@@ -162,6 +163,7 @@ export function adoptAgentSessionLaunchVerdict(
 ): AgentSessionLaunchPlan {
   verdict = {
     ...verdict,
+    ...(verdict.promptSkills !== undefined ? { promptSkills: [...verdict.promptSkills] } : {}),
     ...(verdict.launchOptions !== undefined ? { launchOptions: { ...verdict.launchOptions } } : {}),
     ...(verdict.chatLaunchOptions !== undefined
       ? { chatLaunchOptions: { ...verdict.chatLaunchOptions } }
@@ -312,6 +314,7 @@ export function planAgentSessionLaunch(
     ...(request.launchOptions ? { launchOptions: request.launchOptions } : {}),
     ...(request.chatLaunchOptions !== undefined
       ? { chatLaunchOptions: request.chatLaunchOptions }
-      : {})
+      : {}),
+    ...(request.promptSkills?.length ? { promptSkills: request.promptSkills } : {})
   })
 }

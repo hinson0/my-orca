@@ -103,6 +103,7 @@ export function routeNewTabLaunch(
     ...(args.chatSessionOptions !== undefined
       ? { chatLaunchOptions: args.chatSessionOptions }
       : {}),
+    ...(args.promptSkills?.length ? { promptSkills: args.promptSkills } : {}),
     onPromptDelivered,
     ...(args.promptKeptByCaller ? { promptKeptByCaller: true as const } : {})
   }

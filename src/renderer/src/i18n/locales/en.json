@@ -36830,7 +36830,7 @@
     "reuseWorktree": "Existing worktrees",
     "reuseFolder": "Existing folders",
     "homeFolderHint": "threads/home",
-    "directLaunchAttachmentsUnsupported": "Attachments and skills are currently only supported when creating a new Git worktree.",
+    "directLaunchAttachmentsUnsupported": "Attachments are currently only supported when creating a new Git worktree.",
     "invalidHost": "The selected host is unavailable.",
     "launchCancelled": "Could not open the selected workspace.",
     "launchRefused": "Could not start the agent in this workspace.",
