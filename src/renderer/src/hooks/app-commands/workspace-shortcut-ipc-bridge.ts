@@ -12,7 +12,7 @@ import { showWorkspaceListThen } from '../../components/app-rail/app-rail-naviga
 import { isWorkspaceBoardAvailable } from '../../../../shared/settings/workspace-board-availability'
 import { toggleAgentDashboardFromShortcut } from './agent-dashboard-command'
 import { openNewWorkspaceFromShortcut } from './new-workspace-command'
-import { openQuickComposerFromShortcut } from '@/components/quick-composer/quick-composer-store'
+import { openQuickNewChatFromShortcut } from '@/lib/quick-new-chat/quick-new-chat-launch'
 import { toggleQuickOpenFromShortcut } from './quick-open-command'
 import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/worktree-creation-surface'
 import { canNavigateWorktreeHistory } from '../../app-shell/chrome/titlebar-worktree-history-controls'
@@ -119,7 +119,7 @@ export function registerWorkspaceShortcutIpcBridge(unsubs: (() => void)[]): void
   if (window.api.ui.onOpenQuickComposer) {
     unsubs.push(
       window.api.ui.onOpenQuickComposer(() => {
-        runBuiltInOrReplacement('composer.quickNew', openQuickComposerFromShortcut)
+        runBuiltInOrReplacement('composer.quickNew', openQuickNewChatFromShortcut)
       })
     )
   }

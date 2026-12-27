@@ -46,7 +46,7 @@ export function useNativeChatComposerCommandPicker(
     Pick<ResumeArgs, 'editor' | 'setNotice'> & {
       structuredTransport: NativeChatStructuredComposerTransport | undefined
       /** `edit` edits a queued message; `launch` is a bare first-prompt box with no option controls;
-       *  `pending` is a full pre-session composer (Quick Composer / worktree creation) with option controls. */
+       *  `pending` is a full pre-session composer (pending worktree creation) with option controls. */
       mode?: 'edit' | 'launch' | 'pending'
       room: NativeChatComposerRoom | undefined
     }

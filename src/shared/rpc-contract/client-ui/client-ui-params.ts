@@ -113,7 +113,7 @@ export const TopLevelViewSchema = lazyZodSchema(() =>
       'space',
       'skills',
       'plugins',
-      // Bot templates was a view before it became a dialog; an older peer can still send it.
+      // Bot templates and quick-composer were views before retirement; older peers can still send them.
       'botTemplates',
       'artifacts',
       'mobile',
