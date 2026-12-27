@@ -66,9 +66,9 @@ export async function checkAgentCliVersion(
     const minimum = agentCliMinimumVersion(version, minimumVersions)
     return minimum === null || compareAppVersions(version, minimum) >= 0
   }
-  const reader: AgentCliVersionReader =
-    read ?? ((probeInput) => readCachedAgentCliVersion(probeInput, parseCliVersion, isSupported))
-  const { version, started, cwdAccessDenied } = await reader(input)
+  const { version, started, cwdAccessDenied } = await (read
+    ? read(input)
+    : readCachedAgentCliVersion(input, parseCliVersion, isSupported))
   if (version === null) {
     if (cwdAccessDenied) {
       return { status: 'cwdAccessDenied', version: null }

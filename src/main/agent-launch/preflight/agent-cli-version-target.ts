@@ -55,12 +55,12 @@ export async function resolveBareWindowsDiscoveryProgram(
   pathEnv: string | undefined,
   signal?: AbortSignal
 ): Promise<string | null> {
-  const names = EXPLICIT_WINDOWS_EXEC_EXT.test(program)
-    ? [program]
-    : [`${program}.com`, `${program}.exe`]
   if (!pathEnv) {
     return null
   }
+  const names = EXPLICIT_WINDOWS_EXEC_EXT.test(program)
+    ? [program]
+    : [`${program}.com`, `${program}.exe`]
   for (const rawEntry of pathEnv.split(';')) {
     const dir = stripWindowsPathQuotes(rawEntry.trim()).trim()
     if (!dir || !win32.isAbsolute(dir)) {
@@ -84,14 +84,7 @@ export async function resolveVersionProbeSpawn(
   const windows = process.platform === 'win32'
   const sourceEnv = input.env ?? process.env
   let spawnEnv = windows ? { ...sourceEnv } : sourceEnv
-  const rawPathKey = windows ? firstWindowsPathKey(sourceEnv) : undefined
-  const discoveryPath = windows
-    ? (readWindowsDiscoveryPath(sourceEnv, 'win32', rawPathKey) ??
-      (rawPathKey ? sourceEnv[rawPathKey] : undefined))
-    : undefined
   boundWindowsPathEnv(spawnEnv)
-  const pathKey = windows ? firstWindowsPathKey(spawnEnv) : undefined
-  const spawnPath = pathKey ? spawnEnv[pathKey] : (spawnEnv.PATH ?? spawnEnv.Path)
   const baseCwd = input.cwd ?? process.cwd()
   if (/[\\/]/.test(input.program)) {
     return {
@@ -102,23 +95,31 @@ export async function resolveVersionProbeSpawn(
       resolvedProgram: resolve(baseCwd, input.program)
     }
   }
-  if (windows && discoveryPath !== spawnPath) {
-    const found = await resolveBareWindowsDiscoveryProgram(
-      input.program,
-      discoveryPath,
-      operation?.signal
-    )
-    assertStructuredAgentResolutionCurrent(operation)
-    if (!found || !win32.isAbsolute(found)) {
-      return { kind: 'absent' }
+  const pathKey = windows ? firstWindowsPathKey(spawnEnv) : undefined
+  const spawnPath = pathKey ? spawnEnv[pathKey] : (spawnEnv.PATH ?? spawnEnv.Path)
+  if (windows) {
+    const rawPathKey = firstWindowsPathKey(sourceEnv)
+    const discoveryPath =
+      readWindowsDiscoveryPath(sourceEnv, 'win32', rawPathKey) ??
+      (rawPathKey ? sourceEnv[rawPathKey] : undefined)
+    if (discoveryPath !== spawnPath) {
+      const found = await resolveBareWindowsDiscoveryProgram(
+        input.program,
+        discoveryPath,
+        operation?.signal
+      )
+      assertStructuredAgentResolutionCurrent(operation)
+      if (!found || !win32.isAbsolute(found)) {
+        return { kind: 'absent' }
+      }
+      spawnEnv = await withCliRuntimeOnPathAsync(found, spawnEnv, {
+        platform: 'win32',
+        signal: operation?.signal
+      })
+      assertStructuredAgentResolutionCurrent(operation)
+      boundWindowsPathEnv(spawnEnv)
+      return { kind: 'ready', windows, spawnEnv, spawnProgram: found, resolvedProgram: found }
     }
-    spawnEnv = await withCliRuntimeOnPathAsync(found, spawnEnv, {
-      platform: 'win32',
-      signal: operation?.signal
-    })
-    assertStructuredAgentResolutionCurrent(operation)
-    boundWindowsPathEnv(spawnEnv)
-    return { kind: 'ready', windows, spawnEnv, spawnProgram: found, resolvedProgram: found }
   }
   const found = await resolveCliCommandAsync(input.program, {
     pathEnv: pathEnvRelativeTo(spawnPath, baseCwd),
@@ -200,6 +201,10 @@ function stampHasStaticWrapperTarget(executableStamp: string): boolean {
   }
 }
 
+function isKnownShimPath(filePath: string): boolean {
+  return CWD_SENSITIVE_SHIM_PATH.test(filePath) || SHIM_MANAGER_BINARY.test(filePath)
+}
+
 export async function resolveVersionCacheDescriptor(
   input: AgentCliVersionInput
 ): Promise<VersionCacheDescriptor> {
@@ -220,34 +225,25 @@ export async function resolveVersionCacheDescriptor(
       return { kind: 'unreadable' }
     }
     const targetStat = targetPath === resolvedProgram ? entryStat : await stat(targetPath)
-    const knownShimPath =
-      CWD_SENSITIVE_SHIM_PATH.test(resolvedProgram) ||
-      SHIM_MANAGER_BINARY.test(resolvedProgram) ||
-      CWD_SENSITIVE_SHIM_PATH.test(targetPath) ||
-      SHIM_MANAGER_BINARY.test(targetPath)
+    const knownShimPath = isKnownShimPath(resolvedProgram) || isKnownShimPath(targetPath)
     const staticExecutable =
       !knownShimPath &&
       !(await hasPnpmShimSidecar(resolvedProgram)) &&
       (stampHasStaticWrapperTarget(executableStamp) || (await isNativeBinaryTarget(targetPath)))
     const dynamicShim = !staticExecutable
     const norm = (value: string): string => (windows ? value.toLowerCase() : value)
+    const statStamp = (fileStat: typeof entryStat) => [
+      fileStat.dev,
+      fileStat.ino,
+      fileStat.size,
+      fileStat.mtimeMs,
+      windows ? 0 : fileStat.mode
+    ]
     const key = JSON.stringify([
       norm(resolvedProgram),
-      [
-        entryStat.dev,
-        entryStat.ino,
-        entryStat.size,
-        entryStat.mtimeMs,
-        windows ? 0 : entryStat.mode
-      ],
+      statStamp(entryStat),
       norm(targetPath),
-      [
-        targetStat.dev,
-        targetStat.ino,
-        targetStat.size,
-        targetStat.mtimeMs,
-        windows ? 0 : targetStat.mode
-      ],
+      statStamp(targetStat),
       executableStamp,
       prefixArgs,
       dynamicShim ? norm(baseCwd) : ''

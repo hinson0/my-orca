@@ -279,12 +279,11 @@ export async function foundConversation(
       }
     }
     await register()
-    const created =
-      !replayed && !options.firstMessage && !params.adopt && !params.fork
-        ? store.getRecord(sessionId)
-        : null
-    if (created) {
-      deps.adapter.prewarmAtRestSession?.(created)
+    if (!replayed && !options.firstMessage && !params.adopt && !params.fork) {
+      const created = store.getRecord(sessionId)
+      if (created) {
+        deps.adapter.prewarmAtRestSession?.(created)
+      }
     }
     context.publishStatus(sessionId)
     const tabId = store.getSessionTabId(sessionId)

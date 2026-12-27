@@ -97,7 +97,7 @@ export async function readCachedVersionWithProbe(
   const cacheKey = JSON.stringify([parserCacheId(parseVersion), descriptor.key])
   const cached = versionCache.get(cacheKey)
   if (cached && cached.generation === versionCacheGeneration && Date.now() < cached.expiresAt) {
-    if (!shouldCache || shouldCache(cached.version)) {
+    if (shouldCache?.(cached.version) !== false) {
       return verifyCwd(cached.version)
     }
     versionCache.delete(cacheKey)
@@ -113,7 +113,7 @@ export async function readCachedVersionWithProbe(
     const probed = await rawProbe(input, parseVersion)
     if (
       probed.version !== null &&
-      (!shouldCache || shouldCache(probed.version)) &&
+      shouldCache?.(probed.version) !== false &&
       versionCacheGeneration === generationAtStart
     ) {
       const after = await resolveVersionCacheDescriptor(input)

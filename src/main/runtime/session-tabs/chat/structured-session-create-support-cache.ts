@@ -30,6 +30,33 @@ function bindInvalidation(): void {
 
 type CreateSupportResult = Awaited<ReturnType<typeof structuredAgentCreateSupportAt>>
 
+type CreateSupportCacheKeyInput = {
+  placeKey: string
+  location: AgentSessionExecutionLocation
+  agent: StructuredAgentId
+  options?: StructuredAgentCreateSupportOptions
+  readSettings: () => LaunchEnvironmentSettings
+}
+
+function buildCreateSupportCacheKey(input: CreateSupportCacheKeyInput): string | null {
+  try {
+    const { agent, options } = input
+    return JSON.stringify([
+      createSupportCacheEpoch,
+      hostShellEnvironmentRevision(),
+      input.placeKey,
+      input.location,
+      agent,
+      Boolean(options?.requireInstalledChatProgram),
+      Boolean(options?.requireChatToolIdentity),
+      Boolean(options?.resumesConversation),
+      structuredAgentLaunchSettingsFingerprint(agent, input.readSettings())
+    ])
+  } catch {
+    return null
+  }
+}
+
 export class StructuredCreateSupportCache {
   private readonly cache = new BoundedMap<
     string,
@@ -38,33 +65,11 @@ export class StructuredCreateSupportCache {
   private readonly inFlight = new Map<string, Promise<CreateSupportResult>>()
 
   async run(
-    input: {
-      placeKey: string
-      location: AgentSessionExecutionLocation
-      agent: StructuredAgentId
-      options?: StructuredAgentCreateSupportOptions
-      readSettings: () => LaunchEnvironmentSettings
-    },
+    input: CreateSupportCacheKeyInput,
     compute: () => Promise<CreateSupportResult>
   ): Promise<CreateSupportResult> {
     bindInvalidation()
-    let cacheKey: string | null = null
-    try {
-      const { agent, options } = input
-      cacheKey = JSON.stringify([
-        createSupportCacheEpoch,
-        hostShellEnvironmentRevision(),
-        input.placeKey,
-        input.location,
-        agent,
-        Boolean(options?.requireInstalledChatProgram),
-        Boolean(options?.requireChatToolIdentity),
-        Boolean(options?.resumesConversation),
-        structuredAgentLaunchSettingsFingerprint(agent, input.readSettings())
-      ])
-    } catch {
-      cacheKey = null
-    }
+    const cacheKey = buildCreateSupportCacheKey(input)
     if (cacheKey) {
       const cached = this.cache.get(cacheKey)
       if (cached && Date.now() < cached.expiresAt) {
@@ -94,36 +99,49 @@ export class StructuredCreateSupportCache {
   }
 }
 
+type CreateSupportCacheDeps = {
+  runtime: Parameters<typeof structuredAgentCreateSupportAt>[0]['runtime']
+  accountHome: Parameters<typeof structuredAgentCreateSupportAt>[0]['accountHome']
+  readSettings: () => LaunchEnvironmentSettings
+  resolveWorktreeLocation: (selector: string) => Promise<AgentSessionExecutionLocation>
+  resolveWorktreePath: (selector: string) => Promise<string>
+  resolveRepoLocation: (repoSelector: string) => Promise<{
+    placeKey: string
+    location: AgentSessionExecutionLocation
+    path: string
+  }>
+}
+
+async function resolveCreateSupportPlace(
+  place: string | { repo: string },
+  deps: Pick<
+    CreateSupportCacheDeps,
+    'resolveWorktreeLocation' | 'resolveWorktreePath' | 'resolveRepoLocation'
+  >
+) {
+  if (typeof place === 'string') {
+    return {
+      placeKey: `w:${place}`,
+      location: await deps.resolveWorktreeLocation(place),
+      workspacePath: () => deps.resolveWorktreePath(place)
+    }
+  }
+  const repo = await deps.resolveRepoLocation(place.repo)
+  return {
+    placeKey: repo.placeKey,
+    location: repo.location,
+    workspacePath: async () => repo.path
+  }
+}
+
 export async function runCachedStructuredCreateSupport(
   cache: StructuredCreateSupportCache,
   place: string | { repo: string },
   agent: StructuredAgentId,
   options: StructuredAgentCreateSupportOptions | undefined,
-  deps: {
-    runtime: Parameters<typeof structuredAgentCreateSupportAt>[0]['runtime']
-    accountHome: Parameters<typeof structuredAgentCreateSupportAt>[0]['accountHome']
-    readSettings: () => LaunchEnvironmentSettings
-    resolveWorktreeLocation: (selector: string) => Promise<AgentSessionExecutionLocation>
-    resolveWorktreePath: (selector: string) => Promise<string>
-    resolveRepoLocation: (repoSelector: string) => Promise<{
-      placeKey: string
-      location: AgentSessionExecutionLocation
-      path: string
-    }>
-  }
+  deps: CreateSupportCacheDeps
 ): Promise<CreateSupportResult> {
-  const resolved =
-    typeof place === 'string'
-      ? {
-          placeKey: `w:${place}`,
-          location: await deps.resolveWorktreeLocation(place),
-          workspacePath: () => deps.resolveWorktreePath(place)
-        }
-      : await deps.resolveRepoLocation(place.repo).then((repo) => ({
-          placeKey: repo.placeKey,
-          location: repo.location,
-          workspacePath: async () => repo.path
-        }))
+  const resolved = await resolveCreateSupportPlace(place, deps)
   return cache.run(
     {
       placeKey: resolved.placeKey,

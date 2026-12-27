@@ -170,17 +170,8 @@ export class AcpLaunchGate {
         waited: false
       })
     }
-    if (
-      priority === 'session' &&
-      existing.holder.priority === 'listing' &&
-      !existing.holder.preempted
-    ) {
-      existing.holder.preempted = true
-      try {
-        existing.holder.onPreempt?.()
-      } catch {
-        // Preemption is advisory; cleanup release still governs the window.
-      }
+    if (priority === 'session') {
+      this.preemptHolder(existing.holder)
     }
     return new Promise<{ release: () => void; waited: boolean }>((resolve, reject) => {
       let settled = false
@@ -217,15 +208,12 @@ export class AcpLaunchGate {
         }
       }
       signal?.addEventListener('abort', onAbort, { once: true })
-      if (priority === 'session') {
-        const firstListingIndex = waiters.findIndex((queued) => queued.priority === 'listing')
-        if (firstListingIndex === -1) {
-          waiters.push(waiter)
-        } else {
-          waiters.splice(firstListingIndex, 0, waiter)
-        }
-      } else {
+      const insertAt =
+        priority === 'session' ? waiters.findIndex((queued) => queued.priority === 'listing') : -1
+      if (insertAt === -1) {
         waiters.push(waiter)
+      } else {
+        waiters.splice(insertAt, 0, waiter)
       }
     })
   }
@@ -241,22 +229,28 @@ export class AcpLaunchGate {
     }
   }
 
+  private preemptHolder(holder: SpawnWindowHolder): void {
+    if (holder.priority !== 'listing' || holder.preempted) {
+      return
+    }
+    holder.preempted = true
+    try {
+      holder.onPreempt?.()
+    } catch {
+      // Preemption is advisory; cleanup release still governs the window.
+    }
+  }
+
   private releaseSpawnWindow(key: string, state: SpawnWindowState): void {
     const next = state.waiters.shift()
     if (next) {
-      const hasQueuedSession =
-        next.priority === 'listing' && state.waiters.some((queued) => queued.priority === 'session')
       state.holder = {
         priority: next.priority,
         onPreempt: next.onPreempt,
-        preempted: hasQueuedSession
+        preempted: false
       }
-      if (hasQueuedSession) {
-        try {
-          next.onPreempt?.()
-        } catch {
-          // Waiter cleanup handles abort on grant.
-        }
+      if (state.waiters.some((queued) => queued.priority === 'session')) {
+        this.preemptHolder(state.holder)
       }
       next.grant()
       return

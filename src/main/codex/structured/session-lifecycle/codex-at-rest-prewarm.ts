@@ -86,8 +86,8 @@ export function createCodexPrewarmLaunchResolver(
     }
     const agentEnv = baseEnv ?? (await environment.resolveAgentEnvironment('codex'))
     const selection = await deps.prepareLaunchAccountHome?.(record, cwd)
-    const preparedAccount = selection && 'home' in selection ? selection : null
-    const selectedHome = selection && 'home' in selection ? selection.home : selection
+    const [preparedAccount, selectedHome] =
+      selection && 'home' in selection ? [selection, selection.home] : [null, selection]
     const accountHome = requireLegacyAgentSessionAccountHome(selectedHome ?? record.accountHome)
     const codexHome = accountHome.path || agentEnv.CODEX_HOME || getSystemCodexHomePath()
     const launchAccount = verifyCodexLaunchAccountBinding(preparedAccount, codexHome)

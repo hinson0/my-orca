@@ -32,7 +32,7 @@ describe('ACP direct-login launchAccount.atLaunch budget (#35)', () => {
         pin: { accountHomeVariable: 'GEMINI_HOME' },
         resolve: async () => ({ variable: 'GEMINI_HOME', path: accountPath }),
         prepare: async () => ({ key: '', target: '' }),
-        environment: (_h, env) => env
+        environment: (_home, env) => env
       },
       prepareSessionStore: async ({ sessionId }) => ({
         args: ['--app-data-dir', join(dataDirectory, sessionId)]
@@ -109,27 +109,24 @@ describe('ACP direct-login launchAccount.atLaunch budget (#35)', () => {
         events: { tryAppendTransition: () => ({ accepted: true }) }
       } as never)
 
+    const openChat = (sessionId: string, acquisitionGeneration: string) =>
+      adapter.open({
+        sessionId,
+        fence: 1,
+        acquisitionGeneration,
+        signal: new AbortController().signal,
+        permissionMode: () => null
+      })
+
     const chat1 = await acquire('chat-1')
     expect(atLaunchCalls).toBe(1)
 
     const chat2Promise = acquire('chat-2')
-    await adapter.open({
-      sessionId: 'chat-1',
-      fence: 1,
-      acquisitionGeneration: chat1.acquisitionGeneration,
-      signal: new AbortController().signal,
-      permissionMode: () => null
-    })
+    await openChat('chat-1', chat1.acquisitionGeneration)
     const chat2 = await chat2Promise
     expect(atLaunchCalls).toBe(3)
 
-    await adapter.open({
-      sessionId: 'chat-2',
-      fence: 1,
-      acquisitionGeneration: chat2.acquisitionGeneration,
-      signal: new AbortController().signal,
-      permissionMode: () => null
-    })
+    await openChat('chat-2', chat2.acquisitionGeneration)
     await adapter.closeAll()
   })
 })

@@ -570,7 +570,7 @@ describe('ACP startup window across real session, listing, and command paths', (
         pin: { accountHomeVariable: 'GEMINI_HOME' },
         resolve: async () => home(accountPath),
         prepare: async () => ({ key: '', target: '' }),
-        environment: (_h, env) => env
+        environment: (_home, env) => env
       },
       prepareSessionStore: async ({ sessionId }) => ({
         args: ['--app-data-dir', `${sessionId}-rev-${observedDirectRev}`]
@@ -704,14 +704,17 @@ describe('ACP startup window across real session, listing, and command paths', (
     expect(chatSpawnedBeforeListingExit).toBe(false)
     expect(spawnedArgsBySession.get('chat-1')).toEqual(['acp', '--app-data-dir', 'chat-1-rev-1'])
 
+    const openChat = (sessionId: string, acquisitionGeneration: string) =>
+      adapter.open({
+        sessionId,
+        fence: 1,
+        acquisitionGeneration,
+        signal: new AbortController().signal,
+        permissionMode: () => null
+      })
+
     chat1OpenGate.resolve()
-    await adapter.open({
-      sessionId: 'chat-1',
-      fence: 1,
-      acquisitionGeneration: chat1.acquisitionGeneration,
-      signal: new AbortController().signal,
-      permissionMode: () => null
-    })
+    await openChat('chat-1', chat1.acquisitionGeneration)
 
     // 2. On-demand `/` command discovery holding the spawn window is also preempted without retryableFailure cooldown.
     const cmdEntered = Promise.withResolvers<void>()
@@ -753,23 +756,11 @@ describe('ACP startup window across real session, listing, and command paths', (
       const chat3Promise = acquireChat(adapter, 'chat-3')
       await flush()
       pendingExternalDirectRev = 2
-      await adapter.open({
-        sessionId: 'chat-2',
-        fence: 1,
-        acquisitionGeneration: chat2.acquisitionGeneration,
-        signal: new AbortController().signal,
-        permissionMode: () => null
-      })
+      await openChat('chat-2', chat2.acquisitionGeneration)
       const chat3 = await chat3Promise
       expect(spawnedArgsBySession.get('chat-2')).toEqual(['acp', '--app-data-dir', 'chat-2-rev-1'])
       expect(spawnedArgsBySession.get('chat-3')).toEqual(['acp', '--app-data-dir', 'chat-3-rev-2'])
-      await adapter.open({
-        sessionId: 'chat-3',
-        fence: 1,
-        acquisitionGeneration: chat3.acquisitionGeneration,
-        signal: new AbortController().signal,
-        permissionMode: () => null
-      })
+      await openChat('chat-3', chat3.acquisitionGeneration)
     } finally {
       await rig.dispose().catch(() => undefined)
       await adapter.closeAll()

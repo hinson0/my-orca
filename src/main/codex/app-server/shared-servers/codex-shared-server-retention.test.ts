@@ -73,7 +73,7 @@ describe('CodexSharedServerPool capped idle retention and empty-tab prewarm', ()
       codexVersion: 'codex-cli 0.167.0'
     })
     expect(servers).toHaveLength(1)
-    expect(servers[0]!.requests.map((r) => r.method)).toEqual(['initialize'])
+    expect(servers[0]!.requests.map((request) => request.method)).toEqual(['initialize'])
 
     // Empty tab 1 closes -> 60s countdown starts; empty tab 2 opens at t=55s and extends retention back to 30m.
     releaseFirstTab()

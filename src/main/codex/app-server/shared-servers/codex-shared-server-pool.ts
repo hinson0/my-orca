@@ -96,7 +96,7 @@ export class CodexSharedServerPool {
   ): Promise<CodexAppServerConnection> {
     return openCodexSharedServer(
       {
-        relaying: () => this.relaying,
+        ...this.serverHost,
         kept: this.kept,
         sample: () => {
           this.ceiling.sampleIfStale()
@@ -104,11 +104,7 @@ export class CodexSharedServerPool {
             this.stop(server)
           }
         },
-        liveServer: (spec) => this.liveServer(spec),
-        startServer: (spec) => this.startServer(spec),
-        cancelIdleStop: (server) => this.idleTimers.cancel(server),
-        freeUnleased: (server) => this.freeUnleased(server),
-        ready: (server) => this.contained.get(server) ?? server.ready
+        cancelIdleStop: (server) => this.idleTimers.cancel(server)
       },
       launch,
       handlers,
@@ -123,14 +119,10 @@ export class CodexSharedServerPool {
   ): Promise<() => void> {
     return prewarmCodexSharedServer(
       {
-        relaying: () => this.relaying,
+        ...this.serverHost,
         sample: () => this.ceiling.sampleIfStale(),
-        liveServer: (spec) => this.liveServer(spec),
-        startServer: (spec) => this.startServer(spec),
         scheduleIdleStop: (server) => this.scheduleIdleStop(server),
-        onServerFreed: (server) => this.onServerFreed(server),
-        freeUnleased: (server) => this.freeUnleased(server),
-        ready: (server) => this.contained.get(server) ?? server.ready
+        onServerFreed: (server) => this.onServerFreed(server)
       },
       launch,
       options
@@ -161,6 +153,14 @@ export class CodexSharedServerPool {
     retireAuthMatchingCodexServers(this.servers.values(), codexHome, accountId, (server) =>
       this.onServerFreed(server)
     )
+  }
+
+  private readonly serverHost = {
+    relaying: () => this.relaying,
+    liveServer: (spec: CodexSharedServer['spec']) => this.liveServer(spec),
+    startServer: (spec: CodexSharedServer['spec']) => this.startServer(spec),
+    freeUnleased: (server: CodexSharedServer | null) => this.freeUnleased(server),
+    ready: (server: CodexSharedServer) => this.contained.get(server) ?? server.ready
   }
 
   private readonly cleanupHost = {

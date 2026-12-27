@@ -19,11 +19,8 @@ export async function enterAcpListingGate(
     throw new AgentModelCatalogListingStoppedError(String(error))
   }
   const preempt = new AbortController()
-  const listingSignal = entered?.signal
-    ? AbortSignal.any([entered.signal, preempt.signal])
-    : signal
-      ? AbortSignal.any([signal, preempt.signal])
-      : preempt.signal
+  const baseSignal = entered?.signal ?? signal
+  const listingSignal = baseSignal ? AbortSignal.any([baseSignal, preempt.signal]) : preempt.signal
   let releaseSpawnWindow: (() => void) | undefined
   try {
     releaseSpawnWindow = await gate?.enterSpawnWindow(
