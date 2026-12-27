@@ -1,5 +1,10 @@
 import { useCallback, useMemo } from 'react'
-import { prepareQueuedMessageEditText } from '../../../../../../shared/native-chat/input/queued-messages/queued-message-edit-command'
+import { isAgentChatPermissionMode } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import { isStructuredAgentId } from '../../../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
+import {
+  preparePendingSessionCommandAvailable,
+  prepareQueuedMessageEditText
+} from '../../../../../../shared/native-chat/input/queued-messages/queued-message-edit-command'
 import { useNativeChatPickedAgentCommands } from './use-native-chat-picked-agent-commands'
 import { useNativeChatComposerCatalog } from './use-native-chat-composer-catalog'
 import {
@@ -33,15 +38,15 @@ export function useNativeChatComposerCommandPicker(
     | 'onPickerDemand'
     | 'skillsChecking'
     | 'persistSkillOrigin'
-    | 'launchWorktreeId'
+    | 'launchScope'
     | 'mentionNameMatches'
     | keyof ResumeArgs['editor']
   > &
     Pick<ResumeArgs, 'editor' | 'setNotice'> & {
       structuredTransport: NativeChatStructuredComposerTransport | undefined
-      /** An edit saves into a queued message; a launch prompt has no session to resume and
-       *  lists its workspace's skills. */
-      mode?: 'edit' | 'launch'
+      /** `edit` edits a queued message; `launch` is a bare first-prompt box with no option controls;
+       *  `pending` is a full pre-session composer (Quick Composer / worktree creation) with option controls. */
+      mode?: 'edit' | 'launch' | 'pending'
       room: NativeChatComposerRoom | undefined
     }
 ): {
@@ -56,17 +61,49 @@ export function useNativeChatComposerCommandPicker(
 } {
   const { structuredTransport, editor, setNotice, mode, room, ...pickerArgs } = args
   const { agent, terminalTabId } = pickerArgs
-  const pick =
-    mode === undefined ? structuredTransport?.harnessSwitch?.pickedTargetSelection : undefined
-  const pickedAgent = pick?.agent
-  const pickedMenu = useNativeChatPickedAgentCommands(
-    structuredTransport?.harnessSwitch?.target,
-    structuredTransport?.sessionId,
-    pick,
-    /^\s*[/$]/.test(pickerArgs.draft)
+  const preLaunch = mode === 'launch' || mode === 'pending'
+  const harnessPick =
+    mode === undefined || mode === 'pending'
+      ? structuredTransport?.harnessSwitch?.pickedTargetSelection
+      : undefined
+  const menuAgent = harnessPick?.agent ?? agent
+  const currentPermissionValue = structuredTransport?.optionSnapshot.find(
+    (entry) => entry.id === 'permissionMode' && entry.kind.type === 'select'
   )
-  const menuAgent = pickedAgent ?? agent
-  const reported = pickedAgent ? pickedMenu.commands : structuredTransport?.sessionCommands
+  const preLaunchPermissionMode =
+    harnessPick?.permissionMode ??
+    (currentPermissionValue?.kind.type === 'select' &&
+    isAgentChatPermissionMode(currentPermissionValue.kind.currentValue)
+      ? currentPermissionValue.kind.currentValue
+      : undefined)
+  const queryPick = useMemo(
+    () =>
+      preLaunch
+        ? isStructuredAgentId(menuAgent)
+          ? {
+              agent: menuAgent,
+              ...(preLaunchPermissionMode ? { permissionMode: preLaunchPermissionMode } : {})
+            }
+          : undefined
+        : harnessPick,
+    [harnessPick, menuAgent, preLaunch, preLaunchPermissionMode]
+  )
+  const discoveryTarget = preLaunch
+    ? structuredTransport?.commandDiscoveryTarget !== undefined
+      ? structuredTransport.commandDiscoveryTarget
+      : structuredTransport?.harnessSwitch?.target
+    : structuredTransport?.harnessSwitch?.target
+  const queriedCommands = useNativeChatPickedAgentCommands(
+    discoveryTarget,
+    preLaunch ? undefined : structuredTransport?.sessionId,
+    queryPick,
+    /^\s*[/$]/.test(pickerArgs.draft),
+    preLaunch ? { preLaunch: true, worktree: structuredTransport?.worktreeId } : undefined
+  )
+  const usesQueriedCommands = preLaunch || Boolean(harnessPick?.agent)
+  const reported = usesQueriedCommands
+    ? queriedCommands.commands
+    : structuredTransport?.sessionCommands
   const { agentCommands, sessionSkills } = useNativeChatComposerCatalog(
     agent,
     structuredTransport,
@@ -76,6 +113,8 @@ export function useNativeChatComposerCommandPicker(
   const hostSetsGoals = structuredTransport?.threadGoal !== undefined
   const hostSetsInteractionMode =
     structuredTransport?.optionSnapshot.some((entry) => entry.id === 'interactionMode') === true
+  const hasModelOptions =
+    structuredTransport?.optionSnapshot.some((entry) => entry.category === 'model') === true
   const opensMcpPanel = structuredTransport?.mcpPanel !== undefined
   const acceptsText = useMemo(
     () =>
@@ -88,16 +127,34 @@ export function useNativeChatComposerCommandPicker(
       ),
     [agent, reported, hostSetsGoals, hostSetsInteractionMode, opensMcpPanel]
   )
-  const commandAvailable = useCallback(
-    (name: string) => mode === undefined || acceptsText(`/${name}`),
-    [mode, acceptsText]
+  const pendingCommandAvailable = useMemo(
+    () => preparePendingSessionCommandAvailable(hasModelOptions),
+    [hasModelOptions]
   )
-  const onPickerDemand = pickedAgent ? pickedMenu.setOpen : structuredTransport?.setCommandsMenuOpen
+  const commandAvailable = useCallback(
+    (name: string) =>
+      mode === undefined
+        ? true
+        : mode === 'pending'
+          ? pendingCommandAvailable(name)
+          : acceptsText(`/${name}`),
+    [acceptsText, mode, pendingCommandAvailable]
+  )
+  const onPickerDemand = usesQueriedCommands
+    ? queriedCommands.setOpen
+    : structuredTransport?.setCommandsMenuOpen
   const navigation = useNativeChatMentionNavigation(room, editor.textareaRef)
   const listed = useNativeChatPickerState({
     ...pickerArgs,
     agent: menuAgent,
-    ...(mode === 'launch' ? { launchWorktreeId: structuredTransport?.worktreeId } : {}),
+    ...(preLaunch
+      ? {
+          launchScope: {
+            worktreeId: structuredTransport?.worktreeId,
+            executionHostId: structuredTransport?.launchExecutionHostId
+          }
+        }
+      : {}),
     ...editor,
     agentCommands,
     commandAvailable,
@@ -106,8 +163,8 @@ export function useNativeChatComposerCommandPicker(
     onPickerDemand,
     onPickerOpened: onPickerDemand ? undefined : structuredTransport?.refreshCommands,
     persistSkillOrigin: mode !== 'edit',
-    skillsChecking: pickedAgent
-      ? pickedMenu.checking
+    skillsChecking: usesQueriedCommands
+      ? queriedCommands.checking
       : structuredTransport?.commandsChecking === true
   })
   const { completeItem: complete } = listed

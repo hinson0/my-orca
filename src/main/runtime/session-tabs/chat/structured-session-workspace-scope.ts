@@ -1,3 +1,4 @@
+import { ensureThreadHomeProbeTarget } from '../../repositories/thread-home'
 import { structuredAgentCreateSupportAt } from '../../agent-session/launch/structured-agent-create-support-at'
 import type { RuntimeAutomationTarget } from '../../integrations/automations/runtime-automation-target'
 import { prepareStructuredWorkspaceAuthority } from './structured-workspace-authority'
@@ -323,5 +324,22 @@ export abstract class StructuredSessionWorkspaceScope extends OrcaRuntimeWithStr
     return isNativeLocalLocation(this.structuredAgentSessionLocationForTarget(target))
       ? target.worktree.path
       : null
+  }
+
+  /** Location and optional directory for a session-less pre-launch command probe. */
+  async resolvePreLaunchCommandTarget(
+    worktreeSelector?: string
+  ): Promise<{ location: AgentSessionExecutionLocation; launchDirectory?: string } | null> {
+    if (!worktreeSelector) {
+      return ensureThreadHomeProbeTarget()
+    }
+    try {
+      const target = isFloatingWorkspaceSelector(worktreeSelector)
+        ? await this.resolveRuntimeFileTarget(worktreeSelector)
+        : this.structuredAgentCatalogTarget(worktreeSelector)
+      return target ? { location: this.structuredAgentSessionLocationForTarget(target) } : null
+    } catch {
+      return null
+    }
   }
 }

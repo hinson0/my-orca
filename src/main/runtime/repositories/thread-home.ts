@@ -1,16 +1,40 @@
-import { THREAD_HOME_GROUP_PREFIX } from '../../../shared/folder-workspaces/thread-home'
+import {
+  THREAD_HOME_GROUP_PREFIX,
+  THREAD_HOME_REQUEST
+} from '../../../shared/folder-workspaces/thread-home'
 import type { RuntimeGroupFolderCreateInput } from '../workspaces/creation/runtime-group-folder-setup'
 import { mkdir, lstat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { isRepoOnCatalogHost } from '../../../shared/execution-host/execution-host'
+import {
+  isRepoOnCatalogHost,
+  LOCAL_EXECUTION_HOST_ID
+} from '../../../shared/execution-host/execution-host'
+import type { AgentSessionExecutionLocation } from '../../../shared/agent-session/lifecycle/agent-session-record'
 import { normalizeRuntimePathForComparison } from '../../../shared/file-access/cross-platform-path'
 import { profileStateRoot } from '../../bots/profile-state-root'
 import type { RuntimeStore } from '../construction/runtime-store-contract'
 import type { FolderWorkspaceCreateResult } from '../../../shared/folder-workspaces/folder-workspace-create'
 import type { ProjectGroup } from '../../../shared/project/groups/project-group-types'
 
-function threadHomePath() {
+export function threadHomePath() {
   return join(profileStateRoot(), 'threads', 'home')
+}
+
+export async function ensureThreadHomeProbeTarget(): Promise<{
+  location: AgentSessionExecutionLocation
+  launchDirectory: string
+}> {
+  const launchDirectory = threadHomePath()
+  await mkdir(launchDirectory, { recursive: true })
+  return {
+    location: {
+      executionHostId: LOCAL_EXECUTION_HOST_ID,
+      wslDistro: null,
+      workspaceId: THREAD_HOME_REQUEST,
+      workspaceKind: 'folder'
+    },
+    launchDirectory
+  }
 }
 
 export function isThreadHomeGroup(group: ProjectGroup, path?: string) {

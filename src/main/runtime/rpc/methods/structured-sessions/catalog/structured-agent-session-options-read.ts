@@ -42,7 +42,10 @@ import {
   PICKER_DISPLAY_NAME_MAX_CHARS
 } from '../../../../../../shared/native-chat/input/composer/bound-picker-text'
 import { structuredAgentSessionOptionModels } from '../../../../../native-chat/agent-session-wire/options/structured-agent-session-option-models'
-import { readPickedAgentCommands } from './structured-agent-session-picked-commands'
+import {
+  readPickedAgentCommands,
+  readPreLaunchAgentCommands
+} from './structured-agent-session-picked-commands'
 import { finishedListingIds } from '../../../../../../shared/agent-session/options/model-catalog/structured-agent-session-listing-verified-ids'
 
 function projectCommandForMobile(command: AgentSessionSlashCommand): AgentSessionSlashCommand {
@@ -101,16 +104,18 @@ export const STRUCTURED_AGENT_SESSION_OPTIONS_READ_METHODS = [
     permission: 'workspace',
     share: 'not-shared',
     params: CommandsParams,
-    handler: async ({ sessionId, pickedAgent }, ctx) => {
+    handler: async ({ sessionId, pickedAgent, worktree }, ctx) => {
       // A pick this client can't run gets no list; a refusal would only be retried.
       if (pickedAgent && !clientReadsStructuredSessionAgent(ctx, pickedAgent.agent)) {
         return {}
       }
       const host = await requireInstalledStructuredHost(ctx, sessionId)
       const reply =
-        pickedAgent === undefined
-          ? await host.readCommands(sessionId, clientRequestsCommands(ctx))
-          : await readPickedAgentCommands(host, ctx.runtime, sessionId, pickedAgent)
+        sessionId === undefined
+          ? await readPreLaunchAgentCommands(host, ctx.runtime, pickedAgent!, worktree)
+          : pickedAgent === undefined
+            ? await host.readCommands(sessionId, clientRequestsCommands(ctx))
+            : await readPickedAgentCommands(host, ctx.runtime, sessionId, pickedAgent)
       return ctx.clientKind === 'mobile' ? projectCommandsReplyForMobile(reply) : reply
     }
   }),

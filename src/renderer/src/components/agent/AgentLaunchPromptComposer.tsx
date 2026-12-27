@@ -3,6 +3,7 @@ import { useAppStore } from '@/store'
 import { formatNativeChatFileReference } from '../../../../shared/native-chat/input/composer/agent-image-paste'
 import { useTranslate } from '@/i18n/use-translate'
 import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership/worktree-runtime-owner'
+import { structuredAgentSessionTargetForHost } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import { NativeChatComposer } from '../native-chat/composer/NativeChatComposer'
 import type { NativeChatComposerHandle } from '../native-chat/composer/native-chat-composer-types'
 import type { NativeChatStructuredComposerTransport } from '../native-chat/composer/submit/native-chat-structured-composer-transport'
@@ -55,8 +56,16 @@ export function AgentLaunchPromptComposer({
   const t = useTranslate()
   const scopeKey = agentLaunchPromptScopeKey(entry)
   const { worktreeId } = entry
+  const executionHostId = entry.rows[0]?.executionHostId ?? 'local'
   const runtimeEnvironmentId = useAppStore((state) =>
     runtimeEnvironmentIdOrLocalUnlessTwin(state, worktreeId)
+  )
+  const commandDiscoveryTarget = useMemo(
+    () =>
+      runtimeEnvironmentId
+        ? ({ kind: 'environment', environmentId: runtimeEnvironmentId } as const)
+        : structuredAgentSessionTargetForHost(executionHostId),
+    [executionHostId, runtimeEnvironmentId]
   )
   const { composerError, reportComposerError } = useNativeChatComposerError(NO_COMMAND_CAUSES)
   const transport = useMemo(
@@ -80,6 +89,8 @@ export function AgentLaunchPromptComposer({
       // A launch carries text: an attached image goes by its path, as for agents without image input.
       acceptsImages: false,
       ...(worktreeId ? { worktreeId } : {}),
+      launchExecutionHostId: executionHostId,
+      commandDiscoveryTarget,
       onError: reportComposerError,
       runtime: runtimeEnvironmentId ? 'remote' : 'local',
       sessionId: scopeKey,
@@ -87,7 +98,15 @@ export function AgentLaunchPromptComposer({
       // A paired server holds no session for this prompt to upload a file into yet.
       ...(runtimeEnvironmentId ? { sessionPending: true } : {})
     }),
-    [onLaunch, reportComposerError, runtimeEnvironmentId, scopeKey, worktreeId]
+    [
+      commandDiscoveryTarget,
+      executionHostId,
+      onLaunch,
+      reportComposerError,
+      runtimeEnvironmentId,
+      scopeKey,
+      worktreeId
+    ]
   )
   const notices = useMemo(
     (): NativeChatComposerNotice[] =>

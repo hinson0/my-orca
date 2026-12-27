@@ -62,7 +62,7 @@ export function useBotItemCommentPickers(args: {
   const picker = useNativeChatPickerState({
     agent: bot.agent,
     terminalTabId: scopeKey,
-    launchWorktreeId: worktreeId,
+    launchScope: { worktreeId },
     mentionNameMatches: useNativeChatMentionNameMatches(undefined),
     draftScopeKey: scopeKey,
     draft,

@@ -1,4 +1,7 @@
-import { parseExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import {
+  parseExecutionHostId,
+  type ExecutionHostId
+} from '../../../../../../shared/execution-host/execution-host'
 import { getExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner'
 import { runtimeEnvironmentIdForWorkspaceOwner } from '@/lib/workspace/ownership/resolve-owner'
 import { getLocalProjectExecutionRuntimeContext } from '@/runtime/hosts/preflight/local-preflight-context'
@@ -40,6 +43,11 @@ type NativeChatSkillTab = { id: string; startupCwd?: string }
 
 type NativeChatSkillWorktreeState = NativeChatTabDirectoryState & {
   tabsByWorktree: Record<string, readonly NativeChatSkillTab[]>
+}
+
+export type NativeChatSkillLaunchScope = {
+  worktreeId?: string
+  executionHostId?: ExecutionHostId | null
 }
 
 export type NativeChatSkillDiscoveryContext = {
@@ -102,22 +110,65 @@ export function isNativeChatSkillDiscoveryAwaitingDirectory(
   )
 }
 
-/** A launch panel has no tab yet: it scans the workspace the agent will start in. */
+function resolveHostGlobalSkillDiscoveryContext(
+  hostId: ExecutionHostId
+): NativeChatSkillDiscoveryContext | null {
+  const parsedHost = parseExecutionHostId(hostId)
+  if (!parsedHost) {
+    return null
+  }
+  if (parsedHost.kind === 'ssh') {
+    return {
+      key: JSON.stringify(['ssh', hostId, null]),
+      cwd: '',
+      executionHostKind: 'ssh',
+      runtimeTarget: { kind: 'local' },
+      discoveryTarget: {}
+    }
+  }
+  const runtimeTarget: RuntimeClientTarget =
+    parsedHost.kind === 'runtime'
+      ? { kind: 'environment', environmentId: parsedHost.environmentId }
+      : { kind: 'local' }
+  return {
+    key: JSON.stringify([
+      runtimeTarget.kind,
+      runtimeTarget.kind === 'environment' ? runtimeTarget.environmentId : null,
+      hostId,
+      null,
+      null
+    ]),
+    cwd: '',
+    executionHostKind: parsedHost.kind === 'runtime' ? 'runtime' : 'local',
+    runtimeTarget,
+    discoveryTarget: {}
+  }
+}
+
+/** A launch panel has no tab yet: it scans the workspace the agent will start in, or global roots for Home. */
 export function resolveNativeChatSkillDiscoveryContext(
   state: NativeChatSkillStateInputs,
   terminalTabId: string,
-  launchWorktreeId?: string
+  launchScope?: NativeChatSkillLaunchScope | string
 ): NativeChatSkillDiscoveryContext | null {
+  const normalizedScope =
+    typeof launchScope === 'string' ? { worktreeId: launchScope } : launchScope
+  const launchWorktreeId = normalizedScope?.worktreeId
+  const launchExecutionHostId = normalizedScope?.executionHostId
   const worktreeId = launchWorktreeId ?? findNativeChatTab(state, terminalTabId)?.worktreeId ?? null
   if (!worktreeId) {
-    return null
+    return launchExecutionHostId
+      ? resolveHostGlobalSkillDiscoveryContext(launchExecutionHostId)
+      : null
   }
-  const hostId = getExecutionHostIdForWorktree(state, worktreeId)
+  const hostId = launchExecutionHostId ?? getExecutionHostIdForWorktree(state, worktreeId)
   const cwd = launchWorktreeId
     ? resolveWorkspaceDirectory(state, launchWorktreeId, hostId)
     : resolveNativeChatSkillDiscoveryCwd(state, terminalTabId)
   if (!cwd) {
-    return null
+    return launchWorktreeId && launchExecutionHostId
+      ? resolveHostGlobalSkillDiscoveryContext(launchExecutionHostId)
+      : null
   }
 
   const parsedHost = parseExecutionHostId(hostId)
@@ -131,15 +182,20 @@ export function resolveNativeChatSkillDiscoveryContext(
     }
   }
 
-  const owner = runtimeEnvironmentIdForWorkspaceOwner(state, { workspaceId: worktreeId })
-  // Why: listing one twin's skills under the other's chat would offer skills that host lacks.
-  if (owner.kind === 'ambiguous') {
-    return null
-  }
-  const runtimeEnvironmentId = owner.environmentId
-  // Global runtime selection cannot prove pane ownership; ambiguous legacy panes remain not-ready.
-  if (parsedHost?.kind === 'runtime' && !runtimeEnvironmentId) {
-    return null
+  let runtimeEnvironmentId: string | null
+  if (launchExecutionHostId && parsedHost) {
+    runtimeEnvironmentId = parsedHost.kind === 'runtime' ? parsedHost.environmentId : null
+  } else {
+    const owner = runtimeEnvironmentIdForWorkspaceOwner(state, { workspaceId: worktreeId })
+    // Why: listing one twin's skills under the other's chat would offer skills that host lacks.
+    if (owner.kind === 'ambiguous') {
+      return null
+    }
+    runtimeEnvironmentId = owner.environmentId
+    // Global runtime selection cannot prove pane ownership; ambiguous legacy panes remain not-ready.
+    if (parsedHost?.kind === 'runtime' && !runtimeEnvironmentId) {
+      return null
+    }
   }
   const runtimeTarget: RuntimeClientTarget = runtimeEnvironmentId
     ? { kind: 'environment', environmentId: runtimeEnvironmentId }

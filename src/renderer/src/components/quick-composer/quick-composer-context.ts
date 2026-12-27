@@ -11,6 +11,7 @@ import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folde
 import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
 import type { Repo } from '../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../shared/worktree/types'
+import { getRepoMainWorktreeId } from '../../../../shared/worktree/id'
 import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import type { NativeChatComposerDraft } from '@/components/native-chat/drafts/native-chat-composer-draft-storage'
 
@@ -236,4 +237,43 @@ export function isQuickComposerDraftNonEmpty(
     return true
   }
   return hasStagedFiles
+}
+
+/** Map a Quick Composer target to its skill and pre-launch command discovery scope. */
+export function resolveQuickComposerDiscoveryScope(
+  target: QuickComposerTarget,
+  repos: readonly Repo[],
+  worktreesByRepo: Readonly<Record<string, readonly Worktree[]>>
+): { executionHostId: ExecutionHostId; worktreeId?: string } {
+  if (target.kind === 'home') {
+    return { executionHostId: target.hostId }
+  }
+  if (target.kind === 'folder-group') {
+    return target.mode === 'existing'
+      ? { executionHostId: target.hostId, worktreeId: target.workspaceKey }
+      : { executionHostId: target.hostId }
+  }
+  if (target.kind === 'folder-repo') {
+    return { executionHostId: target.hostId, worktreeId: target.worktreeId }
+  }
+  if (target.mode === 'existing') {
+    return { executionHostId: target.hostId, worktreeId: target.worktreeId }
+  }
+  const repo = repos.find(
+    (row) => row.id === target.repoId && getRepoExecutionHostId(row) === target.hostId
+  )
+  if (!repo) {
+    return { executionHostId: target.hostId }
+  }
+  const mainId = repo.path ? getRepoMainWorktreeId({ ...repo, path: repo.path }) : undefined
+  const repoWorktrees = worktreesByRepo[repo.id] ?? []
+  const activeOnHost = repoWorktrees.filter(
+    (wt) => !wt.isBare && !wt.isArchived && (wt.hostId ?? LOCAL_EXECUTION_HOST_ID) === target.hostId
+  )
+  const mainMatch = mainId ? activeOnHost.find((wt) => wt.id === mainId) : undefined
+  const chosenId =
+    mainMatch?.id ?? activeOnHost[0]?.id ?? (repoWorktrees.length === 0 ? mainId : undefined)
+  return chosenId
+    ? { executionHostId: target.hostId, worktreeId: chosenId }
+    : { executionHostId: target.hostId }
 }

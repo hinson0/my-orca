@@ -22,7 +22,8 @@ import {
   isNativeChatSkillDiscoveryAwaitingDirectory,
   resolveNativeChatSkillDiscoveryContext,
   selectNativeChatSkillStateInputs,
-  type NativeChatSkillDiscoveryContext
+  type NativeChatSkillDiscoveryContext,
+  type NativeChatSkillLaunchScope
 } from './native-chat-skill-discovery-context'
 
 // The host scan budget honored by runtime targets that respect timeoutMs.
@@ -77,18 +78,23 @@ export function useNativeChatSkills(
   agent: AgentType,
   terminalTabId: string,
   enabled = false,
-  launchWorktreeId?: string
+  launchScope?: NativeChatSkillLaunchScope
 ): NativeChatSkillDiscovery {
   // Closed is the common state, so the tab-map subscription only runs while the picker is open.
   const inputs = useAppStore(
     useShallow(enabled ? selectNativeChatSkillStateInputs : selectNoSkillStateInputs)
   )
+  const launchWorktreeId = launchScope?.worktreeId
+  const launchExecutionHostId = launchScope?.executionHostId
   const resolvedContext = useMemo(
     () =>
       inputs
-        ? resolveNativeChatSkillDiscoveryContext(inputs, terminalTabId, launchWorktreeId)
+        ? resolveNativeChatSkillDiscoveryContext(inputs, terminalTabId, {
+            worktreeId: launchWorktreeId,
+            executionHostId: launchExecutionHostId
+          })
         : null,
-    [inputs, terminalTabId, launchWorktreeId]
+    [inputs, terminalTabId, launchWorktreeId, launchExecutionHostId]
   )
   const contextKey = resolvedContext?.key ?? null
   const executionHostKind = resolvedContext?.executionHostKind ?? null

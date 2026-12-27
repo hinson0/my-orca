@@ -17,6 +17,8 @@ import type {
   AgentSessionSlashCommand
 } from '../../../../../../shared/agent-session/agent-session-wire'
 import type { StructuredAgentContextUsage } from '../../../../../../shared/agent-session/conversation-context/structured-agent-session-context-usage'
+import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { NativeChatComposerErrorDetail } from '../controls/native-chat-composer-error-detail'
 import type { NativeChatSideChat } from '../../messages/actions/use-native-chat-side-chat'
 
@@ -68,6 +70,10 @@ export type NativeChatStructuredComposerTransport = {
   /** Presentation owner of a staged composer; its transport and attachments remain local. */
   pendingCreationId?: string
   worktreeId?: string
+  /** Execution host owning a pre-launch composer even when no worktree exists yet (e.g. Home). */
+  launchExecutionHostId?: ExecutionHostId
+  /** Runtime target for session-less pre-launch command discovery; null when host has no structured runtime (SSH). */
+  commandDiscoveryTarget?: RuntimeClientTarget | null
   /** Present only where the host can set this session's goal. */
   threadGoal?: {
     setObjective: (objective: string) => Promise<AgentSessionThreadGoalOutcome>

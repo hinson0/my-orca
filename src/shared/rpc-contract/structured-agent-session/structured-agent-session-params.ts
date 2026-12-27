@@ -42,7 +42,16 @@ export {
 export const MAX_RESTART_RESUME_SESSIONS = 512
 
 export const CommandsParams = lazyZodSchema(() =>
-  OptionsParams.extend({ pickedAgent: PickedAgent.optional() }).strict()
+  z
+    .object({
+      sessionId: SessionId.optional(),
+      pickedAgent: PickedAgent.optional(),
+      worktree: Identifier('Invalid worktree selector').optional()
+    })
+    .strict()
+    .refine((params) => params.sessionId !== undefined || params.pickedAgent !== undefined, {
+      message: 'sessionId or pickedAgent is required'
+    })
 )
 
 export const RevealParams = lazyZodSchema(() =>

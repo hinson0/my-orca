@@ -1,4 +1,7 @@
-import { AGENT_SESSION_PICKED_AGENT_COMMANDS_CAPABILITY } from '../../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
+import {
+  AGENT_SESSION_AT_REST_COMMANDS_CAPABILITY,
+  AGENT_SESSION_PICKED_AGENT_COMMANDS_CAPABILITY
+} from '../../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import type { StructuredAgentSessionTargetSelection } from '../../../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -9,31 +12,62 @@ import { callStructuredAgentSession } from '@/runtime/native-chat/requests/struc
 
 type PickedScope = {
   target: RuntimeClientTarget
-  sessionId: string
+  sessionId?: string
+  worktree?: string
   pickedAgent: Pick<StructuredAgentSessionTargetSelection, 'agent' | 'permissionMode'>
 }
 
-/** The pending pick has no session subscription. Its menu reads the execution host directly. */
+/** A pending harness pick or pre-launch composer has no live session subscription; query the host directly. */
 export function useNativeChatPickedAgentCommands(
-  target: RuntimeClientTarget | undefined,
+  target: RuntimeClientTarget | null | undefined,
   sessionId: string | undefined,
-  pick: StructuredAgentSessionTargetSelection | undefined,
-  commandDrafted: boolean
+  pick: Pick<StructuredAgentSessionTargetSelection, 'agent' | 'permissionMode'> | undefined,
+  commandDrafted: boolean,
+  options?: { preLaunch?: boolean; worktree?: string }
 ) {
   const [open, setOpen] = useState(false)
   const agent = pick?.agent
   const permissionMode = pick?.permissionMode
+  const preLaunch = options?.preLaunch === true
+  const worktree = options?.worktree
+  const targetKind = target?.kind ?? null
+  const targetEnvId = target?.kind === 'environment' ? target.environmentId : null
+  const remoteTarget = useMemo<RuntimeClientTarget | null>(
+    () =>
+      agent && targetKind === 'environment' && targetEnvId
+        ? { kind: 'environment', environmentId: targetEnvId }
+        : null,
+    [agent, targetEnvId, targetKind]
+  )
   const capability = useStructuredAgentSessionHostCapabilityState(
-    agent && target?.kind === 'environment' ? target : null,
-    AGENT_SESSION_PICKED_AGENT_COMMANDS_CAPABILITY,
+    remoteTarget,
+    preLaunch
+      ? AGENT_SESSION_AT_REST_COMMANDS_CAPABILITY
+      : AGENT_SESSION_PICKED_AGENT_COMMANDS_CAPABILITY,
     true
+  )
+  const normalizedTarget = useMemo<RuntimeClientTarget | undefined>(
+    () =>
+      targetKind === 'local'
+        ? { kind: 'local' }
+        : targetKind === 'environment' && targetEnvId
+          ? { kind: 'environment', environmentId: targetEnvId }
+          : undefined,
+    [targetEnvId, targetKind]
   )
   const scope = useMemo(
     (): PickedScope | undefined =>
-      agent && sessionId && target && (target.kind === 'local' || capability === 'supported')
-        ? { target, sessionId, pickedAgent: { agent, permissionMode } }
+      agent &&
+      normalizedTarget &&
+      (preLaunch || sessionId !== undefined) &&
+      (normalizedTarget.kind === 'local' || capability === 'supported')
+        ? {
+            target: normalizedTarget,
+            ...(preLaunch ? (worktree ? { worktree } : {}) : sessionId ? { sessionId } : {}),
+            pickedAgent: { agent, ...(permissionMode ? { permissionMode } : {}) }
+          }
         : undefined,
-    [agent, capability, permissionMode, sessionId, target]
+    [agent, capability, normalizedTarget, permissionMode, preLaunch, sessionId, worktree]
   )
   // Kept while the menu is closed: Send classifies the draft against the pick's last answer.
   const [reply, setReply] = useState<{
@@ -47,7 +81,11 @@ export function useNativeChatPickedAgentCommands(
     const result = await callStructuredAgentSession<AgentSessionCommandsResult>(
       asked.target,
       'agentSession.commands',
-      { sessionId: asked.sessionId, pickedAgent: asked.pickedAgent }
+      {
+        ...(asked.sessionId ? { sessionId: asked.sessionId } : {}),
+        ...(asked.worktree ? { worktree: asked.worktree } : {}),
+        pickedAgent: asked.pickedAgent
+      }
     )
     if (live.current === asked) {
       setReply({ scope: asked, result })

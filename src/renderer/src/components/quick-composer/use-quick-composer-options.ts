@@ -3,6 +3,7 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
 import { structuredAgentSessionTargetForHost } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import { firstFrameOptionState } from '@/components/native-chat/session/options/structured/structured-agent-session-option-first-frame'
+import { structuredAgentSessionFirstFrameOptionState } from '../../../../shared/agent-session/options/view/structured-agent-session-first-frame'
 import { structuredAgentSessionSeedCatalog } from '../../../../shared/agent-session/options/model-catalog/structured-agent-session-seed-catalog'
 import {
   applyStructuredAgentSessionModelCatalog,
@@ -54,7 +55,15 @@ export function useQuickComposerOptions(
   )
   const seedsModel = launchSeed?.model !== undefined
   const seed = useMemo(
-    () => (target ? firstFrameOptionState(agent, target, { newLaunch: true, seedsModel }) : null),
+    () =>
+      target
+        ? firstFrameOptionState(agent, target, { newLaunch: true, seedsModel })
+        : structuredAgentSessionFirstFrameOptionState(
+            agent,
+            structuredAgentSessionSeedCatalog(agent),
+            undefined,
+            { newLaunch: true }
+          ),
     [agent, seedsModel, target]
   )
   const canDiscoverEfforts =

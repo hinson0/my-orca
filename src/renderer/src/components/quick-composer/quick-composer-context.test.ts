@@ -10,10 +10,16 @@ import type { Worktree } from '../../../../shared/worktree/types'
 import {
   isQuickComposerDraftNonEmpty,
   resolveQuickComposerDefaultTarget,
+  resolveQuickComposerDiscoveryScope,
   resolveQuickComposerHostForHome,
   toggleQuickComposerHomeTarget,
   type QuickComposerContextSnapshot
 } from './quick-composer-context'
+import {
+  resolveNativeChatSkillDiscoveryContext,
+  type NativeChatSkillStateInputs
+} from '@/components/native-chat/composer/pickers/native-chat-skill-discovery-context'
+import { routeNewTabLaunch } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab-host-agents'
 
 function makeRepo(overrides: Partial<Repo> & Pick<Repo, 'id' | 'path' | 'displayName'>): Repo {
   return {
@@ -370,5 +376,160 @@ describe('quick-composer-context', () => {
       sessionOptions: opts,
       notice: null
     })
+  })
+
+  it('resolves Quick Composer skill discovery scopes across Home, existing workspaces, and new Git worktrees', () => {
+    const snapshot = makeSnapshot({
+      repoWorktrees: {
+        'repo-a': [
+          makeWorktree({
+            id: 'repo-a::/tmp/repo-a',
+            repoId: 'repo-a',
+            path: '/tmp/repo-a',
+            branch: 'main',
+            isMainWorktree: true,
+            hostId: 'local'
+          }),
+          makeWorktree({
+            id: 'repo-a::/tmp/repo-a-feat',
+            repoId: 'repo-a',
+            path: '/tmp/repo-a-feat',
+            branch: 'feat',
+            hostId: 'local'
+          })
+        ]
+      }
+    })
+
+    expect(
+      resolveQuickComposerDiscoveryScope(
+        { kind: 'home', hostId: 'local' },
+        snapshot.repos,
+        snapshot.repoWorktrees
+      )
+    ).toEqual({ executionHostId: 'local' })
+
+    expect(
+      resolveQuickComposerDiscoveryScope(
+        {
+          kind: 'folder-group',
+          hostId: 'runtime:env-1',
+          projectGroupId: 'group-docs',
+          mode: 'new'
+        },
+        snapshot.repos,
+        snapshot.repoWorktrees
+      )
+    ).toEqual({ executionHostId: 'runtime:env-1' })
+
+    expect(
+      resolveQuickComposerDiscoveryScope(
+        {
+          kind: 'folder-group',
+          hostId: 'local',
+          projectGroupId: 'group-docs',
+          mode: 'existing',
+          workspaceKey: 'folder:fw-docs'
+        },
+        snapshot.repos,
+        snapshot.repoWorktrees
+      )
+    ).toEqual({ executionHostId: 'local', worktreeId: 'folder:fw-docs' })
+
+    expect(
+      resolveQuickComposerDiscoveryScope(
+        { kind: 'git', hostId: 'local', repoId: 'repo-a', mode: 'new', baseBranch: 'main' },
+        snapshot.repos,
+        snapshot.repoWorktrees
+      )
+    ).toEqual({ executionHostId: 'local', worktreeId: 'repo-a::/tmp/repo-a' })
+
+    const skillInputs: NativeChatSkillStateInputs = {
+      activeRepoId: null,
+      activeWorkspaceExecutionHostId: 'local',
+      activeWorktreeId: null,
+      detectedWorktreesByRepo: {},
+      floatingWorkspacePath: null,
+      folderWorkspaces: snapshot.folders,
+      projectGroups: snapshot.projectGroups,
+      projects: [],
+      repos: snapshot.repos,
+      restoredRuntimeHostIdByWorkspaceSessionKey: {},
+      settings: {} as NativeChatSkillStateInputs['settings'],
+      structuredSessionLaunchDirectoryByTabId: {},
+      tabsByWorktree: {},
+      unifiedTabsByWorktree: {},
+      worktreesByRepo: Object.fromEntries(
+        Object.entries(snapshot.repoWorktrees).map(([key, rows]) => [key, [...rows]])
+      )
+    }
+
+    const homeSkillCtx = resolveNativeChatSkillDiscoveryContext(
+      skillInputs,
+      'myorca:quick-composer',
+      { executionHostId: 'local' }
+    )
+    expect(homeSkillCtx).toMatchObject({
+      executionHostKind: 'local',
+      runtimeTarget: { kind: 'local' },
+      discoveryTarget: {}
+    })
+
+    const remoteHomeSkillCtx = resolveNativeChatSkillDiscoveryContext(
+      skillInputs,
+      'myorca:quick-composer',
+      { executionHostId: 'runtime:env-1' }
+    )
+    expect(remoteHomeSkillCtx).toMatchObject({
+      executionHostKind: 'runtime',
+      runtimeTarget: { kind: 'environment', environmentId: 'env-1' },
+      discoveryTarget: {}
+    })
+
+    const sshSkillCtx = resolveNativeChatSkillDiscoveryContext(
+      skillInputs,
+      'myorca:quick-composer',
+      { executionHostId: 'ssh:dev-box' }
+    )
+    expect(sshSkillCtx?.executionHostKind).toBe('ssh')
+  })
+
+  it('forwards promptSkills through direct new-tab structured chat launch routing', () => {
+    const snapshot = makeSnapshot()
+    const routed = routeNewTabLaunch(
+      {
+        repos: [...snapshot.repos],
+        projects: [],
+        activeRepoId: null,
+        worktreesByRepo: {},
+        detectedWorktreesByRepo: {},
+        folderWorkspaces: [...snapshot.folders],
+        projectGroups: [...snapshot.projectGroups],
+        runtimeEnvironments: [],
+        runtimeEnvironmentCatalogHydrated: true,
+        settings: {} as never,
+        restoredRuntimeHostIdByWorkspaceSessionKey: {},
+        removedRuntimeEnvironmentIds: new Set<string>(),
+        activeWorktreeId: null,
+        activeWorkspaceExecutionHostId: 'local'
+      },
+      {
+        requestId: 'req-1',
+        agent: 'antigravity',
+        worktreeId: 'folder:fw-docs',
+        workspaceExecutionHostId: 'local',
+        requestedSurface: 'chat',
+        prompt: '/my-interview why?',
+        promptSkills: [
+          { name: 'my-interview', path: '/Users/test/.agents/skills/my-interview/SKILL.md' }
+        ],
+        promptDelivery: 'auto-submit'
+      },
+      '/my-interview why?',
+      'auto-submit'
+    )
+    expect('plan' in routed && routed.plan.promptSkills).toEqual([
+      { name: 'my-interview', path: '/Users/test/.agents/skills/my-interview/SKILL.md' }
+    ])
   })
 })

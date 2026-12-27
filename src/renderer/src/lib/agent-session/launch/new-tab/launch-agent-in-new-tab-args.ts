@@ -20,6 +20,8 @@ export type LaunchAgentInNewTabArgs = LaunchAgentInNewTabRequest & {
   groupId?: string
   /** Optional initial prompt; delivery depends on `promptDelivery` and the agent's prompt mode. */
   prompt?: string
+  /** Selected skill files carried with the initial structured launch prompt. */
+  promptSkills?: AgentSessionLaunchRequest['promptSkills']
   /** A surface the user already sees for this launch presents a preparation refusal, not a toast. */
   presentsRefusal?: true
   /** Optional CLI arguments appended to the selected agent command; a chat has no command line. */
@@ -67,6 +69,7 @@ export type LaunchAgentInNewTabArgs = LaunchAgentInNewTabRequest & {
 export function snapshotAgentTabLaunchArgs(args: LaunchAgentInNewTabArgs): LaunchAgentInNewTabArgs {
   return {
     ...args,
+    ...(args.promptSkills !== undefined ? { promptSkills: [...args.promptSkills] } : {}),
     ...(args.sessionOptions !== undefined ? { sessionOptions: { ...args.sessionOptions } } : {}),
     ...(args.chatSessionOptions !== undefined
       ? { chatSessionOptions: { ...args.chatSessionOptions } }
