@@ -1,4 +1,4 @@
-import type { DraftSubmission } from './native-chat-composer-draft-memory'
+import type { DraftSubmission } from '@/store/native-chat/drafts/native-chat-composer-draft-memory'
 
 export function setNativeChatComposerSubmissionDraft(
   submission: DraftSubmission,

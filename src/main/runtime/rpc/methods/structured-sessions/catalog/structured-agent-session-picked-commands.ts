@@ -1,6 +1,6 @@
 import type { AgentSessionCommandsResult } from '../../../../../../shared/agent-session/agent-session-wire'
-import { isAgentSessionRefusalError } from '../../../../../../shared/agent-session/failures/agent-session-wire-refusals'
-import type { AgentSessionExecutionLocation } from '../../../../../../shared/agent-session/lifecycle/agent-session-record'
+import { isAgentSessionRefusalError } from '#shared/agent-session/failures/agent-session-wire-refusals'
+import type { AgentSessionExecutionLocation } from '#shared/agent-session/lifecycle/agent-session-record'
 import type { StructuredAgentSessionTargetSelection } from '../../../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { isAgentSessionProviderSwitchReleased } from '../../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import type { StructuredAgentSessionHost } from '../../../../../native-chat/agent-session-wire/host/structured-agent-session-host'
@@ -93,8 +93,8 @@ export async function readPickedAgentCommands(
     return {}
   }
   if (record.provider === agent) {
-    const reply = await host.readCommands(sessionId, true)
-    return host.sessionAgent(sessionId) === agent ? reply : {}
+    const reply = await host.reads.readCommands(sessionId, true)
+    return host.reads.sessionAgent(sessionId) === agent ? reply : {}
   }
   const catalog = host.deps.agents.registration(agent)?.adapter.atRestCommands
   if (
@@ -130,7 +130,7 @@ export async function readPreLaunchAgentCommands(
   host: StructuredAgentSessionHost,
   runtime: Pick<
     OrcaRuntimeService,
-    'resolveStructuredAgentAccountHome' | 'resolvePreLaunchCommandTarget'
+    'resolveStructuredAgentAccountHome' | 'modelCatalogWorkspaceFolder'
   >,
   {
     agent,
@@ -144,7 +144,7 @@ export async function readPreLaunchAgentCommands(
   }
   // Workspace-less probes pin threads/home directly because THREAD_HOME_REQUEST has no stored workspace row yet.
   const target = worktree
-    ? await runtime.resolvePreLaunchCommandTarget(worktree)
+    ? await runtime.modelCatalogWorkspaceFolder.resolvePreLaunchCommandTarget(worktree)
     : await ensureThreadHomeProbeTarget()
   if (!target) {
     return {}

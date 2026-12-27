@@ -18,11 +18,11 @@ import {
 } from '../attachments/intake/native-chat-attachment-notices'
 
 import { ownerAcceptsClipboardImage } from './native-chat-clipboard-image-save'
-import { nativeChatDraftScopeSupportsStagedRemoteUploads } from '../drafts/native-chat-draft-scope'
-import { currentDraftScope } from '../drafts/native-chat-launch-draft-source'
+import { nativeChatDraftScopeSupportsStagedRemoteUploads } from '@/store/native-chat/drafts/native-chat-draft-scope'
+import { currentDraftScope } from '@/store/native-chat/drafts/native-chat-launch-draft-source'
 import { readRuntimeHostStatusEntry } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { AGENT_SESSION_ATTACHMENTS_RUNTIME_CAPABILITY } from '../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
-import type { NativeChatAttachmentOwner } from '../attachments/uploads/native-chat-attachment-owner'
+import type { NativeChatAttachmentOwner } from '@/store/native-chat/attachments/native-chat-attachment-owner'
 
 import type { UseNativeChatComposerPasteArgs } from './native-chat-composer-paste-options'
 

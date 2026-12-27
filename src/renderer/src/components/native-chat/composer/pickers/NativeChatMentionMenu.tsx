@@ -1,3 +1,4 @@
+import { NativeChatStartHostToLoad } from '../../host-access/NativeChatStartHostToLoad'
 import { memo, useContext, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
@@ -271,7 +272,7 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
       <div className="flex flex-col gap-0.5">
         {files.map((path, index) => option(path, index + listed + categoryCount))}
       </div>
-      {status}
+      {mention.hostHold ? <NativeChatStartHostToLoad hold={mention.hostHold} /> : status}
       <div aria-live="polite" className="sr-only">
         {nativeChatMentionAnnouncement(
           room?.withFiles,

@@ -1,4 +1,4 @@
-import { isRecord } from '../persistence/profile-state/documents/profile-state-document-validation'
+import { isPlainRecord as isRecord } from '#shared/validation/plain-record'
 import { isRemote, location } from './mounts'
 import type { ProfileMigration } from './profiles'
 

@@ -1,8 +1,8 @@
 import { useCallback, useMemo } from 'react'
-import { isAgentChatPermissionMode } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
-import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
-import { isStructuredAgentId } from '../../../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
-import { preSessionSlashCommandAvailable } from '../../../../../../shared/native-chat/input/commands/pre-session-slash-commands'
+import { isAgentChatPermissionMode } from '#shared/agent-launch/permissions/agent-chat-permission-mode'
+import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '#shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
+import { isStructuredAgentId } from '#shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
+import { preSessionSlashCommandAvailable } from '#shared/native-chat/input/commands/pre-session-slash-commands'
 import { prepareQueuedMessageEditText } from '../../../../../../shared/native-chat/input/queued-messages/queued-message-edit-command'
 import { structuredAgentSessionTargetForHost } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import type { NativeChatSkillLaunchScope } from './native-chat-skill-discovery-context'
@@ -30,38 +30,13 @@ import { isNativeChatSideChatCommand } from '../../../../../../shared/native-cha
 type PickerArgs = Parameters<typeof useNativeChatPickerState>[0]
 type ResumeArgs = Parameters<typeof useNativeChatResumeCommand>[0]
 
-export function useNativeChatComposerCommandPicker(
-  args: Omit<
-    PickerArgs,
-    | 'agentCommands'
-    | 'sessionSkills'
-    | 'onPickerOpened'
-    | 'onPickerDemand'
-    | 'skillsChecking'
-    | 'persistSkillOrigin'
-    | 'launchScope'
-    | 'mentionNameMatches'
-    | keyof ResumeArgs['editor']
-  > &
-    Pick<ResumeArgs, 'editor' | 'setNotice'> & {
-      structuredTransport: NativeChatStructuredComposerTransport | undefined
-      /** `edit` edits a queued message; `launch` is a bare first-prompt box with no option controls;
-       *  `pending` is a full pre-session composer (pending worktree creation) with option controls. */
-      mode?: 'edit' | 'launch' | 'pending'
-      room: NativeChatComposerRoom | undefined
-    }
-): {
-  picker: NativeChatPickerState & { navigation?: MentionNavigation }
-  orcaCommands: NativeChatResumeCommand
-  /** Send opens a `/btw` or `/side` draft as a side chat, so the editor shows it as one. */
-  sideChat: boolean
-  /** The draft is a side question whose fork is still opening. */
-  sideChatOpening: (draft: string) => boolean
-  /** The draft is the side question whose Send is opening that fork. */
-  sideChatSent: (draft: string) => boolean
-} {
-  const { structuredTransport, editor, setNotice, mode, room, ...pickerArgs } = args
-  const { agent, terminalTabId } = pickerArgs
+type CommandPickerMode = 'edit' | 'launch' | 'pending'
+
+function commandDiscoverySelection(
+  agent: PickerArgs['agent'],
+  mode: CommandPickerMode | undefined,
+  structuredTransport: NativeChatStructuredComposerTransport | undefined
+) {
   const preLaunch = mode === 'launch' || mode === 'pending'
   const harnessPick =
     mode === undefined || mode === 'pending'
@@ -84,6 +59,47 @@ export function useNativeChatComposerCommandPicker(
           ...(preLaunchPermissionMode ? { permissionMode: preLaunchPermissionMode } : {})
         }
       : undefined
+  const usesQueriedCommands = preLaunch || Boolean(harnessPick?.agent)
+  return { preLaunch, menuAgent, queryPick, usesQueriedCommands }
+}
+
+export function useNativeChatComposerCommandPicker(
+  args: Omit<
+    PickerArgs,
+    | 'agentCommands'
+    | 'sessionSkills'
+    | 'onPickerOpened'
+    | 'onPickerDemand'
+    | 'skillsChecking'
+    | 'persistSkillOrigin'
+    | 'launchScope'
+    | 'mentionNameMatches'
+    | keyof ResumeArgs['editor']
+  > &
+    Pick<ResumeArgs, 'editor' | 'setNotice'> & {
+      structuredTransport: NativeChatStructuredComposerTransport | undefined
+      /** `edit` edits a queued message; `launch` is a bare first-prompt box with no option controls;
+       *  `pending` is a full pre-session composer (pending worktree creation) with option controls. */
+      mode?: CommandPickerMode
+      room: NativeChatComposerRoom | undefined
+    }
+): {
+  picker: NativeChatPickerState & { navigation?: MentionNavigation }
+  orcaCommands: NativeChatResumeCommand
+  /** Send opens a `/btw` or `/side` draft as a side chat, so the editor shows it as one. */
+  sideChat: boolean
+  /** The draft is a side question whose fork is still opening. */
+  sideChatOpening: (draft: string) => boolean
+  /** The draft is the side question whose Send is opening that fork. */
+  sideChatSent: (draft: string) => boolean
+} {
+  const { structuredTransport, editor, setNotice, mode, room, ...pickerArgs } = args
+  const { agent, terminalTabId } = pickerArgs
+  const { preLaunch, menuAgent, queryPick, usesQueriedCommands } = commandDiscoverySelection(
+    agent,
+    mode,
+    structuredTransport
+  )
   const launchExecutionHostId = structuredTransport?.launchExecutionHostId
   const harnessTarget = structuredTransport?.harnessSwitch?.target
   const worktreeId = structuredTransport?.worktreeId
@@ -98,7 +114,6 @@ export function useNativeChatComposerCommandPicker(
     queryPick,
     /^\s*[/$]/.test(pickerArgs.draft)
   )
-  const usesQueriedCommands = preLaunch || Boolean(harnessPick?.agent)
   const reported = usesQueriedCommands
     ? queriedCommands.commands
     : structuredTransport?.sessionCommands

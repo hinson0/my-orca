@@ -6,7 +6,7 @@ import {
 } from '../../../../shared/execution-host/execution-host'
 import { isThreadHomeRequestOrGroup } from '../../../../shared/folder-workspaces/thread-home'
 import { isFolderRepo } from '../../../../shared/repository/repo-kind'
-import { isBotHome, type BotHomeOwner } from '../../../../shared/bots/bot-homes'
+import { isBotHome, type BotHomeOwner } from '#shared/bots/workspaces/bot-homes'
 import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
 import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
 import type { Repo } from '../../../../shared/repository/repo-types'

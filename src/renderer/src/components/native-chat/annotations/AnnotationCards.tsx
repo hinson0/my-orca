@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import type { InlineAnnotation } from './inline-annotation'
+import type { InlineAnnotation } from '@/lib/agent-session/messaging/inline-annotation'
 import { useAnnotationEditor } from './AnnotationProvider'
 import { clearInlineAnnotations, useInlineAnnotations } from './use-inline-annotations'
 

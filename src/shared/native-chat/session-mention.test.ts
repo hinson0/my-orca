@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { botMentionTokens } from '../bots/bot-mention-context'
+import { botMentionTokens } from '#shared/bots/turns/bot-mention-context'
 import { sessionMentionToken, sessionMentionsAt } from './session-mention'
 
 it('round-trips adjacent session references without interpreting their contents as mentions', () => {

@@ -9,9 +9,9 @@ import {
   isRepoOnCatalogHost,
   LOCAL_EXECUTION_HOST_ID
 } from '../../../shared/execution-host/execution-host'
-import type { AgentSessionExecutionLocation } from '../../../shared/agent-session/lifecycle/agent-session-record'
+import type { AgentSessionExecutionLocation } from '#shared/agent-session/lifecycle/agent-session-record'
 import { normalizeRuntimePathForComparison } from '../../../shared/file-access/cross-platform-path'
-import { profileStateRoot } from '../../bots/profile-state-root'
+import { profileStateRoot } from '../../bots/core/profile-state-root'
 import type { RuntimeStore } from '../construction/runtime-store-contract'
 import type { FolderWorkspaceCreateResult } from '../../../shared/folder-workspaces/folder-workspace-create'
 import type { ProjectGroup } from '../../../shared/project/groups/project-group-types'
@@ -94,11 +94,8 @@ async function allocate(
 ) {
   const path = await ensureThreadHomeDirectory()
   const group =
-    store.getProjectGroups?.().find((group) => isThreadHomeGroup(group, path)) ??
-    store.createProjectGroup?.({ name: 'Home', parentPath: path, createdFrom: 'thread-home' })
-  if (!group) {
-    throw new Error('Could not create thread home')
-  }
+    store.getProjectGroups().find((group) => isThreadHomeGroup(group, path)) ??
+    store.createProjectGroup({ name: 'Home', parentPath: path, createdFrom: 'thread-home' })
   const workspace = store
     .getFolderWorkspaces?.()
     .find(

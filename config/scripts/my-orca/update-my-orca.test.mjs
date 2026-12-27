@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import test from 'node:test'
+import { test } from 'vitest'
 
 const SCRIPT = resolve('config/scripts/my-orca/update-my-orca.mjs')
 
@@ -30,7 +30,11 @@ function runScript(cwd, args, envOverrides = {}) {
       env[key] = value
     }
   }
-  return spawnSync(process.execPath, [SCRIPT, ...args], { cwd, encoding: 'utf8', env })
+  return spawnSync(process.env.ORCA_TEST_NODE_EXECUTABLE ?? process.execPath, [SCRIPT, ...args], {
+    cwd,
+    encoding: 'utf8',
+    env
+  })
 }
 
 test('rejects invalid flags, --ref injection, and conflicting --no-sync --push', () => {
