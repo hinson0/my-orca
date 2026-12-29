@@ -1,4 +1,4 @@
-import { compareAppVersions } from '../../../../shared/app-lifecycle/identity/app-version'
+import { compareAppVersions } from '#shared/app-lifecycle/identity/app-version'
 import {
   CODEX_MINIMUM_SUPPORTED_VERSION,
   parseCodexCliVersion

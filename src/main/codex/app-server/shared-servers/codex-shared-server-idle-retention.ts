@@ -1,4 +1,4 @@
-import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
+import { normalizeRuntimePathForComparison } from '#shared/file-access/cross-platform-path'
 import { getSystemCodexHomePath } from '../../configuration/homes/codex-home-paths'
 import type { CodexAppServerLaunch } from '../codex-app-server-connection'
 import {

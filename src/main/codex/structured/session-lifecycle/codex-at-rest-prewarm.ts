@@ -1,8 +1,8 @@
-import { withoutBlockedFullAccessWords } from '../../../../shared/agent-launch/permissions/agent-full-access-args'
-import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
-import { requireLegacyAgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
-import { mcpServerWorkspaceKeyOf } from '../../../../shared/mcp-servers/mcp-servers'
-import { isFloatingWorkspaceId } from '../../../../shared/workspace/identity/floating-workspace-worktree'
+import { withoutBlockedFullAccessWords } from '#shared/agent-launch/permissions/agent-full-access-args'
+import type { AgentSessionRecord } from '#shared/agent-session/lifecycle/agent-session-record'
+import { requireLegacyAgentSessionAccountHome } from '#shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import { mcpServerWorkspaceKeyOf } from '#shared/mcp-servers/mcp-servers'
+import { isFloatingWorkspaceId } from '#shared/workspace/identity/floating-workspace-worktree'
 import { mcpHostListFolder } from '../../../mcp-servers/mcp-host-list-folder'
 import { mcpServersWithDigestsForLaunch } from '../../../mcp-servers/mcp-host-list-launch'
 import {

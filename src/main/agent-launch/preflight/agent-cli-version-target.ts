@@ -10,19 +10,16 @@ import {
   openLocalRegularFile,
   readLocalFilePrefix
 } from '../../filesystem/local-file-io/local-regular-file-read'
-import {
-  boundWindowsPathEnv,
-  firstWindowsPathKey
-} from '../../../shared/shell/launch/windows-path-budget'
-import { isRunnableCommandAsync } from '../../../shared/shell/command-resolution/cli-fs-reads'
+import { boundWindowsPathEnv, firstWindowsPathKey } from '#shared/shell/launch/windows-path-budget'
+import { isRunnableCommandAsync } from '#shared/shell/command-resolution/cli-fs-reads'
 import {
   resolveCliCommandAsync,
   withCliRuntimeOnPathAsync
-} from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
+} from '#shared/shell/command-resolution/node-cli-command-async-resolution'
 import {
   pathEnvRelativeTo,
   stripWindowsPathQuotes
-} from '../../../shared/shell/command-resolution/node-cli-command-resolution'
+} from '#shared/shell/command-resolution/node-cli-command-resolution'
 import { readWindowsDiscoveryPath } from '../../pty/environment/windows-app-path'
 import type { AgentCliVersionInput } from './agent-cli-version-probe'
 
@@ -51,7 +48,7 @@ export type VersionCacheDescriptor =
   | { kind: 'absent' }
   | { kind: 'unreadable'; resolved: ReadyVersionProbeSpawn }
 
-export async function resolveBareWindowsDiscoveryProgram(
+async function resolveBareWindowsDiscoveryProgram(
   program: string,
   pathEnv: string | undefined,
   signal?: AbortSignal

@@ -1,22 +1,19 @@
 import { access, constants } from 'node:fs/promises'
 import { assertStructuredAgentResolutionCurrent } from '../../native-chat/agent-launch/structured-agent-command-resolution'
-import type { parseCliVersion } from '../../../shared/app-lifecycle/identity/app-version'
-import { BoundedMap } from '../../../shared/collections/bounded-map'
-import { onAgentCliUpdateFinished } from '../../agent-cli-update/agent-cli-update-events'
+import { BoundedMap } from '#shared/collections/bounded-map'
+import type { parseCliVersion } from '#shared/app-lifecycle/identity/app-version'
 import { onAgentsRefreshedOnHost } from '../../preflight/agents-refreshed-on-host'
 import { isPermissionError } from '../../filesystem/permission-errors'
 import type { AgentCliVersionInput, AgentCliVersionProbeOutcome } from './agent-cli-version-probe'
 import {
-  resolveBareWindowsDiscoveryProgram,
   resolveVersionCacheDescriptor,
   resolveVersionProbeSpawn,
   statVersionCacheTarget,
-  type ReadyVersionProbeSpawn,
-  type ResolvedVersionProbeSpawn
+  type ReadyVersionProbeSpawn
 } from './agent-cli-version-target'
 
-export { resolveBareWindowsDiscoveryProgram, resolveVersionProbeSpawn }
-export type { ReadyVersionProbeSpawn, ResolvedVersionProbeSpawn }
+export { resolveVersionProbeSpawn }
+export type { ReadyVersionProbeSpawn }
 
 const DYNAMIC_SHIM_TTL_MS = 2_000
 
@@ -42,7 +39,7 @@ function parserCacheId(parseVersion: typeof parseCliVersion): number {
   return id
 }
 
-function clearVersionCache(): void {
+export function invalidateAgentCliVersionCache(): void {
   versionCacheGeneration += 1
   versionCache.clear()
   inFlightVersionReads.clear()
@@ -53,8 +50,7 @@ function bindVersionCacheInvalidation(): void {
     return
   }
   invalidationListenersBound = true
-  onAgentCliUpdateFinished(clearVersionCache)
-  onAgentsRefreshedOnHost(clearVersionCache)
+  onAgentsRefreshedOnHost(invalidateAgentCliVersionCache)
 }
 
 export async function readCachedVersionWithProbe(

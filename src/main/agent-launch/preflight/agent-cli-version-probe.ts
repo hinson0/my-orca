@@ -20,10 +20,13 @@ import {
   windowsPathLength
 } from '../../../shared/shell/launch/windows-path-budget'
 import {
+  invalidateAgentCliVersionCache,
   readCachedVersionWithProbe,
   resolveVersionProbeSpawn,
   type ReadyVersionProbeSpawn
 } from './agent-cli-version-cache'
+
+export { invalidateAgentCliVersionCache }
 
 function warnRefused(program: string, why: string, output = ''): void {
   const said = output.trim().replace(/\s+/g, ' ').slice(0, 200)
