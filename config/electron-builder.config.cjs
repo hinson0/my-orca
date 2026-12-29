@@ -204,6 +204,7 @@ const extraMetadata = buildElectronBuilderExtraMetadata({
 const devChannelRepo = isHourlyChannel ? 'orca-hourly' : isAdhocChannel ? 'orca-adhoc' : null
 const {
   APP_ID: appId,
+  IS_OFFICIAL_ORCA_DISTRIBUTION,
   PRODUCT_NAME
 } = require('../src/shared/app-lifecycle/identity/product-identity.ts')
 const featureWallResources = {
@@ -1065,15 +1066,20 @@ module.exports = {
       '/Contents/MacOS/orca-(notification-status|keyboard-layout|process-footprint|socket-owner|provider-exec|process-query)$',
       ...macTerminalHostSignIgnore
     ],
-    // Assets.car lets macOS 26+ render the layered icon; icon.icns alone freezes in an old bevel.
-    extendInfo: { ...macUsageDescriptions, CFBundleIconName: 'icon' },
+    // Assets.car carries upstream Orca's icon; MyOrca uses its own icon.icns.
+    extendInfo: {
+      ...macUsageDescriptions,
+      ...(IS_OFFICIAL_ORCA_DISTRIBUTION ? { CFBundleIconName: 'icon' } : {})
+    },
     // Local macOS builds need no release credentials; hardening/notarization stay on explicit release paths.
     hardenedRuntime: isMacRelease,
     // Dev notarization preserves TCC identifier/team identity across cdhash changes; unticketed hourly updates otherwise lose folder grants with EPERM and no prompt.
     notarize: isMacRelease,
     extraResources: [
       ...commonExtraResources,
-      { from: 'resources/build/Assets.car', to: 'Assets.car' },
+      ...(IS_OFFICIAL_ORCA_DISTRIBUTION
+        ? [{ from: 'resources/build/Assets.car', to: 'Assets.car' }]
+        : []),
       browserRelayResource,
       worktreeCowCloneExtraResource,
       ...createPlatformRustHelperResources('darwin'),
