@@ -2,7 +2,10 @@ import { getDefaultSettings } from '../../../../../../shared/orca-profiles/const
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import type { NativeChatLiveLine } from '../../../../../../shared/native-chat/transcript/row-content/native-chat-live-line'
 import { NativeChatReasoningBody } from './NativeChatReasoningDisclosure'
+import { useNativeChatStartingActivity } from '../../session/status/use-native-chat-starting-activity'
 import { NativeChatTurnActivityLine } from './NativeChatTurnActivityLine'
+
+const STARTING_SERVERS = ['github', 'linear', 'postgres']
 
 const awaited: NativeChatLiveLine = {
   thinking: false,
@@ -91,4 +94,18 @@ export const historicalReasoning = defineFixture({
 export const liveThinkingDisabled = defineFixture({
   ...liveThinking,
   store: { settings: { ...getDefaultSettings('/home/fixture'), nativeChatShowLiveThinking: false } }
+})
+
+function StartingWithMcpServersLine(): React.JSX.Element {
+  const activity = useNativeChatStartingActivity(STARTING_SERVERS, 'OpenCode')
+  return (
+    <NativeChatTurnActivityLine
+      line={{ ...awaited, delivering: true, activityText: activity?.text ?? null }}
+    />
+  )
+}
+
+export const startingWithMcpServers = defineFixture({
+  width: 560,
+  render: () => <StartingWithMcpServersLine />
 })

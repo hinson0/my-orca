@@ -7,7 +7,7 @@ import { createNativeChatPromptInput } from './native-chat-prompt-input-adapter'
 import { createPromptTextPositionTracking } from './native-chat-prompt-text-position'
 import { nativeChatPromptExtensions } from './native-chat-prompt-extensions'
 import { promptSkillRefs } from './native-chat-prompt-document'
-import { openingPromptContent } from './native-chat-prompt-document-text'
+import { openingPromptContent } from '@/store/native-chat/drafts/native-chat-prompt-document-text'
 
 function promptInput(editor: Editor) {
   return createNativeChatPromptInput({

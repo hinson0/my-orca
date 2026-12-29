@@ -1,20 +1,20 @@
 // @vitest-environment happy-dom
-import { moveNativeChatComposerDraft } from '../drafts/native-chat-composer-draft-move'
+import { moveNativeChatComposerDraft } from '@/store/native-chat/drafts/native-chat-composer-draft-move'
 import {
   snapshotNativeChatComposerDraftJournal,
   replayNativeChatComposerDraftJournal
-} from '../drafts/native-chat-composer-draft-journal'
-import type { StoredNativeChatComposerDraft } from '../drafts/native-chat-composer-draft-storage'
-import { rebasePaneDraft } from '../drafts/native-chat-pane-draft-rebase'
+} from '@/store/native-chat/drafts/native-chat-composer-draft-journal'
+import type { StoredNativeChatComposerDraft } from '@/store/native-chat/drafts/native-chat-composer-draft-storage'
+import { rebasePaneDraft } from '@/store/native-chat/drafts/native-chat-pane-draft-rebase'
 import { afterEach, expect, it } from 'vitest'
-import { hydrateNativeChatComposerDrafts } from '../drafts/native-chat-composer-draft-load'
-import { nativeChatComposerDraftWritesSettled } from '../drafts/native-chat-composer-draft-persistence'
-import { readNativeChatComposerDraft } from '../drafts/native-chat-composer-draft-store'
+import { hydrateNativeChatComposerDrafts } from '@/store/native-chat/drafts/native-chat-composer-draft-load'
+import { nativeChatComposerDraftWritesSettled } from '@/store/native-chat/drafts/native-chat-composer-draft-persistence'
+import { readNativeChatComposerDraft } from '@/store/native-chat/drafts/native-chat-composer-draft-store'
 import {
   createMemoryNativeChatComposerDraftStorage,
   setNativeChatComposerDraftStorageForTests
-} from '../drafts/native-chat-composer-draft-storage'
-import { clearNativeChatComposerDraftsForTests } from '../drafts/native-chat-draft-reset'
+} from '@/store/native-chat/drafts/native-chat-composer-draft-storage'
+import { clearNativeChatComposerDraftsForTests } from '@/store/native-chat/drafts/native-chat-draft-reset'
 import {
   addInlineAnnotation,
   editInlineAnnotation,

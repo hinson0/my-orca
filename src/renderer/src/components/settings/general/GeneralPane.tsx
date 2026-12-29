@@ -17,8 +17,8 @@ import {
   useNestWorkspacesSetting
 } from './GeneralWorkspaceSettingsSection'
 import { useWorkspaceDirSetting } from './RemoteWorkspaceDirectorySetting'
-import type { SettingsHostScope } from '../host-scope/settings-host-scope'
-import { LOCAL_SETTINGS_HOST_SCOPE } from '../host-scope/settings-host-scope'
+import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'
+import { LOCAL_SETTINGS_HOST_SCOPE } from '@/runtime/hosts/selection/settings-host-scope'
 import {
   getGeneralCliSearchEntries,
   getGeneralNavigationSearchEntries,
@@ -90,6 +90,9 @@ type GeneralPaneProps = {
   wslCapabilitiesLoading?: boolean
   subPage?: GeneralSubPage | null
   onSelectSubPage: (page: GeneralSubPage, sectionId?: string) => void
+  /** Sections with their own page, listed last. */
+  nestedSections: readonly { id: string; title: string; description?: string }[]
+  onOpenSection: (id: string) => void
   /** The host whose workspace creates read Folder per project. */
   hostScope?: SettingsHostScope
 }
@@ -177,6 +180,8 @@ function GeneralRootSettings({
   settings,
   updateSettings,
   onSelectSubPage,
+  nestedSections,
+  onOpenSection,
   wslSupportedPlatform,
   wslAvailable,
   wslCapabilitiesLoading,
@@ -346,6 +351,18 @@ function GeneralRootSettings({
           wslAvailable={wslAvailable}
           wslCapabilitiesLoading={wslCapabilitiesLoading}
         />
+      ) : null}
+      {showNavigation && nestedSections.length > 0 ? (
+        <SettingsGroup>
+          {nestedSections.map(({ id, title, description }) => (
+            <SettingsNavigationRow
+              key={id}
+              title={title}
+              description={description}
+              onClick={() => onOpenSection(id)}
+            />
+          ))}
+        </SettingsGroup>
       ) : null}
       {window.api.settings.getFileStatus &&
       isSettingsFileActive(settings.settingsFileState) &&

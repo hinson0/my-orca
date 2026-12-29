@@ -1,6 +1,6 @@
 import type { ShellOpenDirectoryResult } from '../../../shared/shell/opening/shell-open-types'
 import { stat } from '../../filesystem/asar-transparent-fs'
-import type { RuntimeStore } from '../../runtime/construction/runtime-store-contract'
+import type { ShellCorePort } from './shell-core-port'
 import {
   LINUX_OPEN_PATH_UNCONFIRMED,
   openPathWithSystemDefault
@@ -36,14 +36,20 @@ function failure(stage: Stage, reason: Failure['reason'], error?: unknown): Fail
 export async function openDirectoryInFileManager(
   pathValue: unknown,
   ownerHostId: unknown,
-  store?: RuntimeStore
+  core: Pick<ShellCorePort, 'permitNetworkPaths'>
 ): Promise<ShellOpenDirectoryResult> {
   if (typeof pathValue !== 'string') {
     return failure('input', 'not-absolute')
   }
   let stage: Stage = 'resolve'
   try {
-    const target = await resolveOwnedPathTarget(pathValue, ownerHostId, store, 'directory')
+    const target = await resolveOwnedPathTarget(
+      pathValue,
+      ownerHostId,
+      core,
+      undefined,
+      'directory'
+    )
     if (!target.ok) {
       return failure(stage, target.reason)
     }

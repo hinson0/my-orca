@@ -1,6 +1,6 @@
 import type { AgentJournalMessageItem } from '../agent-session/journal/agent-session-journal-types'
 import {
-  isAiVaultDatabaseSession,
+  isHostPreparedAiVaultHandoff,
   type AiVaultSessionHandoffArgs,
   type AiVaultSessionHandoffResult
 } from '../ai-vault/contracts/ai-vault-session-handoff'
@@ -33,7 +33,7 @@ async function transcriptPath(row: AiVaultSession, vault: SessionMentionVault) {
   if (isOrcaJournalSessionPath(filePath)) {
     return undefined
   }
-  if (isAiVaultDatabaseSession(row)) {
+  if (isHostPreparedAiVaultHandoff(row)) {
     const { transcriptPath: saved } = await vault.snapshot({
       agent,
       sessionId,
@@ -111,7 +111,7 @@ async function references(mentions: Reference[], vault?: SessionMentionVault) {
       const path =
         row && vault
           ? await sessionMentionLookup(
-              isAiVaultDatabaseSession(row) ? 'snapshot' : 'read transcript',
+              isHostPreparedAiVaultHandoff(row) ? 'snapshot' : 'read transcript',
               5000,
               () => transcriptPath(row, vault)
             )

@@ -7,7 +7,7 @@ import {
   structuredAgentSessionTargetForHost
 } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import { retireStructuredAgentSessionTab } from '@/runtime/native-chat/tab-retirement/structured-agent-session-host-tab-retirement'
-import { stopStructuredAgentSessionSends } from '@/components/native-chat/session/structured/delivery/structured-agent-session-message-sender'
+import { stopStructuredAgentSessionSends } from '@/lib/agent-session/messaging/structured-delivery/structured-agent-session-message-sender'
 import { useQuickNewChatStore, type QuickNewChatTabRef } from './quick-new-chat-store'
 
 function reportRetireFailure(error?: unknown): void {

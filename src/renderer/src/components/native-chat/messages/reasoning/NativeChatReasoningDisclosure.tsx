@@ -1,10 +1,10 @@
-import { useLayoutEffect, useRef } from 'react'
-import { motionSafeScrollBehavior } from '@/hooks/theme/usePrefersReducedMotion'
+import { useLayoutEffect } from 'react'
 import { cn } from '@/lib/class-names'
-import { reasoningScrollFade, shouldFollowLiveThinking } from './live-thinking-scroll'
+import { reasoningScrollFade } from './live-thinking-scroll'
 import { NativeChatCodeBlock } from '../../markdown/code/NativeChatCodeBlock'
 import { NativeChatMarkdown } from '../../markdown/NativeChatMarkdown'
 import { NativeChatPacedMarkdown } from '../../markdown/NativeChatPacedMarkdown'
+import { useNativeChatReasoningTailFollow } from './use-native-chat-reasoning-tail-follow'
 
 /** Bound reasoning height so expanded streaming output cannot grow the transcript indefinitely. */
 export function NativeChatReasoningBody({
@@ -12,6 +12,7 @@ export function NativeChatReasoningBody({
   rowKey,
   live = false,
   streaming = live,
+  growing = live,
   savedRevision
 }: {
   markdown: string
@@ -21,59 +22,37 @@ export function NativeChatReasoningBody({
   live?: boolean
   /** Historical rows can still receive paced text until the turn ends. */
   streaming?: boolean
+  /** The block is known to be arriving, so its box follows the end; an unknown state is not enough. */
+  growing?: boolean
   /** The reasoning row's saved journal revision, while it streams. */
   savedRevision?: number
 }): React.JSX.Element {
-  const viewportRef = useRef<HTMLDivElement>(null)
-  const contentRef = useRef<HTMLDivElement>(null)
+  const { scrollerRef, contentRef, onScroll, onWheel } = useNativeChatReasoningTailFollow(
+    rowKey,
+    growing
+  )
   useLayoutEffect(() => {
-    const viewport = viewportRef.current
+    const viewport = scrollerRef.current
     const content = contentRef.current
     if (!viewport || !content) {
       return
     }
-
     const syncFade = () => {
       const fade = reasoningScrollFade(viewport)
       if (viewport.dataset.scrollFade !== fade) {
         viewport.dataset.scrollFade = fade
       }
     }
-
-    let followedTop: number | null = null
-    const follow = () => {
-      viewport.scrollTo({
-        top: viewport.scrollHeight,
-        behavior: motionSafeScrollBehavior('instant')
-      })
-      followedTop = viewport.scrollTop
-    }
-    const onScroll = () => {
-      if (live) {
-        followedTop = shouldFollowLiveThinking(viewport, followedTop) ? viewport.scrollTop : null
-      }
-      syncFade()
-    }
-    if (live) {
-      follow()
-    }
     syncFade()
-    viewport.addEventListener('scroll', onScroll, { passive: true })
-    // Paced Markdown keeps growing between incoming chunks, even after the viewport caps out.
-    const observer = new ResizeObserver(() => {
-      if (live && followedTop !== null) {
-        follow()
-      }
-      syncFade()
-    })
+    viewport.addEventListener('scroll', syncFade, { passive: true })
+    const observer = new ResizeObserver(syncFade)
     observer.observe(content)
     observer.observe(viewport)
     return () => {
       observer.disconnect()
-      viewport.removeEventListener('scroll', onScroll)
+      viewport.removeEventListener('scroll', syncFade)
     }
-  }, [rowKey, live])
-
+  }, [scrollerRef, contentRef])
   const markdownProps = {
     variant: 'document' as const,
     className: 'text-sm',
@@ -82,8 +61,10 @@ export function NativeChatReasoningBody({
   }
   return (
     <div
+      ref={scrollerRef}
       data-native-chat-message-tone="faint"
-      ref={viewportRef}
+      onScroll={onScroll}
+      onWheel={onWheel}
       className={cn(
         'scrollbar-sleek mt-1 overflow-y-auto pl-5.5 text-chat-foreground-faint',
         live ? 'max-h-60' : 'max-h-80',

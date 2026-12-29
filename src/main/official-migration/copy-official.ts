@@ -11,7 +11,7 @@ import {
   writeFileSync
 } from 'node:fs'
 import { basename, dirname, relative, resolve, join, sep } from 'node:path'
-import { isRecord } from '../persistence/profile-state/documents/profile-state-document-validation'
+import { isPlainRecord } from '#shared/validation/plain-record'
 import { parseAgentSessionAttachmentStorePath } from '../native-chat/agent-session-attachments/agent-session-attachment-references'
 import { MigrationError } from './protocol'
 import { copySqliteFamily, verifyDatabase } from './sqlite-copy'
@@ -38,7 +38,10 @@ function readConfig(path: string, rewrite?: (value: string) => string) {
     const data: unknown = JSON.parse(readFileSync(path, 'utf8'), (_, value) =>
       rewrite && typeof value === 'string' ? rewrite(value) : value
     )
-    if (!isRecord(data) || (basename(path) === 'plugins.lock.json' && !isRecord(data.plugins))) {
+    if (
+      !isPlainRecord(data) ||
+      (basename(path) === 'plugins.lock.json' && !isPlainRecord(data.plugins))
+    ) {
       throw invalidConfig(path)
     }
     return data
@@ -62,14 +65,14 @@ function mergeConfig(
   }
   const current = readConfig(to) ?? {}
   const merged = { ...incoming, ...current }
-  if (isRecord(incoming.bots) && isRecord(current.bots)) {
+  if (isPlainRecord(incoming.bots) && isPlainRecord(current.bots)) {
     merged.bots = { ...incoming.bots, ...current.bots }
   }
-  if (plugins && isRecord(incoming.plugins)) {
+  if (plugins && isPlainRecord(incoming.plugins)) {
     const added = Object.entries(incoming.plugins).filter(([key]) => plugins.has(key))
     merged.plugins = {
       ...Object.fromEntries(added),
-      ...(isRecord(current.plugins) ? current.plugins : {})
+      ...(isPlainRecord(current.plugins) ? current.plugins : {})
     }
   }
   writeFileSync(to, JSON.stringify(merged), { mode: 0o600 })

@@ -7,12 +7,17 @@ import { addViewportSizeChangeListener } from '@/lib/window-activity/viewport-si
 import { useTranslate } from '@/i18n/use-translate'
 import { isSelectionChangeFromCopyClamp } from '../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
 import { isSameSelection, readSelectionEnds } from './selection-ends'
+import {
+  SELECTION_POPOVER_PADDING,
+  selectionPopoverAnchor,
+  type SelectionPopoverAnchor
+} from './selection-popover-anchor'
 
 // Why: shown at once, a double-click's action would sit under the pointer and take the third click.
 const DOUBLE_CLICK_SETTLE_MS = 500
 
 type QuoteRequest = QuotableSelection & {
-  anchor: { getBoundingClientRect: () => DOMRect; contextElement?: Element }
+  anchor: SelectionPopoverAnchor
 }
 
 export type QuotableSelectionRange = {
@@ -108,24 +113,7 @@ export function SelectionAddToChatPopover({
           show(null)
           return
         }
-        const { range } = quotable
-        const held = range.getBoundingClientRect()
-        const end = [...range.getClientRects()].at(-1) ?? held
-        const dx = (point?.x ?? end.right) - held.left
-        const dy = (point?.y ?? end.top) - held.top
-        show({
-          ...quotable,
-          anchor: {
-            getBoundingClientRect: () => {
-              const now = range.getBoundingClientRect()
-              // A zero-width anchor at a scroller edge is considered entirely clipped.
-              const x = now.left + dx
-              return new DOMRect(x - 8, now.top + dy, 16, 1)
-            },
-            // Why: lets the popover follow the text's scroller, and hide once it is clipped.
-            contextElement: range.startContainer.parentElement ?? undefined
-          }
-        })
+        show({ ...quotable, anchor: selectionPopoverAnchor(quotable.range, point) })
       }, delay)
     }
     const onMouseUp = (event: MouseEvent): void => {
@@ -176,7 +164,7 @@ export function SelectionAddToChatPopover({
           align="start"
           side="top"
           sideOffset={6}
-          collisionPadding={8}
+          collisionPadding={SELECTION_POPOVER_PADDING}
           hideWhenDetached
           onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={(event) => event.preventDefault()}
@@ -204,7 +192,7 @@ export function SelectionAddToChatPopover({
                 <Quote />
                 {sideChat
                   ? t('components.native-chat.sideChat.addSelection', 'Add to chat')
-                  : t('components.native-chat.addSelectionToChat', 'Add to chat')}
+                  : t('components.native-chat.addSelectionToChat', 'Add to Chat')}
               </Button>
             )}
             {sideChat && (

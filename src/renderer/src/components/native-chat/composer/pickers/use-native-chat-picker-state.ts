@@ -31,7 +31,7 @@ import type {
 } from '../../../../../../shared/native-chat/input/commands/native-chat-slash-commands'
 import type { NativeChatPickerItem } from '../../../../../../shared/native-chat/input/composer/native-chat-picker-items'
 import { nativeChatPickerCommands } from '../../../../../../shared/native-chat/input/commands/native-chat-skill-visibility'
-import { setNativeChatComposerDraftSkillOrigin } from '../../drafts/native-chat-composer-draft-store'
+import { setNativeChatComposerDraftSkillOrigin } from '@/store/native-chat/drafts/native-chat-composer-draft-store'
 import {
   isLiveNativeChatSkillOrigin,
   resolveNativeChatSkillOrigin
@@ -39,7 +39,6 @@ import {
 import { useNativeChatSkills } from './use-native-chat-skills'
 import type { NativeChatSkillLaunchScope } from './native-chat-skill-discovery-context'
 import { useNativeChatSendClassification } from './use-native-chat-send-classification'
-import { useNativeChatPreferredSuggestion } from './use-native-chat-preferred-suggestion'
 import { useNativeChatPickerDismissal } from './use-native-chat-picker-dismissal'
 
 export type NativeChatPickerState = {
@@ -58,8 +57,6 @@ export type NativeChatPickerState = {
   completeMention: (path: string, token?: Parameters<typeof applyMention>[4], from?: number) => void
   dismiss: (triggerKey: string) => void
   handleDraftOrCaretChange: (value: string, caret: number) => void
-  /** Arrow-key highlight moves; a catalog refresh keeps the row they land on until the next edit. */
-  navigateSuggestion: Dispatch<SetStateAction<number>>
 }
 
 export function useNativeChatPickerState(args: {
@@ -175,12 +172,6 @@ export function useNativeChatPickerState(args: {
         ? { ...derivedAutocomplete, skillsChecking }
         : derivedAutocomplete,
     [derivedAutocomplete, skillsChecking]
-  )
-  const navigateSuggestion = useNativeChatPreferredSuggestion(
-    autocomplete,
-    draft,
-    caret,
-    setActiveSuggestion
   )
 
   useEffect(() => {
@@ -308,7 +299,6 @@ export function useNativeChatPickerState(args: {
     completeItem,
     completeMention,
     dismiss,
-    handleDraftOrCaretChange,
-    navigateSuggestion
+    handleDraftOrCaretChange
   }
 }

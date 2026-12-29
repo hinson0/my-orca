@@ -1,3 +1,4 @@
+import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 import {
   AGENT_SESSION_AT_REST_COMMANDS_CAPABILITY,
   AGENT_SESSION_PICKED_AGENT_COMMANDS_CAPABILITY
@@ -109,7 +110,7 @@ export function useNativeChatPickedAgentCommands(
             sessionId: askedScope.sessionId,
             pickedAgent: askedScope.pickedAgent
           }
-    const promise = callStructuredAgentSession<AgentSessionCommandsResult>(
+    const promise = callStructuredAgentSession<RpcResultByMethod['agentSession.commands']>(
       askedScope.target,
       'agentSession.commands',
       params

@@ -1,20 +1,21 @@
 // @vitest-environment happy-dom
+import type { sendRuntimePtyInputVerified } from '@/runtime/hosted-terminals/input/runtime-terminal-verified-input'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { clearNativeChatComposerDraftsForTests } from '../drafts/native-chat-draft-reset'
-import { hydrateNativeChatComposerDrafts } from '../drafts/native-chat-composer-draft-load'
+import { clearNativeChatComposerDraftsForTests } from '@/store/native-chat/drafts/native-chat-draft-reset'
+import { hydrateNativeChatComposerDrafts } from '@/store/native-chat/drafts/native-chat-composer-draft-load'
 import {
   readNativeChatComposerDraft,
   updateNativeChatComposerDraft
-} from '../drafts/native-chat-composer-draft-store'
+} from '@/store/native-chat/drafts/native-chat-composer-draft-store'
 import { useNativeChatDraft } from '../drafts/use-native-chat-draft'
 import { useNativeChatStructuredComposerSend } from '../composer/submit/use-native-chat-structured-composer-send'
 import type { NativeChatStructuredComposerTransport } from '../composer/submit/native-chat-structured-composer-transport'
 import type { NativeChatSendHandle } from '../session/terminal/send/native-chat-runtime-send'
 import { useNativeChatPtyComposerSend } from '../composer/submit/use-native-chat-pty-composer-send'
-import { takeStructuredAgentSessionSendSlot } from '../session/structured/delivery/structured-agent-session-send-slot'
-import { handBackRefused } from '../session/structured/delivery/structured-agent-session-send-runtime'
-import { captureNativeChatComposerSubmission } from '../drafts/native-chat-composer-draft-memory'
+import { takeStructuredAgentSessionSendSlot } from '@/lib/agent-session/messaging/structured-delivery/structured-agent-session-send-slot'
+import { handBackRefused } from '@/lib/agent-session/messaging/structured-delivery/structured-agent-session-send-runtime'
+import { captureNativeChatComposerSubmission } from '@/store/native-chat/drafts/native-chat-composer-draft-memory'
 import {
   addInlineAnnotation,
   editInlineAnnotation,
@@ -109,7 +110,12 @@ it('restores an annotation-only send refused after hand-off, keeping newer feedb
   })
 })
 
-const terminal = vi.hoisted(() => vi.fn(async (_pty: string, _data: string) => true))
+const terminal = vi.hoisted(() =>
+  vi.fn<typeof sendRuntimePtyInputVerified>(async (_pty, _data, _kind, options) => {
+    options?.onAdmitted?.()
+    return true
+  })
+)
 vi.mock('@/runtime/hosted-terminals/input/runtime-terminal-verified-input', () => ({
   sendRuntimePtyInputVerified: terminal
 }))
@@ -134,8 +140,14 @@ async function terminalComposer() {
         echoes.add(text)
         return text
       },
+      onCommandSent: () => {
+        throw new Error('An annotated message is not a slash command')
+      },
       optimisticSendOutcome: {
         cancel: (id) => echoes.delete(id),
+        returnToComposer: () => {
+          throw new Error('Annotated drafts retain their own recovery snapshot')
+        },
         reject: () => {},
         holdUnconfirmed: () => {}
       },
@@ -223,7 +235,12 @@ it('sends annotations in order and keeps new ones out of a retry', async () => {
 
 it('does not restore the draft after a lost Enter acknowledgment', async () => {
   const { scope, send } = await terminalComposer()
-  terminal.mockResolvedValueOnce(true).mockRejectedValueOnce(new Error('lost reply'))
+  terminal
+    .mockResolvedValueOnce(true)
+    .mockImplementationOnce(async (_pty, _data, _kind, options) => {
+      options?.onAdmitted?.()
+      throw new Error('lost reply')
+    })
   await send()
   expect(readNativeChatComposerDraft(scope).annotations).toBeUndefined()
 })

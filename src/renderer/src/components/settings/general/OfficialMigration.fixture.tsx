@@ -84,6 +84,8 @@ function Preview({ sidebar, language }: { sidebar: boolean; language: 'en' | 'zh
           searchEntries={section.searchEntries}
         >
           <GeneralPane
+            nestedSections={[]}
+            onOpenSection={() => {}}
             settings={localizedSettings}
             updateSettings={() => {}}
             onSelectSubPage={() => {}}
