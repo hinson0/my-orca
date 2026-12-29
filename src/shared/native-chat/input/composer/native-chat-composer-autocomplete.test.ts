@@ -66,7 +66,8 @@ describe('applyMentionSuggestion', () => {
     const before = '帮我看看@ma'
     expect(applyMentionSuggestion(`${before}的区别`, before.length, 'src/main.ts')).toEqual({
       draft: '帮我看看 @src/main.ts 的区别',
-      caret: '帮我看看 @src/main.ts '.length
+      caret: '帮我看看 @src/main.ts '.length,
+      replacedEnd: before.length
     })
   })
 

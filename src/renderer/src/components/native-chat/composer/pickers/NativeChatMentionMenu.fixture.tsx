@@ -2,10 +2,10 @@ import { useMemo } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { nativeChatMentionCategories, topLevelMentionQuery } from './native-chat-mention-categories'
 import { Users } from 'lucide-react'
-import { BotMentionHostText } from '@/components/bots/BotMentionHostBadge'
+import { BotMentionHostText } from '@/components/bots/hosts/BotMentionHostBadge'
 import type { NativeChatRoomMention } from '../native-chat-composer-types'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
-import { BotAvatarTile } from '../../../bots/BotAvatar'
+import { BotAvatarTile } from '../../../bots/avatars/BotAvatar'
 import { rankNativeChatRoomMembers } from '../../../../../../shared/native-chat/input/native-chat-room-mentions'
 import { NativeChatRoomContext } from '../../native-chat-room-context'
 import { nativeChatAppearanceStyle } from '../../appearance/native-chat-appearance-style'
@@ -38,7 +38,7 @@ const MEMBERS: Member[] = BOTS.map(([name, detail, emoji, paused]) => ({
 }))
 const RECENT = ['review-local', 'review-remote', 'Eng - Nell', 'Compass', 'Eng-Map-Builder']
 const FILES = [
-  'src/renderer/src/components/bots/BotAvatar.tsx',
+  'src/renderer/src/components/bots/avatars/BotAvatar.tsx',
   'docs/engineering/review-flow.md',
   'src/shared/native-chat/input/native-chat-room-mentions.ts',
   'README.md'

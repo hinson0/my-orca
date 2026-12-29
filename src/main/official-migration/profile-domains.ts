@@ -1,5 +1,5 @@
 import type { MigrationModule } from '../../shared/official-migration'
-import { isRecord } from '../persistence/profile-state/documents/profile-state-document-validation'
+import { isPlainRecord } from '#shared/validation/plain-record'
 import { isRemote, location, mergeMounts } from './mounts'
 import { planWorkspaceAliases } from './workspace-aliases'
 import type { ProfileMigration } from './profiles'
@@ -112,7 +112,7 @@ function profileRewriter(source: State, target: State, options: ProfileMigration
     if (Array.isArray(value)) {
       return value.map((v) => rewritePaths(v, field, remote))
     }
-    if (!isRecord(value)) {
+    if (!isPlainRecord(value)) {
       return value
     }
     const hosted = remote || isRemote(value)
@@ -147,7 +147,7 @@ const maps = new Set([
 ])
 
 function appendMissing(key: string, current: unknown, incoming: unknown) {
-  if (isRecord(incoming) && isRecord(current) && maps.has(key)) {
+  if (isPlainRecord(incoming) && isPlainRecord(current) && maps.has(key)) {
     return { ...incoming, ...current }
   }
   if (!Array.isArray(incoming) || !Array.isArray(current)) {
@@ -156,7 +156,7 @@ function appendMissing(key: string, current: unknown, incoming: unknown) {
   const seen = new Set<unknown>()
   function add(value: unknown) {
     const keys: unknown[] = []
-    if (isRecord(value)) {
+    if (isPlainRecord(value)) {
       if (value.id) {
         keys.push(value.id)
       }
@@ -248,7 +248,7 @@ export function mergeProfileState(
     delete result[domain]
     const from = source[domain] ?? {}
     const to = target[domain] ?? {}
-    if (!isRecord(from) || !isRecord(to)) {
+    if (!isPlainRecord(from) || !isPlainRecord(to)) {
       throw new Error(`Invalid profile domain: ${domain}`)
     }
     const values = merge(domain, from, to)

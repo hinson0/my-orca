@@ -1,10 +1,10 @@
 import { dirname, join, resolve } from 'node:path'
-import { SERVE_USER_DATA_PATH_ENV } from '../../../shared/remote-runtime/serve-supervisor/serve-user-data-path'
-import { DEV_PROFILE_DIR } from '../../../shared/app-lifecycle/identity/product-identity'
+import { SERVE_USER_DATA_PATH_ENV } from '#shared/remote-runtime/serve-supervisor/serve-user-data-path'
+import { DEV_PROFILE_DIR } from '#shared/app-lifecycle/identity/product-identity'
 import {
   getPlatformUserDataPath,
   userDataOverride
-} from '../../../shared/app-lifecycle/identity/product-user-data-path'
+} from '#shared/app-lifecycle/identity/product-user-data-path'
 
 /** Dev builds read ORCA_DEV_USER_DATA_PATH rather than --user-data-dir. */
 function launchesDevApp(env: NodeJS.ProcessEnv): boolean {

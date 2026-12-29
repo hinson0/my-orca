@@ -1,3 +1,4 @@
+import type { ModelCatalogWorkspaceFolder } from '../../../../session-tabs/chat/model-catalog-workspace-folder'
 import type { AgentSessionCommandsResult } from '../../../../../../shared/agent-session/agent-session-wire'
 import { isAgentSessionRefusalError } from '../../../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import type { AgentSessionExecutionLocation } from '../../../../../../shared/agent-session/lifecycle/agent-session-record'
@@ -13,13 +14,13 @@ import { AT_REST_COMMANDS_READ_BUDGET_MS } from '../../../../../native-chat/agen
 import type { StructuredAgentSessionAtRestCommands } from '../../../../../native-chat/agent-session-wire/options/structured-agent-session-at-rest-commands'
 import { foundAgentSessionRecord } from '../../../../agent-session/records/agent-session-record-founding'
 import { ensureThreadHomeProbeTarget } from '../../../../repositories/thread-home'
-import type { OrcaRuntimeService } from '../../../../orca-runtime'
+import type { StructuredChatHost } from '../../../../session-tabs/chat/structured-chat-host-contract'
 
 const PRE_LAUNCH_COMMAND_PROBE_ID = 'orca:pre-launch-commands'
 
 async function readAtRestCatalogForTarget(args: {
   host: StructuredAgentSessionHost
-  runtime: Pick<OrcaRuntimeService, 'resolveStructuredAgentAccountHome'>
+  runtime: Pick<StructuredChatHost, 'resolveStructuredAgentAccountHome'>
   catalog: StructuredAgentSessionAtRestCommands
   sessionId: string
   claimKeyId: string
@@ -49,7 +50,7 @@ async function readAtRestCatalogForTarget(args: {
       permissionMode
     })
   } catch (error) {
-    if (isAgentSessionRefusalError(error)) {
+    if (sessionId !== PRE_LAUNCH_COMMAND_PROBE_ID || isAgentSessionRefusalError(error)) {
       // An account or host refusal won't resolve on an immediate menu poll either.
       return {}
     }
@@ -84,7 +85,7 @@ async function readAtRestCatalogForTarget(args: {
 /** A draft pick has no live session yet. Only the folder carries over to its catalog. */
 export async function readPickedAgentCommands(
   host: StructuredAgentSessionHost,
-  runtime: Pick<OrcaRuntimeService, 'resolveStructuredAgentAccountHome'>,
+  chatHost: Pick<StructuredChatHost, 'resolveStructuredAgentAccountHome'>,
   sessionId: string,
   { agent, permissionMode }: Pick<StructuredAgentSessionTargetSelection, 'agent' | 'permissionMode'>
 ): Promise<AgentSessionCommandsResult> {
@@ -93,8 +94,8 @@ export async function readPickedAgentCommands(
     return {}
   }
   if (record.provider === agent) {
-    const reply = await host.readCommands(sessionId, true)
-    return host.sessionAgent(sessionId) === agent ? reply : {}
+    const reply = await host.reads.readCommands(sessionId, true)
+    return host.reads.sessionAgent(sessionId) === agent ? reply : {}
   }
   const catalog = host.deps.agents.registration(agent)?.adapter.atRestCommands
   if (
@@ -108,7 +109,7 @@ export async function readPickedAgentCommands(
   }
   return readAtRestCatalogForTarget({
     host,
-    runtime,
+    runtime: chatHost,
     catalog,
     sessionId,
     claimKeyId: record.lease.claimKeyId,
@@ -128,10 +129,8 @@ export async function readPickedAgentCommands(
 /** A pre-launch composer has no session record yet; probe against its target workspace or Home base. */
 export async function readPreLaunchAgentCommands(
   host: StructuredAgentSessionHost,
-  runtime: Pick<
-    OrcaRuntimeService,
-    'resolveStructuredAgentAccountHome' | 'resolvePreLaunchCommandTarget'
-  >,
+  runtime: Pick<StructuredChatHost, 'resolveStructuredAgentAccountHome'>,
+  folder: Pick<ModelCatalogWorkspaceFolder, 'resolvePreLaunchCommandTarget'>,
   {
     agent,
     permissionMode
@@ -142,9 +141,9 @@ export async function readPreLaunchAgentCommands(
   if (!catalog) {
     return {}
   }
-  // Workspace-less probes pin threads/home directly because THREAD_HOME_REQUEST has no stored workspace row yet.
+  // Workspace-less probes pin the thread root because THREAD_HOME_REQUEST has no stored workspace row yet.
   const target = worktree
-    ? await runtime.resolvePreLaunchCommandTarget(worktree)
+    ? await folder.resolvePreLaunchCommandTarget(worktree)
     : await ensureThreadHomeProbeTarget()
   if (!target) {
     return {}

@@ -1,5 +1,5 @@
-import { getPlatformUserDataPath } from '../../shared/app-lifecycle/identity/product-user-data-path'
-import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+import { getPlatformUserDataPath } from '#shared/app-lifecycle/identity/product-user-data-path'
+import { getAppEnvironment, hasAppEnvironment } from '#shared/app-lifecycle/app-environment'
 import { join } from 'node:path'
 
 // Use the environment port for plain Node hosts. Keep userData/logs on macOS

@@ -1,4 +1,4 @@
-import { isRecord } from '../persistence/profile-state/documents/profile-state-document-validation'
+import { isPlainRecord } from '#shared/validation/plain-record'
 import { isRemote, location } from './mounts'
 import type { ProfileMigration } from './profiles'
 
@@ -44,7 +44,7 @@ export function workspaceAliases() {
 }
 
 function identifiableRows(rows: unknown) {
-  return Array.isArray(rows) ? rows.filter(isRecord) : []
+  return Array.isArray(rows) ? rows.filter(isPlainRecord) : []
 }
 
 export function planWorkspaceAliases(source: State, target: State, options: ProfileMigration) {

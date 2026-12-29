@@ -1,3 +1,5 @@
+import { floatingWorkspaceToWorktree } from '#shared/workspace/identity/floating-workspace-worktree'
+import { selectFloatingWorkspaceEnabled } from '@/store/workspaces/floating/floating-workspace-panel-selector'
 import {
   aiVaultScanNoticeIssues,
   blockingAiVaultScanIssue
@@ -57,7 +59,10 @@ export function sessionOptions(target: SessionTarget, history: AiVaultSession[])
   const { repos, folderWorkspaces, worktreesByRepo } = storeData
   const worktrees = aiVaultSessionOwnerWorkspaces(
     getIndexedAllWorktrees(worktreesByRepo),
-    folderWorkspaces
+    folderWorkspaces,
+    selectFloatingWorkspaceEnabled(state) && state.floatingWorkspacePath
+      ? { ...floatingWorkspaceToWorktree(state.floatingWorkspacePath), exactPathOnly: true }
+      : null
   )
   const resolveWorkspace = createAiVaultSessionWorktreeResolver({ repos, worktrees })
   const { sessionProjectById, projectLabelByKey } = buildAiVaultProjectContext({

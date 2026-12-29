@@ -37,6 +37,7 @@ type HistoryEntryLike =
       issue: { siteId?: string | null; key: string }
       sourceContext?: TaskSourceContext | null
     }
+  | { kind: 'start-page'; id: number }
   | { kind: 'automations-page'; location: AutomationsPageLocation }
 
 const SIMPLE_VIEW_SET = new Set<string>(['tasks', 'automations', 'artifacts', 'skills'])
@@ -44,6 +45,9 @@ const SIMPLE_VIEW_SET = new Set<string>(['tasks', 'automations', 'artifacts', 's
 export function getWorktreeNavHistoryEntryKey(entry: HistoryEntryLike): string {
   if (typeof entry === 'string') {
     return SIMPLE_VIEW_SET.has(entry) ? `view:${entry}` : `worktree:${entry}`
+  }
+  if (entry.kind === 'start-page') {
+    return `view:start-page:${entry.id}`
   }
   if (entry.kind === 'automations-page') {
     return `view:automations-page:${automationsPageLocationKey(entry.location)}`

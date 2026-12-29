@@ -1,9 +1,9 @@
 import Database from '../sqlite/sync-database'
-import { ensureBotGroupTables } from '../runtime/orchestration/db/bot-groups/bot-group-store-db'
+import { BotGroupDb } from '../runtime/orchestration/db/bot-groups/bot-group-store-db'
 import { ensurePRWatchTables } from '../github/pr-watch/pr-watch-tables'
-import { ensureOpenChatItems } from '../bots/bot-items-open-chat-read'
-import { ensureKeptWaitingAsks } from '../bots/bot-item-waiting-ask-keep'
-import { migrateBotItems } from '../bots/bot-items-schema'
+import { ensureOpenChatItems } from '../bots/items/bot-items-open-chat-read'
+import { ensureKeptWaitingAsks } from '../bots/items/bot-item-waiting-ask-keep'
+import { migrateBotItems } from '../bots/items/bot-items-schema'
 import { openWritableProfileStateDatabase } from '../persistence/profile-state/database/profile-state-database'
 import {
   readProfileStateParsedSnapshot,
@@ -85,7 +85,7 @@ export function seedItem(dir: string, name: string, uid: string) {
 
 export function seedGroup(dir: string, name: string, id: string) {
   const db = new Database(join(dir, name))
-  ensureBotGroupTables.call({ db })
+  new BotGroupDb(db).ensureBotGroupTables()
   db.exec(`INSERT INTO bot_group_messages VALUES(1,'${id}','g','{}');
  INSERT INTO bot_group_posted_replies(operation_id,message_id,group_id,thread_id,after_sequence,reply_order)
  VALUES('${id}','${id}','g','t',1,1)`)

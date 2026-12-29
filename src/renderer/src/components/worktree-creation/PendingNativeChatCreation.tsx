@@ -8,10 +8,14 @@ import {
 } from '@/lib/syntax-highlighting/syntax-color-scheme'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
-import { retryBackgroundWorktreeCreation } from '@/lib/workspace/creation/worktree-creation-flow'
-import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
-import { holdNativeChatStagedInput } from '@/components/native-chat/drafts/native-chat-draft-attachment-staging'
 import {
+  retryBackgroundWorktreeCreation,
+  retryWithoutSetup
+} from '@/lib/workspace/creation/worktree-creation-flow'
+import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
+import { holdNativeChatStagedInput } from '@/store/native-chat/drafts/native-chat-draft-attachment-staging'
+import {
+  needsSetupDecision,
   pendingCreationChatAgent,
   pendingCreationChatDraftScopeKey,
   pendingCreationHeldChatMessage,
@@ -19,7 +23,7 @@ import {
 } from '@/lib/workspace/creation/pending-worktree-creation'
 import { shouldPreserveEditableFocus } from '@/lib/text-input/focus/editable-focus-preservation'
 import { NativeChatComposer } from '@/components/native-chat/composer/NativeChatComposer'
-import type { NativeChatComposerHandle } from '@/components/native-chat/composer/native-chat-composer-types'
+import type { NativeChatComposerHandle } from '@/store/native-chat/mounted-composers/native-chat-composer-handle'
 import type { NativeChatStructuredComposerTransport } from '@/components/native-chat/composer/submit/native-chat-structured-composer-transport'
 import { usePreLaunchComposerCommandDispatch } from '@/components/native-chat/composer/submit/use-pre-launch-composer-command-dispatch'
 import { structuredAgentSessionTargetForHost } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
@@ -44,7 +48,7 @@ import { useFailedSetupRepair } from '../runtime-access/rejected-host-repair'
 import { deriveWorktreeSetupSteps } from './worktree-setup-steps'
 import { useWorktreeCreationClock } from './worktree-creation-clock'
 import { pendingChatAccountOwner } from '@/lib/workspace/ownership/visible-account-surface'
-import type { NativeChatComposerDraftImage } from '@/components/native-chat/drafts/native-chat-composer-draft-storage'
+import type { NativeChatComposerDraftImage } from '@/store/native-chat/drafts/native-chat-composer-draft-storage'
 import { usePendingNativeChatOptions } from './use-pending-native-chat-options'
 import { PaneCard } from '@/components/tab-group/panel/PaneCard'
 import { pendingNativeChatHeldMessage } from './pending-native-chat-held-message'
@@ -232,6 +236,11 @@ export default function PendingNativeChatCreation({
         errorHelp={repair.state ? undefined : entry.errorHelp}
         onRetry={() => retryBackgroundWorktreeCreation(creationId)}
         onRepair={repair.state === 'rejected' ? repair.openRepair : undefined}
+        onSkipSetup={
+          !repair.state && needsSetupDecision(entry)
+            ? () => retryWithoutSetup(creationId)
+            : undefined
+        }
         onDismiss={dismiss}
       />
     ) : null
@@ -337,6 +346,8 @@ function HeldMessageRow({
   return (
     <NativeChatUserMessageRow
       message={message}
+      runtimeContext={null}
+      pendingStagedScope={pendingCreationChatDraftScopeKey(creationId)}
       markdown={markdown}
       prose={prose}
       rowRef={rowRef}
