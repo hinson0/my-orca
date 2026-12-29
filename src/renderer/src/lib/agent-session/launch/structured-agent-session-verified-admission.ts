@@ -26,11 +26,8 @@ export class VerifiedHostLaunchAdmission {
   }
 
   take(now = Date.now()): { seedOptions: Readonly<Record<string, string>> | undefined } | null {
-    if (this.consumed || now >= this.expiresAt) {
-      this.consumed = true
-      return null
-    }
+    const valid = !this.consumed && now < this.expiresAt
     this.consumed = true
-    return { seedOptions: this.seedOptions }
+    return valid ? { seedOptions: this.seedOptions } : null
   }
 }

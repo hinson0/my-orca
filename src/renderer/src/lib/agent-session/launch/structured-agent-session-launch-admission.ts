@@ -277,12 +277,11 @@ export function beginHostAdmittedStructuredLaunch(args: {
           notified: true
         }
       }
-      const admittedSeed = admission.kind === 'admitted' ? admission.seedOptions : undefined
       const verifiedAdmission =
         admission.kind === 'admitted'
           ? VerifiedHostLaunchAdmission.issue({ admission, permission })
           : undefined
-      admitted = args.openAdmitted(admittedSeed, verifiedAdmission)
+      admitted = args.openAdmitted(verifiedAdmission?.seedOptions, verifiedAdmission)
       if (!admitted) {
         resolveDelivery(NOT_DELIVERED)
         return { kind: 'cancelled', sessionId: null }
