@@ -2,6 +2,7 @@ import { lstat, realpath, stat } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, resolve, win32 } from 'node:path'
 import {
   assertStructuredAgentResolutionCurrent,
+  bareCommandAbsentFromSpawnPath,
   type StructuredAgentResolutionOperation
 } from '../../native-chat/agent-launch/structured-agent-command-resolution'
 import { agentExecutableStamp } from '../../native-chat/agent-model-catalog/agent-model-catalog-input-stamp'
@@ -35,20 +36,20 @@ const CWD_SENSITIVE_SHIM_PATH =
 const SHIM_MANAGER_BINARY =
   /(?:^|[\\/])(?:mise|rtx|asdf|volta-shim|proto-shim|aqua|aqua-proxy|anyenv|nodenv|pyenv|rbenv|fnm|hermit|vfox|devbox|flox|direnv|pkgx|pixi|shim)(?:\.exe)?$/i
 
-export type VersionCacheDescriptor =
-  | { kind: 'resolved'; key: string; dynamicShim: boolean }
-  | { kind: 'absent' }
-  | { kind: 'unreadable' }
+export type ReadyVersionProbeSpawn = {
+  kind: 'ready'
+  windows: boolean
+  spawnEnv: NodeJS.ProcessEnv
+  spawnProgram: string
+  resolvedProgram: string | null
+}
 
-export type ResolvedVersionProbeSpawn =
+export type ResolvedVersionProbeSpawn = { kind: 'absent' } | ReadyVersionProbeSpawn
+
+export type VersionCacheDescriptor =
+  | { kind: 'resolved'; key: string; dynamicShim: boolean; resolved: ReadyVersionProbeSpawn }
   | { kind: 'absent' }
-  | {
-      kind: 'ready'
-      windows: boolean
-      spawnEnv: NodeJS.ProcessEnv
-      spawnProgram: string
-      resolvedProgram: string
-    }
+  | { kind: 'unreadable'; resolved: ReadyVersionProbeSpawn }
 
 export async function resolveBareWindowsDiscoveryProgram(
   program: string,
@@ -121,21 +122,23 @@ export async function resolveVersionProbeSpawn(
     }
     return { kind: 'ready', windows, spawnEnv, spawnProgram: found, resolvedProgram: found }
   }
+  if (await bareCommandAbsentFromSpawnPath(input.program, spawnPath, baseCwd, operation?.signal)) {
+    assertStructuredAgentResolutionCurrent(operation)
+    return { kind: 'absent' }
+  }
+  assertStructuredAgentResolutionCurrent(operation)
   const found = await resolveCliCommandAsync(input.program, {
     pathEnv: pathEnvRelativeTo(spawnPath, baseCwd),
     installDirAllowed: () => false,
     ...(operation?.signal ? { signal: operation.signal } : {})
   })
   assertStructuredAgentResolutionCurrent(operation)
-  if (!isAbsolute(found)) {
-    return { kind: 'absent' }
-  }
   return {
     kind: 'ready',
     windows,
     spawnEnv,
     spawnProgram: input.program,
-    resolvedProgram: found
+    resolvedProgram: isAbsolute(found) ? found : null
   }
 }
 
@@ -207,16 +210,15 @@ function isKnownShimPath(filePath: string): boolean {
   return CWD_SENSITIVE_SHIM_PATH.test(filePath) || SHIM_MANAGER_BINARY.test(filePath)
 }
 
-export async function resolveVersionCacheDescriptor(
-  input: AgentCliVersionInput
-): Promise<VersionCacheDescriptor> {
-  const { prefixArgs = [], operation } = input
-  const baseCwd = input.cwd ?? process.cwd()
-  const resolved = await resolveVersionProbeSpawn(input, operation)
-  if (resolved.kind === 'absent') {
-    return { kind: 'absent' }
-  }
+export async function statVersionCacheTarget(
+  resolved: ReadyVersionProbeSpawn,
+  prefixArgs: readonly string[],
+  baseCwd: string
+): Promise<{ kind: 'resolved'; key: string; dynamicShim: boolean } | { kind: 'unreadable' }> {
   const { windows, spawnEnv, resolvedProgram } = resolved
+  if (!resolvedProgram) {
+    return { kind: 'unreadable' }
+  }
   try {
     const [entryStat, targetPath, executableStamp] = await Promise.all([
       lstat(resolvedProgram),
@@ -254,4 +256,17 @@ export async function resolveVersionCacheDescriptor(
   } catch {
     return { kind: 'unreadable' }
   }
+}
+
+export async function resolveVersionCacheDescriptor(
+  input: AgentCliVersionInput
+): Promise<VersionCacheDescriptor> {
+  const { prefixArgs = [], operation } = input
+  const baseCwd = input.cwd ?? process.cwd()
+  const resolved = await resolveVersionProbeSpawn(input, operation)
+  if (resolved.kind === 'absent') {
+    return { kind: 'absent' }
+  }
+  const target = await statVersionCacheTarget(resolved, prefixArgs, baseCwd)
+  return target.kind === 'resolved' ? { ...target, resolved } : { kind: 'unreadable', resolved }
 }

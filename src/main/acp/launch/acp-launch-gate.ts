@@ -141,7 +141,7 @@ export class AcpLaunchGate {
     signal?: AbortSignal,
     options?: AcpSpawnWindowOptions
   ): Promise<() => void> {
-    return this.enterSpawnWindowDetailed(key, signal, options).then(({ release }) => release)
+    return this.acquireSpawnWindow(key, signal, options, (release) => release)
   }
 
   enterSpawnWindowDetailed(
@@ -149,6 +149,15 @@ export class AcpLaunchGate {
     signal?: AbortSignal,
     options?: AcpSpawnWindowOptions
   ): Promise<{ release: () => void; waited: boolean }> {
+    return this.acquireSpawnWindow(key, signal, options, (release, waited) => ({ release, waited }))
+  }
+
+  private acquireSpawnWindow<T>(
+    key: string,
+    signal: AbortSignal | undefined,
+    options: AcpSpawnWindowOptions | undefined,
+    mapResult: (release: () => void, waited: boolean) => T
+  ): Promise<T> {
     if (signal?.aborted) {
       return Promise.reject(signal.reason ?? new Error('aborted'))
     }
@@ -164,12 +173,9 @@ export class AcpLaunchGate {
         waiters: []
       }
       this.spawnWindows.set(key, state)
-      return Promise.resolve({
-        release: this.createSpawnWindowRelease(key, state),
-        waited: false
-      })
+      return Promise.resolve(mapResult(this.createSpawnWindowRelease(key, state), false))
     }
-    return new Promise<{ release: () => void; waited: boolean }>((resolve, reject) => {
+    return new Promise<T>((resolve, reject) => {
       let settled = false
       const { waiters } = existing
       const onAbort = (): void => {
@@ -197,10 +203,7 @@ export class AcpLaunchGate {
             reject(signal.reason ?? new Error('aborted'))
             return
           }
-          resolve({
-            release: this.createSpawnWindowRelease(key, existing),
-            waited: true
-          })
+          resolve(mapResult(this.createSpawnWindowRelease(key, existing), true))
         }
       }
       signal?.addEventListener('abort', onAbort, { once: true })

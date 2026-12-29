@@ -19,7 +19,11 @@ import {
   isWindowsNoMemoryExitCode,
   windowsPathLength
 } from '../../../shared/shell/launch/windows-path-budget'
-import { readCachedVersionWithProbe, resolveVersionProbeSpawn } from './agent-cli-version-cache'
+import {
+  readCachedVersionWithProbe,
+  resolveVersionProbeSpawn,
+  type ReadyVersionProbeSpawn
+} from './agent-cli-version-cache'
 
 function warnRefused(program: string, why: string, output = ''): void {
   const said = output.trim().replace(/\s+/g, ' ').slice(0, 200)
@@ -104,11 +108,12 @@ async function cwdDenied(cwd: string | undefined, spawnError: unknown): Promise<
 
 export async function readAgentCliVersion(
   input: AgentCliVersionInput,
-  parseVersion: typeof parseCliVersion = parseCliVersion
+  parseVersion: typeof parseCliVersion = parseCliVersion,
+  preResolved?: ReadyVersionProbeSpawn
 ): Promise<AgentCliVersionProbeOutcome> {
   const { prefixArgs = [], operation, timeoutMs = 5_000, ...launch } = input
   assertStructuredAgentResolutionCurrent(operation)
-  const resolved = await resolveVersionProbeSpawn(launch, operation)
+  const resolved = preResolved ?? (await resolveVersionProbeSpawn(launch, operation))
   if (resolved.kind === 'absent') {
     return { version: null, started: false }
   }

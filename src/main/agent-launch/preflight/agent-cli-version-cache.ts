@@ -10,11 +10,13 @@ import {
   resolveBareWindowsDiscoveryProgram,
   resolveVersionCacheDescriptor,
   resolveVersionProbeSpawn,
+  statVersionCacheTarget,
+  type ReadyVersionProbeSpawn,
   type ResolvedVersionProbeSpawn
 } from './agent-cli-version-target'
 
 export { resolveBareWindowsDiscoveryProgram, resolveVersionProbeSpawn }
-export type { ResolvedVersionProbeSpawn }
+export type { ReadyVersionProbeSpawn, ResolvedVersionProbeSpawn }
 
 const DYNAMIC_SHIM_TTL_MS = 2_000
 
@@ -60,7 +62,8 @@ export async function readCachedVersionWithProbe(
   parseVersion: typeof parseCliVersion,
   rawProbe: (
     input: AgentCliVersionInput,
-    parseVersion: typeof parseCliVersion
+    parseVersion: typeof parseCliVersion,
+    preResolved?: ReadyVersionProbeSpawn
   ) => Promise<AgentCliVersionProbeOutcome>,
   warnCwdDenied: (program: string, error: unknown) => void,
   shouldCache?: (version: string) => boolean
@@ -73,7 +76,7 @@ export async function readCachedVersionWithProbe(
     return { version: null, started: false }
   }
   if (descriptor.kind === 'unreadable') {
-    return rawProbe(input, parseVersion)
+    return rawProbe(input, parseVersion, descriptor.resolved)
   }
   const verifyCwd = async (version: string): Promise<AgentCliVersionProbeOutcome> => {
     if (!input.cwd) {
@@ -91,7 +94,7 @@ export async function readCachedVersionWithProbe(
       warnCwdDenied(input.program, cwdError)
       return { version: null, started: false, cwdAccessDenied: true }
     }
-    return rawProbe(input, parseVersion)
+    return rawProbe(input, parseVersion, descriptor.resolved)
   }
   const cacheKey = JSON.stringify([parserCacheId(parseVersion), descriptor.key])
   const cached = versionCache.get(cacheKey)
@@ -106,17 +109,23 @@ export async function readCachedVersionWithProbe(
   if (existing) {
     const shared = await existing
     // Failures may stem from the first caller's unreadable or missing cwd, so re-probe on our own input.
-    return shared.version !== null ? verifyCwd(shared.version) : rawProbe(input, parseVersion)
+    return shared.version !== null
+      ? verifyCwd(shared.version)
+      : rawProbe(input, parseVersion, descriptor.resolved)
   }
   const generationAtStart = versionCacheGeneration
   const run = (async () => {
-    const probed = await rawProbe(input, parseVersion)
+    const probed = await rawProbe(input, parseVersion, descriptor.resolved)
     if (
       probed.version !== null &&
       shouldCache?.(probed.version) !== false &&
       versionCacheGeneration === generationAtStart
     ) {
-      const after = await resolveVersionCacheDescriptor(input)
+      const after = await statVersionCacheTarget(
+        descriptor.resolved,
+        input.prefixArgs ?? [],
+        input.cwd ?? process.cwd()
+      )
       if (after.kind === 'resolved' && after.key === descriptor.key) {
         versionCache.set(cacheKey, {
           version: probed.version,
