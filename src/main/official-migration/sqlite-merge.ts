@@ -1,11 +1,11 @@
 import { basename } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { botItemEventId, parseBotItemEventId } from '../../shared/bots/bot-items'
-import { isRecord } from '../persistence/profile-state/documents/profile-state-document-validation'
+import { botItemEventId, parseBotItemEventId } from '#shared/bots/items/bot-items'
+import { isPlainRecord } from '#shared/validation/plain-record'
 import Database from '../sqlite/sync-database'
 import { runJournalTransaction } from '../native-chat/agent-session-journal/database/journal-database'
-import { ensureOpenChatItems } from '../bots/bot-items-open-chat-read'
-import { ensureKeptWaitingAsks } from '../bots/bot-item-waiting-ask-keep'
+import { ensureOpenChatItems } from '../bots/items/bot-items-open-chat-read'
+import { ensureKeptWaitingAsks } from '../bots/items/bot-item-waiting-ask-keep'
 import { ensurePRWatchTables } from '../github/pr-watch/pr-watch-tables'
 import { MigrationError } from './protocol'
 
@@ -81,7 +81,7 @@ function planItems(db: Database.Database) {
       throw new Error('Invalid item data')
     }
     const data: unknown = JSON.parse(json)
-    if (!isRecord(data)) {
+    if (!isPlainRecord(data)) {
       return json
     }
     if (table === 'item_events' && typeof data.answers === 'string') {

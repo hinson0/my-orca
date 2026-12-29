@@ -1,3 +1,4 @@
+import { NativeChatStartHostToLoad } from '../../host-access/NativeChatStartHostToLoad'
 import { memo, useContext, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
@@ -103,22 +104,25 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
   const source = activeCategory?.category.source
   const list = source && 'load' in source ? source : null
   const pending = mention.loading && (list || !files.length)
-  const statusText = pending
-    ? slow
-      ? (list?.loading(t) ?? t('components.native-chat.composer.loadingFiles', 'Loading files...'))
-      : null
-    : mention.failed
-      ? (list?.failed(t) ??
-        t('components.native-chat.composer.filesLoadFailed', "Couldn't load files"))
-      : list
-        ? keys.length
-          ? null
-          : list.empty(t)
-        : mention.categoriesOnly ||
-            files.length ||
-            (room && (keys.length || (room.withFiles && room.unavailable.length)))
-          ? null
-          : nativeChatMentionEmptyText(room !== null, room?.query)
+  const statusText = mention.hostHold
+    ? null
+    : pending
+      ? slow
+        ? (list?.loading(t) ??
+          t('components.native-chat.composer.loadingFiles', 'Loading files...'))
+        : null
+      : mention.failed
+        ? (list?.failed(t) ??
+          t('components.native-chat.composer.filesLoadFailed', "Couldn't load files"))
+        : list
+          ? keys.length
+            ? null
+            : list.empty(t)
+          : mention.categoriesOnly ||
+              files.length ||
+              (room && (keys.length || (room.withFiles && room.unavailable.length)))
+            ? null
+            : nativeChatMentionEmptyText(room !== null, room?.query)
   const status =
     statusText || pending ? (
       <PickerStatus busy={!!pending && slow} className="min-h-8">
@@ -271,7 +275,7 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
       <div className="flex flex-col gap-0.5">
         {files.map((path, index) => option(path, index + listed + categoryCount))}
       </div>
-      {status}
+      {mention.hostHold ? <NativeChatStartHostToLoad hold={mention.hostHold} /> : status}
       <div aria-live="polite" className="sr-only">
         {nativeChatMentionAnnouncement(
           room?.withFiles,

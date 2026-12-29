@@ -14,7 +14,7 @@ export const KEYBINDING_DEFINITION_CORE_4: readonly KeybindingDefinition[] = [
   },
   {
     id: 'terminal.equalizePaneSizes',
-    title: 'Equalize pane sizes',
+    title: 'Equalize panes',
     group: 'Terminal Panes',
     scope: 'terminal',
     searchKeywords: ['shortcut', 'pane', 'split', 'equalize', 'resize', 'balance', 'size'],
@@ -121,10 +121,10 @@ export const KEYBINDING_DEFINITION_CORE_4: readonly KeybindingDefinition[] = [
   },
   {
     id: 'terminal.splitRight',
-    title: 'Split terminal right',
+    title: 'Split pane right',
     group: 'Terminal Panes',
     scope: 'terminal',
-    searchKeywords: ['shortcut', 'pane', 'split', 'right'],
+    searchKeywords: ['shortcut', 'terminal', 'pane', 'split', 'right'],
     defaultBindings: {
       darwin: ['Mod+D'],
       linux: ['Mod+Shift+D'],
@@ -133,10 +133,10 @@ export const KEYBINDING_DEFINITION_CORE_4: readonly KeybindingDefinition[] = [
   },
   {
     id: 'terminal.splitDown',
-    title: 'Split terminal down',
+    title: 'Split pane down',
     group: 'Terminal Panes',
     scope: 'terminal',
-    searchKeywords: ['shortcut', 'pane', 'split', 'down'],
+    searchKeywords: ['shortcut', 'terminal', 'pane', 'split', 'down'],
     defaultBindings: {
       darwin: ['Mod+Shift+D'],
       linux: ['Alt+Shift+D'],
@@ -255,7 +255,7 @@ export const KEYBINDING_DEFINITION_CORE_4: readonly KeybindingDefinition[] = [
   },
   {
     id: 'composer.quickNew',
-    title: 'Quick Composer',
+    title: 'Quick New Chat',
     group: 'Global',
     scope: 'global',
     searchKeywords: [
@@ -267,9 +267,9 @@ export const KEYBINDING_DEFINITION_CORE_4: readonly KeybindingDefinition[] = [
       'new thread',
       'blank',
       'home',
-      'cross project'
+      'cross project',
+      'worktree'
     ],
-    // Unbound by default so users can opt into Cmd+N without replacing workspace.create.
-    defaultBindings: platformBindings([])
+    defaultBindings: platformBindings(['Mod+N'])
   }
 ]

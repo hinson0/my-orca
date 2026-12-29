@@ -16,22 +16,10 @@ import { isTopLevelView } from '../../../../../shared/ui-chrome/top-level-view'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { resolveVisibleWorkspaceHostIds } from '../../../../../shared/workspace-view/workspace-host-visibility'
 import { persistedUIValuesEqual } from '../../../../../shared/collections/persisted-ui-equality'
-import '../../../../../shared/orca-profiles/constants'
 import type { UISlice } from './ui-slice-contract'
 import { isSafePersistedRecordKey } from '../../../../../shared/agent-session/view/pane-key-timestamp-record'
 import { clampSidebarWidth } from '../../../../../shared/ui-chrome/window-chrome-ui-state'
-
-export {
-  sanitizeActivityBarArrangement,
-  sanitizeActivityBarPosition
-} from './ui-slice-hydration-activity-bar'
-export { preserveStringArrayIdentity } from './ui-slice-hydration-array-identity'
-
-export function isPlainPersistedRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
-
-export { isSafePersistedRecordKey }
+import { isPlainRecord } from '../../../../../shared/validation/plain-record'
 
 export function sanitizePersistedRepoIds(value: unknown): string[] {
   if (!Array.isArray(value)) {
@@ -41,12 +29,12 @@ export function sanitizePersistedRepoIds(value: unknown): string[] {
 }
 
 export function sanitizeTrustedOrcaHooks(trust: unknown): PersistedTrustedOrcaHooks {
-  if (!isPlainPersistedRecord(trust)) {
+  if (!isPlainRecord(trust)) {
     return {}
   }
   const next: PersistedTrustedOrcaHooks = {}
   for (const [repoId, entry] of Object.entries(trust)) {
-    if (!isSafePersistedRecordKey(repoId) || !isPlainPersistedRecord(entry)) {
+    if (!isSafePersistedRecordKey(repoId) || !isPlainRecord(entry)) {
       continue
     }
     next[repoId] = entry as PersistedTrustedOrcaHooks[string]
@@ -71,7 +59,7 @@ export function hydrateTrustedOrcaHooks(
   return next
 }
 
-export function sanitizeShowDotfilesByWorktree(value: unknown): Record<string, boolean> {
+function sanitizeShowDotfilesByWorktree(value: unknown): Record<string, boolean> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     return {}
   }
@@ -130,19 +118,15 @@ export function sanitizeWorkspaceCleanupDismissals(
 }
 
 export function sanitizeHydratedActiveView(
-  value: PersistedUIState['activeView'],
+  value: unknown,
   webClient = isWebClientLocation()
 ): TopLevelView {
-  // Why: older data (pre-activeView) or a view a different build doesn't have falls back to terminal rather than rendering nothing.
+  // Why: older data (pre-activeView), legacy transient quick-composer, or a view a different build lacks falls back to terminal.
   if (!isTopLevelView(value)) {
     return 'terminal'
   }
   // Why: a paired web client reads the desktop's last view, but plugins run only in the desktop app.
   if (value === 'plugins' && webClient) {
-    return 'terminal'
-  }
-  // Quick Composer is transient and never persisted as the startup view.
-  if (value === 'quick-composer') {
     return 'terminal'
   }
   return value

@@ -9,7 +9,6 @@ import {
 import type { VerifiedHostLaunchAdmission } from '../structured-agent-session-verified-admission'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { STRUCTURED_AGENT_SESSION_REGISTERED_AGENTS_RUNTIME_CAPABILITY } from '../../../../../../shared/agent-session/capabilities/structured-agent-session-surface-capabilities'
-import '../structured-agent-session-launch-intent'
 import { StructuredAgentSessionOwnerUnresolvedError } from '../structured-agent-session-launch-errors'
 import {
   buildAgentLaunchRouteInput,
@@ -45,6 +44,7 @@ export type AgentLaunchSurface = 'chat' | 'terminal'
 export type AgentSessionLaunchRequest = AgentLaunchRouteArgs & {
   requestId: string
   requestedSurface?: AgentLaunchSurface
+  promptAttachments?: StructuredAgentLaunchOptions['promptAttachments']
   selectedExecutionHostId?: ExecutionHostId
   resumeFrom?: StructuredAgentSessionResumeSource
   forkFrom?: StructuredAgentSessionForkSource
@@ -54,6 +54,7 @@ export type AgentSessionLaunchRequest = AgentLaunchRouteArgs & {
   /** Options this launch asks for over the saved chat defaults, e.g. an action's model. */
   launchOptions?: Readonly<Record<string, string>>
   chatLaunchOptions?: Readonly<Record<string, string>>
+  promptSkills?: AgentSessionLaunchVerdict['promptSkills']
 }
 
 /** Carry the decided route and delivery fields in memory so post-create launches and same-session retries reuse them without re-resolving. */
@@ -168,6 +169,7 @@ export function adoptAgentSessionLaunchVerdict(
 ): AgentSessionLaunchPlan {
   verdict = {
     ...verdict,
+    ...(verdict.promptSkills !== undefined ? { promptSkills: [...verdict.promptSkills] } : {}),
     ...(verdict.launchOptions !== undefined ? { launchOptions: { ...verdict.launchOptions } } : {}),
     ...(verdict.chatLaunchOptions !== undefined
       ? { chatLaunchOptions: { ...verdict.chatLaunchOptions } }
@@ -310,6 +312,7 @@ export function planAgentSessionLaunch(
     ...(executionHostId ? { executionHostId } : {}),
     ...(request.workspace.worktreeId ? { worktreeId: request.workspace.worktreeId } : {}),
     ...(request.prompt !== undefined ? { prompt: request.prompt } : {}),
+    ...(request.promptAttachments?.length ? { promptAttachments: request.promptAttachments } : {}),
     ...(request.promptDelivery ? { promptDelivery: request.promptDelivery } : {}),
     ...(request.resumeFrom ? { resumeFrom: request.resumeFrom } : {}),
     ...(request.forkFrom ? { forkFrom: request.forkFrom } : {}),
@@ -318,6 +321,7 @@ export function planAgentSessionLaunch(
     ...(request.launchOptions ? { launchOptions: request.launchOptions } : {}),
     ...(request.chatLaunchOptions !== undefined
       ? { chatLaunchOptions: request.chatLaunchOptions }
-      : {})
+      : {}),
+    ...(request.promptSkills?.length ? { promptSkills: request.promptSkills } : {})
   })
 }

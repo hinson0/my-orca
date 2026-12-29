@@ -37,6 +37,7 @@ import * as prompts from '../prompts/codex-structured-prompt-ownership'
 import { renameCodexProviderSession } from './codex-provider-session-rename'
 import { approveCodexAutoReviewDenial } from './codex-auto-review-approval'
 import * as codexRewind from '../threads/codex-structured-rewind'
+import { codexQueueBoundaryState } from '../turns/codex-goal-turn'
 import { codexAcquireFailure } from '../../app-server/codex-startup-outcome'
 import { codexSessionLaunchOutgrown } from '../launch/codex-background-compaction'
 import { openCodexStart, recoverCodexRewindAtStart } from './codex-structured-start-verdict'
@@ -187,6 +188,7 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
       this.deps.backgroundCompaction
     )
   heldSends = (sessionId: string) => this.sessions.get(sessionId)?.dispatchEchoes.heldSends()
+  queueBoundaryState = (sessionId: string) => codexQueueBoundaryState(this.sessions.get(sessionId))
   holdsLiveProviderProcess = codexHoldsLiveProviderProcess(this.sessions, this.acquisitions)
   requiresCliUpgradeRestart = cliFreshness.codexCliUpgradeRestart(this.sessions)
   launchAuthRetired: NonNullable<SessionAdapter['launchAuthRetired']> = (sessionId) =>

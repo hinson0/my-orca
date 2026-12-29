@@ -3,7 +3,7 @@ import type { AgentSessionHandoverContext } from '../host/structured-agent-sessi
 import type { AgentJournalMessageItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import { sessionMentionRows } from '../../../../shared/native-chat/session-mention-lookup'
 import { mayContainSessionMention } from '../../../../shared/native-chat/session-mention'
-import { isBotGroupMemberSession } from '../../../../shared/bots/bot-group'
+import { isBotGroupMemberSession } from '#shared/bots/groups/bot-group'
 import {
   withSessionMentions,
   type SessionMentionVault

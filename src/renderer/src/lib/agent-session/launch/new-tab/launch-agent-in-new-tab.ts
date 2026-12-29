@@ -3,7 +3,11 @@ import {
   launchNewTabPromptThroughHost,
   newTabPromptLaunchesThroughHost
 } from '@/lib/agent-session/launch/new-tab/launch-agent-new-tab-host-route'
-import type { LaunchAgentInNewTabArgs } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab-args'
+import {
+  formatTerminalLaunchPromptWithSkills,
+  snapshotAgentTabLaunchArgs,
+  type LaunchAgentInNewTabArgs
+} from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab-args'
 import { useAppStore } from '@/store/index'
 import { toast } from 'sonner'
 import { invalidTerminalArgsMessage } from '../../../workspace/creation/work-item/launch-work-item-direct-messages'
@@ -12,13 +16,12 @@ import {
   notifyAgentLaunchFailure
 } from '@/lib/agent-session/launch/failure/agent-launch-failure'
 import { planLaunchAgentStartupPrompt } from '@/lib/agent-session/launch/prompt/launch-agent-startup-prompt-plan'
+import { promptWithImagePaths } from '@/lib/agent-session/launch/prompt/launch-prompt-images'
 import { persistAgentLaunchTabOrder } from '@/lib/agent-session/launch/pane/launch-agent-tab-order'
-import '@/diagnostics/telemetry/telemetry'
 import { tuiAgentToAgentKind } from '../../../../../../shared/agent-status/identity/agent-kind'
 import { seedNativeChatLaunchDraftForAgentTab } from '@/lib/agent-session/launch/prompt/agent-launch-prompt-delivery'
 import { pasteAgentLaunchPromptOnceReady } from '@/lib/agent-session/launch/prompt/launch-agent-tab-prompt-paste'
 import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership/worktree-runtime-owner'
-import { snapshotAgentTabLaunchArgs } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab-args'
 import { isWebRuntimeSessionActive } from '@/runtime/web-session-tabs-sync/identity/web-runtime-session-environment'
 import { launchAgentInWebHostTab } from '@/lib/agent-session/launch/new-tab/launch-agent-web-host-tab'
 import { resolveAgentStartupPlanInputs } from '../../../../../../shared/agent-launch/startup/agent-startup-plan-inputs'
@@ -108,6 +111,7 @@ function openAgentInNewTab(
       ...(args.focusIntent ? { focusIntent: args.focusIntent } : {}),
       ...(groupId ? { groupId } : {}),
       ...(beforeSurfaceOpen ? { beforeSurfaceOpen } : {}),
+      ...(args.opensChatBehind ? { activate: false as const } : {}),
       ...(args.onStructuredHostDeclined ? { onHostDeclined: args.onStructuredHostDeclined } : {}),
       // The host's "no" opens this same launch as a terminal, with the caller's arguments.
       openTerminal: (terminalPlan, terminalActivate) =>
@@ -117,7 +121,12 @@ function openAgentInNewTab(
             beforeSurfaceOpen: undefined,
             // A terminal opened behind the visible chat leaves its refusal to that chat's notice.
             ...(terminalActivate === false
-              ? { prompt: undefined, activate: false, presentsRefusal: true as const }
+              ? {
+                  prompt: undefined,
+                  promptAttachments: undefined,
+                  activate: false,
+                  presentsRefusal: true as const
+                }
               : {}),
             requestId: undefined,
             agentSessionLaunchPlan: terminalPlan
@@ -130,6 +139,15 @@ function openAgentInNewTab(
       return null
     }
     return structured
+  }
+
+  if (args.promptAttachments?.length) {
+    const named = promptWithImagePaths(trimmedPrompt, args.promptAttachments)
+    return openAgentInNewTab(
+      { ...args, prompt: named, promptAttachments: undefined },
+      notifyFailure,
+      notify
+    )
   }
 
   const executionContext = resolveAgentLaunchExecutionContext(store, {
@@ -162,6 +180,10 @@ function openAgentInNewTab(
       notifyFailure && !args.presentsRefusal ? notify : undefined
     )
   }
+  const finalPrompt = formatTerminalLaunchPromptWithSkills(
+    terminalPrompt ?? trimmedPrompt,
+    args.promptSkills
+  )
   const buildStartup = (
     agentLaunchChoices = readAgentLaunchPreferencesForWorktree(store, worktreeId).agentLaunchChoices
   ) =>
@@ -176,7 +198,7 @@ function openAgentInNewTab(
         shell: queuedShell,
         isRemote
       }),
-      prompt: terminalPrompt ?? trimmedPrompt,
+      prompt: finalPrompt,
       promptDelivery,
       isFollowupPath
     })
@@ -194,7 +216,7 @@ function openAgentInNewTab(
       cwd: initialCwd,
       ...(trustWorktreeId ? { trustWorktreeId } : {}),
       sessionOptions,
-      prompt: terminalPrompt ?? trimmedPrompt,
+      prompt: finalPrompt,
       promptDelivery,
       agentArgs: args.actionAgentArgs === undefined ? agentArgs : undefined,
       actionAgentArgs: args.actionAgentArgs,
@@ -209,7 +231,7 @@ function openAgentInNewTab(
       surface: { kind: 'host-published' },
       terminalCompletion: webHostDelivery,
       pasteDraftAfterLaunch: false,
-      ...(hasPrompt ? { promptDeliveryResult: webHostDelivery } : {})
+      ...(finalPrompt ? { promptDeliveryResult: webHostDelivery } : {})
     }
   }
 
@@ -230,7 +252,7 @@ function openAgentInNewTab(
       agent,
       worktreeId,
       ...(groupId ? { groupId } : {}),
-      prompt: trimmedPrompt,
+      prompt: finalPrompt,
       ...(agentArgs !== undefined ? { agentArgs } : {}),
       ...(sessionOptions ? { sessionOptions } : {}),
       ...(initialCwd?.trim() ? { cwd: initialCwd } : {}),
@@ -268,8 +290,8 @@ function openAgentInNewTab(
       ...(startupPlan.startupCommandDelivery
         ? { startupCommandDelivery: startupPlan.startupCommandDelivery }
         : {}),
-      ...(agent === 'command-code' && hasPrompt && promptDelivery === 'auto-submit'
-        ? { initialAgentStatus: { agent, prompt: trimmedPrompt } }
+      ...(agent === 'command-code' && finalPrompt && promptDelivery === 'auto-submit'
+        ? { initialAgentStatus: { agent, prompt: finalPrompt } }
         : {}),
       telemetry: {
         agent_kind: tuiAgentToAgentKind(agent),
@@ -279,9 +301,9 @@ function openAgentInNewTab(
     }
   })
   // Safe for native-prefill agents: delivery skips paste when their draft already arrived at launch.
-  if (hasPrompt && promptDelivery === 'draft' && pasteDraftAfterLaunch === null) {
+  if (finalPrompt && promptDelivery === 'draft' && pasteDraftAfterLaunch === null) {
     // Native argv prefill skips the paste callback, so seed the chat composer here.
-    seedNativeChatLaunchDraftForAgentTab({ tabId: tab.id, agent, text: trimmedPrompt })
+    seedNativeChatLaunchDraftForAgentTab({ tabId: tab.id, agent, text: finalPrompt })
   }
   if (pasteDraftAfterLaunch !== null) {
     const deliveryPromise = pasteAgentLaunchPromptOnceReady({
@@ -290,7 +312,7 @@ function openAgentInNewTab(
       agent,
       content: pasteDraftAfterLaunch,
       submit: submitPastedPrompt,
-      prompt: trimmedPrompt,
+      prompt: finalPrompt,
       ...(onPromptDelivered ? { onPromptDelivered } : {}),
       ...(onPromptDeliveryUnconfirmed ? { onPromptDeliveryUnconfirmed } : {})
     })
@@ -298,7 +320,7 @@ function openAgentInNewTab(
     void deliveryPromise.catch((error) =>
       console.error('Prompt delivery failed after launch', error)
     )
-  } else if (hasPrompt) {
+  } else if (finalPrompt) {
     onPromptDelivered?.()
   }
 

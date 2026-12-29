@@ -23,8 +23,6 @@ import { createNonSecureContextUuid } from '../../../../../shared/identifiers/no
 import { StructuredAgentSessionOwnerUnresolvedError } from '@/lib/agent-session/launch/structured-agent-session-launch-errors'
 import type { StructuredAgentSessionCreateGate } from '@/lib/agent-session/launch/structured-agent-session-launch-errors'
 import type { VerifiedHostLaunchAdmission } from './structured-agent-session-verified-admission'
-import './structured-agent-session-launch-abandon'
-import './structured-agent-session-launch-create-call'
 import type { StructuredLaunchSurfaceAddress } from './structured-agent-session-launch-record'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'

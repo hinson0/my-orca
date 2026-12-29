@@ -1,3 +1,4 @@
+import { isStartPageHandingOver } from './start-page-state'
 import { previewWorkspaceHistory } from './app-rail-preview-history'
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../../types'
@@ -19,18 +20,12 @@ import { isLiveWorkspaceHistoryEntry } from './workspace-navigation-live-entry'
 export const MAX_WORKSPACE_HISTORY = 50
 
 // Why: entries may be page sentinels, not just worktree IDs; names keep the "worktree" prefix for call-site stability.
-export type WorktreeNavHistorySimpleViewEntry =
-  | 'tasks'
-  | 'automations'
-  | 'artifacts'
-  | 'skills'
-  | 'quick-composer'
+export type WorktreeNavHistorySimpleViewEntry = 'tasks' | 'automations' | 'artifacts' | 'skills'
 const SIMPLE_VIEW_ENTRIES: readonly WorktreeNavHistorySimpleViewEntry[] = [
   'tasks',
   'automations',
   'artifacts',
-  'skills',
-  'quick-composer'
+  'skills'
 ]
 export type WorktreeNavHistoryTaskDetailEntry =
   | {
@@ -64,6 +59,7 @@ export type WorktreeNavHistoryAutomationsPageEntry = {
   location: AutomationsPageLocation
 }
 export type WorktreeNavHistoryViewEntry =
+  | { kind: 'start-page'; id: number }
   | WorktreeNavHistorySimpleViewEntry
   | WorktreeNavHistoryTaskDetailEntry
   | WorktreeNavHistoryAutomationsPageEntry
@@ -108,7 +104,6 @@ function isSimpleViewEntry(
   )
 }
 
-// Why: view entries count as live unconditionally — findWorktreeById can't resolve page sentinels.
 export function isViewEntry(entry: WorktreeNavHistoryEntry): entry is WorktreeNavHistoryViewEntry {
   return isSimpleViewEntry(entry) || typeof entry === 'object'
 }
@@ -121,13 +116,33 @@ export function getHistoryEntryKey(entry: WorktreeNavHistoryEntry): string {
   return getWorktreeNavHistoryEntryKey(entry)
 }
 
+function isSameHistoryEntry(
+  a: WorktreeNavHistoryEntry | undefined,
+  b: WorktreeNavHistoryEntry
+): boolean {
+  // Skips building keys for workspaces: Back/Forward availability is checked on every store update.
+  if (typeof a !== 'object' || typeof b === 'string') {
+    return a === b
+  }
+  return getHistoryEntryKey(a) === getHistoryEntryKey(b)
+}
+
 type WorkspaceCatalog = Pick<AppState, 'folderWorkspaces' | 'worktreesByRepo'>
 
 export function isLiveEntry(
   entry: WorktreeNavHistoryEntry,
-  state: WorkspaceCatalog & Partial<Pick<AppState, 'settings'>>,
+  state: WorkspaceCatalog &
+    Partial<Pick<AppState, 'settings' | 'startPages' | 'pendingWorktreeCreations'>>,
   snap?: OwnershipSnap
 ): boolean {
+  if (typeof entry === 'object' && entry.kind === 'start-page') {
+    const page = state.startPages?.find(({ id }) => id === entry.id)
+    return (
+      page !== undefined &&
+      state.settings?.experimentalUnifiedSidebar === true &&
+      !isStartPageHandingOver(page, state.pendingWorktreeCreations ?? {})
+    )
+  }
   if (entry === 'skills') {
     return state.settings?.skillsPageAvailable === true
   }
@@ -150,8 +165,7 @@ export function appendHistoryEntry(
     return s
   }
   // Why: de-dup only against the current entry so A -> B -> A stays a valid stack.
-  const current = s.worktreeNavHistory[s.worktreeNavHistoryIndex]
-  if (current !== undefined && getHistoryEntryKey(current) === getHistoryEntryKey(entry)) {
+  if (isSameHistoryEntry(s.worktreeNavHistory[s.worktreeNavHistoryIndex], entry)) {
     return s
   }
 
@@ -180,12 +194,11 @@ export function findLastVisitedLiveWorkspaceId(
   return null
 }
 
-export function findPrevLiveWorktreeHistoryIndex(
-  state: AppState,
-  snap?: OwnershipSnap
-): number | null {
-  for (let i = state.worktreeNavHistoryIndex - 1; i >= 0; i--) {
-    if (isLiveEntry(state.worktreeNavHistory[i], state, snap)) {
+/** Nearest live entry in the `step` direction, skipping repeats of the current one left by a deleted entry between them. */
+function findLiveHistoryIndex(state: AppState, step: -1 | 1, snap?: OwnershipSnap): number | null {
+  const { worktreeNavHistory: history, worktreeNavHistoryIndex: cursor } = state
+  for (let i = cursor + step; i >= 0 && i < history.length; i += step) {
+    if (isLiveEntry(history[i], state, snap) && !isSameHistoryEntry(history[cursor], history[i])) {
       return i
     }
   }
@@ -205,16 +218,69 @@ export function findPrevLiveNonTaskStackHistoryIndex(
   return null
 }
 
-export function findNextLiveWorktreeHistoryIndex(
+export function taskHistoryDetail(
+  data: AppState['taskPageData']
+): WorktreeNavHistoryTaskDetailEntry | null {
+  return data.openGitHubWorkItem
+    ? ({
+        kind: 'task-detail',
+        source: 'github',
+        workItem: data.openGitHubWorkItem,
+        sourceContext: data.openGitHubSourceContext,
+        initialTab: data.openGitHubInitialTab
+      } as const)
+    : data.openGitLabWorkItem
+      ? ({
+          kind: 'task-detail',
+          source: 'gitlab',
+          workItem: data.openGitLabWorkItem,
+          sourceContext: data.openGitLabSourceContext
+        } as const)
+      : data.openLinearIssue
+        ? ({
+            kind: 'task-detail',
+            source: 'linear',
+            issue: data.openLinearIssue,
+            sourceContext: data.openLinearSourceContext
+          } as const)
+        : data.openJiraIssue
+          ? ({
+              kind: 'task-detail',
+              source: 'jira',
+              issue: data.openJiraIssue,
+              sourceContext: data.openJiraSourceContext
+            } as const)
+          : null
+}
+
+/** Escape reveals the opener, which may be ahead of the composer after Back. */
+export function historyIndexAfterLeavingStartPage(
   state: AppState,
-  snap?: OwnershipSnap
-): number | null {
-  for (let i = state.worktreeNavHistoryIndex + 1; i < state.worktreeNavHistory.length; i++) {
-    if (isLiveEntry(state.worktreeNavHistory[i], state, snap)) {
-      return i
+  view: AppState['activeView']
+): number {
+  const { worktreeNavHistory: history, worktreeNavHistoryIndex: cursor } = state
+  const current = history[cursor]
+  if (state.isNavigatingHistory || typeof current !== 'object' || current.kind !== 'start-page') {
+    return cursor
+  }
+  const matches = (entry: WorktreeNavHistoryEntry): boolean => {
+    if (view === 'terminal') {
+      return entry === state.activeWorktreeId
+    }
+    if (view === 'tasks') {
+      return isSameHistoryEntry(entry, taskHistoryDetail(state.taskPageData) ?? 'tasks')
+    }
+    return view === 'automations' ? isAutomationsHistoryEntry(entry) : entry === view
+  }
+  for (let distance = 1; distance < history.length; distance++) {
+    if (cursor >= distance && matches(history[cursor - distance])) {
+      return cursor - distance
+    }
+    if (cursor + distance < history.length && matches(history[cursor + distance])) {
+      return cursor + distance
     }
   }
-  return null
+  return cursor
 }
 
 /** Index to park on after closing `view`'s page: the nearest live prior entry, or the current index when there is none. */
@@ -238,11 +304,11 @@ export function rewindHistoryIndexPastView(
 }
 
 export function canGoBackWorktreeHistory(state: AppState, snap?: OwnershipSnap): boolean {
-  return findPrevLiveWorktreeHistoryIndex(state, snap) !== null
+  return findLiveHistoryIndex(state, -1, snap) !== null
 }
 
 export function canGoForwardWorktreeHistory(state: AppState, snap?: OwnershipSnap): boolean {
-  return findNextLiveWorktreeHistoryIndex(state, snap) !== null
+  return findLiveHistoryIndex(state, 1, snap) !== null
 }
 
 export const createWorktreeNavHistorySlice: StateCreator<
@@ -274,10 +340,7 @@ function navigateToIndex(
   if (atBound) {
     return
   }
-  const targetIndex =
-    direction === 'back'
-      ? findPrevLiveWorktreeHistoryIndex(state)
-      : findNextLiveWorktreeHistoryIndex(state)
+  const targetIndex = findLiveHistoryIndex(state, direction === 'back' ? -1 : 1)
   if (targetIndex === null) {
     return
   }

@@ -12,6 +12,7 @@ import type { CodexSharedServerFrame } from './codex-shared-server-frames'
 import type { DescendantTreeVerdict } from '../../../pty/process-retirement/pty-descendant-exit-verification'
 import type { CodexSharedServerSpec } from './codex-shared-server-key'
 import type { CodexSharedServerLease } from './codex-shared-server-lease'
+import { CodexSharedServerLeaseSet } from './codex-shared-server-lease-set'
 import type { CodexLeaseRelease, CodexSharedLeaseHost } from './codex-shared-lease-host'
 import { CodexSharedServerBacklog } from './codex-shared-server-backlog'
 import { CodexSharedServerKeep } from './codex-shared-server-keep'
@@ -31,7 +32,7 @@ const NO_OWNER_ERROR_CODE = -32000
 /** One Codex app-server many chats lease; each chat's threads route to that chat alone. */
 export class CodexSharedServer implements CodexSharedLeaseHost {
   readonly startedAt = Date.now()
-  readonly leases = new Set<CodexSharedServerLease>()
+  readonly leases = new CodexSharedServerLeaseSet<CodexSharedServerLease>()
   readonly warmHolds = new Set<symbol>()
   /** True once at least one chat lease (or reattached kept run) has used this server. */
   everLeased = false

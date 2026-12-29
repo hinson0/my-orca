@@ -1,13 +1,13 @@
 import { normalizeRuntimePathForComparison } from '../../shared/file-access/cross-platform-path'
 import { join } from 'node:path'
-import { isRecord } from '../persistence/profile-state/documents/profile-state-document-validation'
+import { isPlainRecord } from '#shared/validation/plain-record'
 import type { ProfileMigration } from './profiles'
 type State = Record<string, unknown>
 function records(value: unknown): State[] {
   if (value === undefined) {
     return []
   }
-  if (!Array.isArray(value) || !value.every(isRecord)) {
+  if (!Array.isArray(value) || !value.every(isPlainRecord)) {
     throw new Error('Invalid workspace or group collection')
   }
   return value.slice()
@@ -20,7 +20,7 @@ export function botRecords(state: State) {
     if (list !== undefined && !Array.isArray(list)) {
       throw new Error('Invalid bot collection')
     }
-    return list?.filter(isRecord) ?? []
+    return list?.filter(isPlainRecord) ?? []
   })
 }
 
@@ -90,7 +90,7 @@ export function mergeMounts(source: State, target: State, options: ProfileMigrat
       continue
     }
     incoming[key] = list.flatMap((bot) => {
-      if (!isRecord(bot) || typeof bot.id !== 'string') {
+      if (!isPlainRecord(bot) || typeof bot.id !== 'string') {
         return [bot]
       }
       if (known.has(bot.id)) {
@@ -156,7 +156,7 @@ export function mergeMounts(source: State, target: State, options: ProfileMigrat
     return result
   }
   if (!botsOnly && Array.isArray(source.repos)) {
-    incoming.repos = source.repos.map((repo) => (isRecord(repo) ? remapGroup(repo) : repo))
+    incoming.repos = source.repos.map((repo) => (isPlainRecord(repo) ? remapGroup(repo) : repo))
   }
   if (added.length || (!botsOnly && source.projectGroups)) {
     incoming.projectGroups = added.map(remapGroup)

@@ -27,6 +27,8 @@ export type StructuredAgentSessionAdapterAccount = {
   prewarmAtRestSession?(record: AgentSessionRecord): void
   /** Release any warm-up hold for an at-rest session that closed or started. */
   releaseAtRestPrewarm?(sessionId: string): void
+  /** The title the provider itself saved for a running session; null when it has none. */
+  readOwnTitle?(sessionId: string): Promise<string | null>
 }
 
 /** How a provider stops, changes the permission mode of, and names the account of its children. */

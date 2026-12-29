@@ -17,7 +17,7 @@ import {
   LINUX_OPEN_PATH_UNCONFIRMED,
   openPathWithSystemDefault
 } from '../../system-default-open-path'
-import { openDirectoryInFileManager } from './shell-open-directory'
+import { openDirectoryInFileManager as openOwnedDirectory } from './shell-open-directory'
 
 vi.mock('electron', () => ({ app: { getPath: () => '' } }))
 const packageQuery = vi.hoisted(() => vi.fn())
@@ -35,6 +35,8 @@ vi.mock('../../wsl/host-lifecycle/wsl-host-service-instance', () => ({
   })
 }))
 
+const openDirectoryInFileManager = (path: unknown, owner: unknown) =>
+  openOwnedDirectory(path, owner, { permitNetworkPaths: async (paths) => paths.map(() => false) })
 const platform = process.platform
 const launch = vi.mocked(openPathWithSystemDefault)
 let directory: string
@@ -61,7 +63,7 @@ function windowsDirectory() {
     realpath: vi.spyOn(fs, 'realpath').mockImplementation(async (path) => path),
     exists: vi.spyOn(fs, 'statWithoutArchiveLock').mockResolvedValue(directoryStats),
     stat: vi.spyOn(fs, 'stat').mockResolvedValue(directoryStats),
-    mounts: vi.spyOn(mounts, 'readWslDistroDriveMountsAsync').mockResolvedValue(null)
+    mounts: vi.spyOn(mounts, 'readWslDistroDriveMounts').mockResolvedValue(null)
   }
 }
 

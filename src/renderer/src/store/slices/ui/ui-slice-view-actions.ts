@@ -1,11 +1,12 @@
 import { isMainWindow } from '@/lib/workspace/ownership/window-ownership-client'
 import { routeAppViewToMainWindow } from '@/lib/workspace/ownership/route-app-view-to-main-window'
-import type { UISlice, UISliceGet, UISliceSet } from './ui-slice-contract'
+import type { UISlice } from './ui-slice-contract'
 import { rewindHistoryIndexPastView } from './workspace-navigation-history'
 import { isAutomationsHistoryEntry } from './automations-page-location'
 import { appendAutomationsPageEntry } from './automations-page-history'
+import type { AppStoreGet, AppStoreSet } from '../../types'
 
-export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<UISlice> {
+export function createUiViewActions(set: AppStoreSet, get: AppStoreGet): Partial<UISlice> {
   return {
     openActivityPage: () => {
       if (!isMainWindow()) {
@@ -163,23 +164,6 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
         activeView: state.previousViewBeforeArtifacts,
         worktreeNavHistoryIndex: rewindHistoryIndexPastView(state, 'artifacts')
       })),
-    openQuickComposerPage: () => {
-      get().recordViewVisit('quick-composer')
-      set((state) => ({
-        activeView: 'quick-composer',
-        activeModal: 'none',
-        modalData: {},
-        previousViewBeforeQuickComposer:
-          state.activeView === 'quick-composer'
-            ? state.previousViewBeforeQuickComposer
-            : state.activeView
-      }))
-    },
-    closeQuickComposerPage: () =>
-      set((state) => ({
-        activeView: state.previousViewBeforeQuickComposer,
-        worktreeNavHistoryIndex: rewindHistoryIndexPastView(state, 'quick-composer')
-      })),
     openMobilePage: () => {
       if (!isMainWindow()) {
         routeAppViewToMainWindow({ view: 'mobile' })
@@ -209,8 +193,6 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
     closePluginsPage: () =>
       set((state) => ({
         activeView: state.previousViewBeforePlugins
-      })),
-    setNewWorkspaceDraft: (draft) => set({ newWorkspaceDraft: draft }),
-    clearNewWorkspaceDraft: () => set({ newWorkspaceDraft: null })
+      }))
   }
 }

@@ -2,7 +2,7 @@ import { constants, copyFileSync, lstatSync, mkdirSync } from 'node:fs'
 import { basename, dirname } from 'node:path'
 import { JOURNAL_DOMAIN_SCHEMA_VERSION } from '../native-chat/agent-session-journal/database/journal-domain-schema-version'
 import Database from '../sqlite/sync-database'
-import { isRecord } from '../persistence/profile-state/documents/profile-state-document-validation'
+import { isPlainRecord } from '#shared/validation/plain-record'
 import { isRemote } from './mounts'
 import type { WorkspaceAliases } from './workspace-aliases'
 import { MigrationError } from './protocol'
@@ -66,7 +66,7 @@ function relocateJson(json: string, { rewrite, sessionAliases }: PathRelocation)
     if (Array.isArray(value)) {
       return value.map((item) => visit(item, field, remote))
     }
-    if (isRecord(value)) {
+    if (isPlainRecord(value)) {
       const hosted = remote || isRemote(value)
       for (const [key, item] of Object.entries(value)) {
         value[key] = visit(item, key, hosted)
