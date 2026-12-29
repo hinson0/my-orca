@@ -31,7 +31,7 @@ import { notifyHostPermissionRefused } from '@/lib/agent-session/launch/structur
 import { readAgentInventoryForTarget } from '@/lib/agent-session/launch/inventory/agent-detection-target-inventory'
 import type { WebRuntimeTerminalCreateOutcome } from '@/runtime/hosted-terminals/creation/terminal-create-contracts'
 import { structuredLaunchTerminalFromOutcome } from './structured-launch-terminal-outcome'
-import { recordVerifiedHostLaunchAdmission } from './structured-agent-session-verified-admission'
+import { VerifiedHostLaunchAdmission } from './structured-agent-session-verified-admission'
 
 export type AgentTerminalLaunchCompletion = {
   outcome: WebRuntimeTerminalCreateOutcome
@@ -148,7 +148,10 @@ export function beginHostAdmittedStructuredLaunch(args: {
   target: RuntimeClientTarget
   /** Commits the admitted chat: the local launch path, told which host admitted it and the saved
    *  selection that host said create will seed. */
-  openAdmitted: (seedOptions?: Readonly<Record<string, string>>) => AdmittedLaunch | null
+  openAdmitted: (
+    seedOptions?: Readonly<Record<string, string>>,
+    verifiedAdmission?: VerifiedHostLaunchAdmission
+  ) => AdmittedLaunch | null
   /** Told which host declined, since where its terminal opens can depend on it. */
   onHostDeclined: (
     target: RuntimeClientTarget
@@ -275,16 +278,11 @@ export function beginHostAdmittedStructuredLaunch(args: {
         }
       }
       const admittedSeed = admission.kind === 'admitted' ? admission.seedOptions : undefined
-      if (admission.kind === 'admitted') {
-        recordVerifiedHostLaunchAdmission(
-          args.target,
-          worktreeSelector,
-          plan.agent,
-          plan.resumeFrom?.providerSessionId,
-          admittedSeed
-        )
-      }
-      admitted = args.openAdmitted(admittedSeed)
+      const verifiedAdmission =
+        admission.kind === 'admitted'
+          ? VerifiedHostLaunchAdmission.issue({ admission, permission })
+          : undefined
+      admitted = args.openAdmitted(admittedSeed, verifiedAdmission)
       if (!admitted) {
         resolveDelivery(NOT_DELIVERED)
         return { kind: 'cancelled', sessionId: null }

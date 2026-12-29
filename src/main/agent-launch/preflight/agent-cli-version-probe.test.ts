@@ -2,6 +2,7 @@ import { chmod, mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { requireSupportedCodexCli } from '../../codex/structured/launch/codex-cli-installation-error'
 import { checkAgentCliVersion, readAgentCliVersion } from './agent-cli-version-probe'
 import { parseCliVersion } from '../../../shared/app-lifecycle/identity/app-version'
 import { OPENCODE_MINIMUM_VERSIONS } from '../../acp/launch/acp-minimum-versions'
@@ -225,6 +226,8 @@ describe.runIf(process.platform !== 'win32')(
         }
       )
       // Upgrade underlying target without touching `dynamicWrapper` mtime/size: immediately ready.
+      let nowMs = 1_700_000_000_000
+      vi.spyOn(Date, 'now').mockImplementation(() => nowMs)
       await writeFile(versionTxt, '2.1.0\n')
       expect(await checkAgentCliVersion({ program: dynamicWrapper, cwd: root }, ['2.0.0'])).toEqual(
         {
@@ -232,6 +235,37 @@ describe.runIf(process.platform !== 'win32')(
           version: '2.1.0'
         }
       )
+
+      await writeFile(versionTxt, '2.2.0\n')
+      expect(await checkAgentCliVersion({ program: dynamicWrapper, cwd: root }, ['2.0.0'])).toEqual(
+        {
+          status: 'ready',
+          version: '2.1.0'
+        }
+      )
+      const otherCwd = join(root, 'other-cwd')
+      await mkdir(otherCwd, { recursive: true })
+      expect(
+        await checkAgentCliVersion({ program: dynamicWrapper, cwd: otherCwd }, ['2.0.0'])
+      ).toEqual({
+        status: 'ready',
+        version: '2.2.0'
+      })
+      nowMs += 2_001
+      expect(await checkAgentCliVersion({ program: dynamicWrapper, cwd: root }, ['2.0.0'])).toEqual(
+        {
+          status: 'ready',
+          version: '2.2.0'
+        }
+      )
+
+      // Codex launch check never caches `tooOld` versions either.
+      await writeFile(versionTxt, 'codex-cli 0.1.0\n')
+      await expect(
+        requireSupportedCodexCli({ program: dynamicWrapper, cwd: root })
+      ).rejects.toThrow()
+      await writeFile(versionTxt, 'codex-cli 0.167.0\n')
+      expect(await requireSupportedCodexCli({ program: dynamicWrapper, cwd: root })).toBe('0.167.0')
 
       // 3. Static wrapper (`exec node .../entry.mjs` + `package.json`) invalidates on mtime/size change
       //    and still checks `cwd` search permission (`X_OK`) on cache hits.
@@ -256,6 +290,22 @@ describe.runIf(process.platform !== 'win32')(
           status: 'cwdAccessDenied',
           version: null
         })
+
+        // Concurrent cold probe starting in an unreadable cwd must not poison a healthy cwd caller.
+        const concurrentCli = join(pkgDir, 'concurrent-cli')
+        await writeFile(
+          concurrentCli,
+          `#!/bin/sh\nexec "${process.execPath}" "${entryJs}" "$@"\n`,
+          {
+            mode: 0o755
+          }
+        )
+        const [fromLocked, fromHealthy] = await Promise.all([
+          checkAgentCliVersion({ program: concurrentCli, cwd: locked }, ['2.0.0']),
+          checkAgentCliVersion({ program: concurrentCli, cwd: root }, ['2.0.0'])
+        ])
+        expect(fromLocked).toEqual({ status: 'cwdAccessDenied', version: null })
+        expect(fromHealthy).toEqual({ status: 'ready', version: '2.1.0' })
       }
 
       await writeFile(entryJs, 'console.log("static-cli 2.4.0")\n')

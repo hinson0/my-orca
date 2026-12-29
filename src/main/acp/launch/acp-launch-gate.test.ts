@@ -152,6 +152,48 @@ describe('AcpLaunchGate startup windows', () => {
     await expect(waiter).rejects.toThrow()
     expect(workRan).toBe(true)
   })
+
+  it('queues sessions ahead of queued listings in FIFO order and handles synchronous onPreempt release', async () => {
+    const gate = new AcpLaunchGate('Antigravity')
+    const order: string[] = []
+    const first = await gate.enterSpawnWindowDetailed('/home/agy')
+    expect(first.waited).toBe(false)
+    order.push('session-1')
+
+    const listing1 = gate
+      .enterSpawnWindowDetailed('/home/agy', undefined, { priority: 'listing' })
+      .then((acquired) => (order.push('listing-1'), acquired))
+    const listing2 = gate
+      .enterSpawnWindowDetailed('/home/agy', undefined, { priority: 'listing' })
+      .then((acquired) => (order.push('listing-2'), acquired))
+    const abortSession2 = new AbortController()
+    const session2 = gate.enterSpawnWindowDetailed('/home/agy', abortSession2.signal)
+    const session3 = gate
+      .enterSpawnWindowDetailed('/home/agy')
+      .then((acquired) => (order.push('session-3'), acquired))
+
+    abortSession2.abort(new Error('cancelled-session-2'))
+    await expect(session2).rejects.toThrow('cancelled-session-2')
+
+    first.release()
+    const grantedSession3 = await session3
+    expect(grantedSession3.waited).toBe(true)
+    grantedSession3.release()
+    const grantedListing1 = await listing1
+    grantedListing1.release()
+    const grantedListing2 = await listing2
+    grantedListing2.release()
+    expect(order).toEqual(['session-1', 'session-3', 'listing-1', 'listing-2'])
+
+    let releaseSyncListing: (() => void) | undefined
+    releaseSyncListing = await gate.enterSpawnWindow('/home/agy', undefined, {
+      priority: 'listing',
+      onPreempt: () => releaseSyncListing?.()
+    })
+    const syncPreempted = await gate.enterSpawnWindowDetailed('/home/agy')
+    expect(syncPreempted.waited).toBe(true)
+    syncPreempted.release()
+  })
 })
 
 function testSpec(gate: AcpLaunchGate, accountHomePath: string): AcpLaunchSpec {
@@ -716,7 +758,6 @@ describe('ACP startup window across real session, listing, and command paths', (
     chat1OpenGate.resolve()
     await openChat('chat-1', chat1.acquisitionGeneration)
 
-    // 2. On-demand `/` command discovery holding the spawn window is also preempted without retryableFailure cooldown.
     const cmdEntered = Promise.withResolvers<void>()
     const rig = await commandDiscoveryRig(
       (child) => {
@@ -751,8 +792,6 @@ describe('ACP startup window across real session, listing, and command paths', (
       await scanPromise
       expect(rig.catalog.snapshot(cmdRecord).retryableFailure).toBe(false)
 
-      // 3. While chat-2 still holds the window before open(), chat-3 queues and external login switches to rev 2;
-      //    chat-3 re-runs atLaunch() after waiting and refreshes its session-store slot to rev-2.
       const chat3Promise = acquireChat(adapter, 'chat-3')
       await flush()
       pendingExternalDirectRev = 2

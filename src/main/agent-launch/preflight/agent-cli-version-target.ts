@@ -86,7 +86,7 @@ export async function resolveVersionProbeSpawn(
   let spawnEnv = windows ? { ...sourceEnv } : sourceEnv
   boundWindowsPathEnv(spawnEnv)
   const baseCwd = input.cwd ?? process.cwd()
-  if (/[\\/]/.test(input.program)) {
+  if (/[\\/]/.test(input.program) || (windows && input.program.includes(':'))) {
     return {
       kind: 'ready',
       windows,
@@ -102,24 +102,24 @@ export async function resolveVersionProbeSpawn(
     const discoveryPath =
       readWindowsDiscoveryPath(sourceEnv, 'win32', rawPathKey) ??
       (rawPathKey ? sourceEnv[rawPathKey] : undefined)
-    if (discoveryPath !== spawnPath) {
-      const found = await resolveBareWindowsDiscoveryProgram(
-        input.program,
-        discoveryPath,
-        operation?.signal
-      )
-      assertStructuredAgentResolutionCurrent(operation)
-      if (!found || !win32.isAbsolute(found)) {
-        return { kind: 'absent' }
-      }
+    const found = await resolveBareWindowsDiscoveryProgram(
+      input.program,
+      discoveryPath ?? spawnPath,
+      operation?.signal
+    )
+    assertStructuredAgentResolutionCurrent(operation)
+    if (!found || !win32.isAbsolute(found)) {
+      return { kind: 'absent' }
+    }
+    if (discoveryPath !== undefined && discoveryPath !== spawnPath) {
       spawnEnv = await withCliRuntimeOnPathAsync(found, spawnEnv, {
         platform: 'win32',
         signal: operation?.signal
       })
       assertStructuredAgentResolutionCurrent(operation)
       boundWindowsPathEnv(spawnEnv)
-      return { kind: 'ready', windows, spawnEnv, spawnProgram: found, resolvedProgram: found }
     }
+    return { kind: 'ready', windows, spawnEnv, spawnProgram: found, resolvedProgram: found }
   }
   const found = await resolveCliCommandAsync(input.program, {
     pathEnv: pathEnvRelativeTo(spawnPath, baseCwd),
@@ -155,6 +155,7 @@ async function isNativeBinaryTarget(filePath: string): Promise<boolean> {
         return true
       }
       if (magic === 0xcafebabe && prefix.length >= 8) {
+        // Disambiguate fat Mach-O (nfat_arch <= 16) from Java .class bytecode sharing 0xCAFEBABE.
         const nfatArch = prefix.readUInt32BE(4)
         return nfatArch > 0 && nfatArch <= 16
       }
@@ -189,6 +190,7 @@ async function hasPnpmShimSidecar(filePath: string): Promise<boolean> {
   return false
 }
 
+// Matches agentExecutableStamp tuple [execStamp, scriptStamp, packageExtras].
 function stampHasStaticWrapperTarget(executableStamp: string): boolean {
   try {
     const parsed: unknown = JSON.parse(executableStamp)

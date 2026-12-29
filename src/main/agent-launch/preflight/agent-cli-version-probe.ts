@@ -38,15 +38,21 @@ export type AgentCliVersionInput = Pick<ProcessSpec, 'program' | 'cwd' | 'env'> 
   prefixArgs?: readonly string[]
 }
 
+export type AgentCliVersionProbeOutcome = {
+  version: string | null
+  started?: false
+  cwdAccessDenied?: true
+}
+
 export type AgentCliVersionReader = (
   input: AgentCliVersionInput
-) => Promise<{ version: string | null; started?: false; cwdAccessDenied?: true }>
+) => Promise<AgentCliVersionProbeOutcome>
 
 export function readCachedAgentCliVersion(
   input: AgentCliVersionInput,
   parseVersion: typeof parseCliVersion = parseCliVersion,
   shouldCache?: (version: string) => boolean
-): Promise<{ version: string | null; started?: false; cwdAccessDenied?: true }> {
+): Promise<AgentCliVersionProbeOutcome> {
   return readCachedVersionWithProbe(
     input,
     parseVersion,
@@ -99,7 +105,7 @@ async function cwdDenied(cwd: string | undefined, spawnError: unknown): Promise<
 export async function readAgentCliVersion(
   input: AgentCliVersionInput,
   parseVersion: typeof parseCliVersion = parseCliVersion
-): Promise<{ version: string | null; started?: false; cwdAccessDenied?: true }> {
+): Promise<AgentCliVersionProbeOutcome> {
   const { prefixArgs = [], operation, timeoutMs = 5_000, ...launch } = input
   assertStructuredAgentResolutionCurrent(operation)
   const resolved = await resolveVersionProbeSpawn(launch, operation)

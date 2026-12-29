@@ -55,12 +55,14 @@ export function structuredAgentLaunchSettingsFingerprint(
 ): string {
   return JSON.stringify([
     settings.agentCmdOverrides?.[agent] ?? null,
+    settings.agentDefaultArgs?.[agent] ?? null,
     settings.agentDefaultEnv?.[agent] ?? null,
     settings.nativeChatInheritShellEnvironment ?? null,
     settings.nativeChatShellEnvironmentVariables ?? null,
     settings.antigravityChatAuth ?? null,
     settings.httpProxyUrl ?? null,
     settings.httpProxyBypassRules ?? null,
+    settings.terminalWindowsShell ?? null,
     structuredAgentSettingsEnv(agent, settings)
   ])
 }

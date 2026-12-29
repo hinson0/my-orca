@@ -1,3 +1,4 @@
+import { compareAppVersions } from '../../../../shared/app-lifecycle/identity/app-version'
 import {
   CODEX_MINIMUM_SUPPORTED_VERSION,
   parseCodexCliVersion
@@ -19,7 +20,11 @@ export const readCodexCliVersion: AgentCliVersionReader = (input) =>
   readAgentCliVersion(input, parseCodexCliVersion)
 
 const readCachedCodexCliVersion: AgentCliVersionReader = (input) =>
-  readCachedAgentCliVersion(input, parseCodexCliVersion)
+  readCachedAgentCliVersion(
+    input,
+    parseCodexCliVersion,
+    (version) => compareAppVersions(version, CODEX_MINIMUM_SUPPORTED_VERSION) >= 0
+  )
 
 export async function requireSupportedCodexCli(
   input: Parameters<AgentCliVersionReader>[0],

@@ -5,7 +5,8 @@ import { chat, fakeCodex, launch } from './codex-shared-server-pool-fixture'
 import {
   leaseOf,
   relayedPool,
-  resetScriptedRelays
+  resetScriptedRelays,
+  scriptedRelays
 } from './codex-shared-server-relayed.test-fixture'
 
 vi.mock('../codex-app-server-relay', async (original) =>
@@ -24,7 +25,6 @@ describe('CodexSharedServerPool capped idle retention and empty-tab prewarm', ()
     vi.useFakeTimers()
     const { servers, pool } = fakeCodex()
 
-    // 15m setting stops at 15m.
     pool.setIdleStopMs(() => 15 * 60_000)
     const first = await pool.open(launch(), chat().handlers, { sessionId: 'a', skillRoots: [] })
     await first.close()
@@ -34,7 +34,6 @@ describe('CodexSharedServerPool capped idle retention and empty-tab prewarm', ()
     const second = await pool.open(launch(), chat().handlers, { sessionId: 'b', skillRoots: [] })
     expect(servers).toHaveLength(2)
 
-    // 60m setting and `null` ("Never") both cap at 30m.
     for (const configured of [60 * 60_000, null] as const) {
       pool.setIdleStopMs(() => configured)
       const active =
@@ -75,7 +74,6 @@ describe('CodexSharedServerPool capped idle retention and empty-tab prewarm', ()
     expect(servers).toHaveLength(1)
     expect(servers[0]!.requests.map((request) => request.method)).toEqual(['initialize'])
 
-    // Empty tab 1 closes -> 60s countdown starts; empty tab 2 opens at t=55s and extends retention back to 30m.
     releaseFirstTab()
     await vi.advanceTimersByTimeAsync(55_000)
     const releaseSecondTab = await pool.prewarm(launch(), {
@@ -89,7 +87,6 @@ describe('CodexSharedServerPool capped idle retention and empty-tab prewarm', ()
     await conn.close()
     await vi.advanceTimersByTimeAsync(30 * 60_000)
 
-    // Unused empty tab closes with no successor -> stops after 60s.
     const releaseUnused = await pool.prewarm(launch(), {
       skillRoots: [],
       codexVersion: 'codex-cli 0.167.0'
@@ -103,24 +100,60 @@ describe('CodexSharedServerPool capped idle retention and empty-tab prewarm', ()
     })
     expect(servers).toHaveLength(3)
     await afterUnused.close()
+    await vi.advanceTimersByTimeAsync(30 * 60_000)
+
+    // An open empty tab under Never (`null`) still obeys the 30-minute hard cap.
+    pool.setIdleStopMs(() => null)
+    await pool.prewarm(launch(), {
+      skillRoots: [],
+      codexVersion: 'codex-cli 0.167.0'
+    })
+    expect(servers).toHaveLength(4)
+    await vi.advanceTimersByTimeAsync(30 * 60_000 - 1)
+    const beforeCap = await pool.open(launch(), chat().handlers, {
+      sessionId: 'before-30m-cap',
+      skillRoots: []
+    })
+    expect(servers).toHaveLength(4)
+    await beforeCap.close()
+    await vi.advanceTimersByTimeAsync(30 * 60_000)
+
+    const releaseUnclosedPrewarm = await pool.prewarm(launch(), {
+      skillRoots: [],
+      codexVersion: 'codex-cli 0.167.0'
+    })
+    expect(servers).toHaveLength(5)
+    await vi.advanceTimersByTimeAsync(30 * 60_000)
+    releaseUnclosedPrewarm()
+    const afterUnclosedCap = await pool.open(launch(), chat().handlers, {
+      sessionId: 'after-unclosed-30m-cap',
+      skillRoots: []
+    })
+    expect(servers).toHaveLength(6)
+    await afterUnclosedCap.close()
   })
 
   it('stops an unused relayed prewarm directly in 60s without detaching it to the daemon', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
     const pool = relayedPool(async () => true)
+    const handBackSpy = vi.spyOn(pool.kept, 'handBack')
     pool.setIdleStopMs(() => 30 * 60_000)
     const releaseWarm = await pool.prewarm(launch(), {
       skillRoots: [],
       codexVersion: 'codex-cli 0.167.0'
     })
+    expect(scriptedRelays()).toHaveLength(1)
 
-    // Peek the live server by releasing the warm hold and advancing 60s, then verifying a subsequent open starts a new server.
     releaseWarm()
-    await vi.advanceTimersByTimeAsync(60_000)
+    await vi.advanceTimersByTimeAsync(59_999)
+    expect(scriptedRelays()).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(handBackSpy).not.toHaveBeenCalled()
 
     const next = leaseOf(
       await pool.open(launch(), chat().handlers, { sessionId: 'after-prewarm', skillRoots: [] })
     )
+    expect(scriptedRelays()).toHaveLength(2)
     if (!(next.host instanceof CodexSharedServer)) {
       throw new Error('expected shared server')
     }

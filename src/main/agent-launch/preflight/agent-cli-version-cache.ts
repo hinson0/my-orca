@@ -5,7 +5,7 @@ import { BoundedMap } from '../../../shared/collections/bounded-map'
 import { onAgentCliUpdateFinished } from '../../agent-cli-update/agent-cli-update-events'
 import { onAgentsRefreshedOnHost } from '../../preflight/agents-refreshed-on-host'
 import { isPermissionError } from '../../filesystem/permission-errors'
-import type { AgentCliVersionInput } from './agent-cli-version-probe'
+import type { AgentCliVersionInput, AgentCliVersionProbeOutcome } from './agent-cli-version-probe'
 import {
   resolveBareWindowsDiscoveryProgram,
   resolveVersionCacheDescriptor,
@@ -18,7 +18,6 @@ export type { ResolvedVersionProbeSpawn }
 
 const DYNAMIC_SHIM_TTL_MS = 2_000
 
-type VersionProbeOutcome = { version: string | null; started?: false; cwdAccessDenied?: true }
 type CachedCliVersionEntry = {
   version: string
   generation: number
@@ -26,7 +25,7 @@ type CachedCliVersionEntry = {
 }
 
 const versionCache = new BoundedMap<string, CachedCliVersionEntry>({ maxEntries: 256 })
-const inFlightVersionReads = new Map<string, Promise<VersionProbeOutcome>>()
+const inFlightVersionReads = new Map<string, Promise<AgentCliVersionProbeOutcome>>()
 const parserIds = new WeakMap<typeof parseCliVersion, number>()
 let nextParserId = 1
 let versionCacheGeneration = 0
@@ -62,10 +61,10 @@ export async function readCachedVersionWithProbe(
   rawProbe: (
     input: AgentCliVersionInput,
     parseVersion: typeof parseCliVersion
-  ) => Promise<VersionProbeOutcome>,
+  ) => Promise<AgentCliVersionProbeOutcome>,
   warnCwdDenied: (program: string, error: unknown) => void,
   shouldCache?: (version: string) => boolean
-): Promise<VersionProbeOutcome> {
+): Promise<AgentCliVersionProbeOutcome> {
   bindVersionCacheInvalidation()
   assertStructuredAgentResolutionCurrent(input.operation)
   const descriptor = await resolveVersionCacheDescriptor(input)
@@ -76,7 +75,7 @@ export async function readCachedVersionWithProbe(
   if (descriptor.kind === 'unreadable') {
     return rawProbe(input, parseVersion)
   }
-  const verifyCwd = async (version: string): Promise<VersionProbeOutcome> => {
+  const verifyCwd = async (version: string): Promise<AgentCliVersionProbeOutcome> => {
     if (!input.cwd) {
       return { version }
     }
@@ -106,7 +105,8 @@ export async function readCachedVersionWithProbe(
   const existing = inFlightKey ? inFlightVersionReads.get(inFlightKey) : undefined
   if (existing) {
     const shared = await existing
-    return shared.version !== null ? verifyCwd(shared.version) : shared
+    // Failures may stem from the first caller's unreadable or missing cwd, so re-probe on our own input.
+    return shared.version !== null ? verifyCwd(shared.version) : rawProbe(input, parseVersion)
   }
   const generationAtStart = versionCacheGeneration
   const run = (async () => {

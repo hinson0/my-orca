@@ -22,7 +22,6 @@ import {
 import { withFrameDrawnChatTabPlacement } from '../../../store/workspace-layout/frames/frame-drawn-chat-tab-placement'
 import { publishStructuredAgentSessionCreateHydration } from './structured-agent-session-create-hydration'
 import { askHostCreateSupport } from './structured-agent-session-host-admission'
-import { takeVerifiedHostLaunchAdmission } from './structured-agent-session-verified-admission'
 import { readStructuredChatHostPermissionVerdict } from '@/runtime/native-chat/host-capabilities/structured-chat-host-permission'
 import { abandonStructuredAgentSessionLaunchIntent } from './structured-agent-session-launch-abandon'
 import {
@@ -70,7 +69,7 @@ function definitiveStructuredAgentSessionCreateErrorCode(error: unknown): string
   return null
 }
 
-/** Only the executing host can classify create support for either provider. Retry unresolvable selectors; unknown attempts stay recoverable because create may have succeeded with a lost reply. Return the actual create seed. */
+/** Keep unreachable outcomes recoverable (a prior create's reply may have been lost); definitive refusals abandon intent. */
 function evaluateHostCreateSupport(
   intent: StructuredAgentSessionLaunchIntent,
   support: Awaited<ReturnType<typeof askHostCreateSupport>>
@@ -183,16 +182,15 @@ export async function launchStructuredAgentSession(
       refuseUnsentInheritedFork(intent, priorCreateOutcomeUnknown, error)
     }
   }
-  const preVerified = takeVerifiedHostLaunchAdmission(
-    intent.target,
-    intent.params.worktree,
-    intent.agent,
-    intent.params.resumeFrom?.providerSessionId
-  )
+  const preVerified = !priorCreateOutcomeUnknown
+    ? (intent.verifiedHostAdmission?.take() ?? null)
+    : null
+  delete intent.verifiedHostAdmission
   const forkSupportPromise = requireHostForkSupport(intent)
-  const resumeCheck = intent.params.resumeFrom
-    ? { providerSessionId: intent.params.resumeFrom.providerSessionId }
-    : undefined
+  const resumeCheck =
+    !priorCreateOutcomeUnknown && intent.params.resumeFrom
+      ? { providerSessionId: intent.params.resumeFrom.providerSessionId }
+      : undefined
   const supportPromise = preVerified
     ? Promise.resolve({ kind: 'admitted' as const, seedOptions: preVerified.seedOptions })
     : backgroundQuery(

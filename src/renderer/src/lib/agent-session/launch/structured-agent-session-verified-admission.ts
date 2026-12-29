@@ -1,46 +1,36 @@
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { StructuredLaunchAdmission } from './structured-agent-session-host-admission'
 
 const VERIFIED_HOST_ADMISSION_TTL_MS = 2_000
 
-const verifiedHostAdmissions = new Map<
-  string,
-  { seedOptions: Readonly<Record<string, string>> | undefined; expiresAt: number }
->()
+declare const verifiedAdmissionBrand: unique symbol
 
-function verifiedHostAdmissionKey(
-  target: RuntimeClientTarget,
-  worktree: string,
-  agent: string,
-  resumeProviderSessionId?: string
-): string {
-  const hostKey = target.kind === 'local' ? 'local' : `env:${target.environmentId}`
-  return JSON.stringify([hostKey, worktree, agent, resumeProviderSessionId ?? ''])
-}
+/** Single-use capability token proving this exact launch attempt already passed host admission and permission gates. */
+export class VerifiedHostLaunchAdmission {
+  declare private readonly [verifiedAdmissionBrand]: true
+  private consumed = false
 
-export function recordVerifiedHostLaunchAdmission(
-  target: RuntimeClientTarget,
-  worktree: string,
-  agent: string,
-  resumeProviderSessionId: string | undefined,
-  seedOptions: Readonly<Record<string, string>> | undefined
-): void {
-  verifiedHostAdmissions.set(
-    verifiedHostAdmissionKey(target, worktree, agent, resumeProviderSessionId),
-    { seedOptions, expiresAt: Date.now() + VERIFIED_HOST_ADMISSION_TTL_MS }
-  )
-}
+  private constructor(
+    readonly seedOptions: Readonly<Record<string, string>> | undefined,
+    private readonly expiresAt: number
+  ) {}
 
-export function takeVerifiedHostLaunchAdmission(
-  target: RuntimeClientTarget,
-  worktree: string,
-  agent: string,
-  resumeProviderSessionId?: string
-): { seedOptions: Readonly<Record<string, string>> | undefined } | null {
-  const key = verifiedHostAdmissionKey(target, worktree, agent, resumeProviderSessionId)
-  const existing = verifiedHostAdmissions.get(key)
-  if (!existing) {
-    return null
+  static issue(input: {
+    admission: Extract<StructuredLaunchAdmission, { kind: 'admitted' }>
+    permission: { kind: 'allowed' }
+    ttlMs?: number
+  }): VerifiedHostLaunchAdmission {
+    return new VerifiedHostLaunchAdmission(
+      input.admission.seedOptions,
+      Date.now() + (input.ttlMs ?? VERIFIED_HOST_ADMISSION_TTL_MS)
+    )
   }
-  verifiedHostAdmissions.delete(key)
-  return Date.now() < existing.expiresAt ? { seedOptions: existing.seedOptions } : null
+
+  take(now = Date.now()): { seedOptions: Readonly<Record<string, string>> | undefined } | null {
+    if (this.consumed || now >= this.expiresAt) {
+      this.consumed = true
+      return null
+    }
+    this.consumed = true
+    return { seedOptions: this.seedOptions }
+  }
 }

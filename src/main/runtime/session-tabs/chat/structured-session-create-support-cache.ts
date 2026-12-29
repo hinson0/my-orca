@@ -1,4 +1,5 @@
 import { BoundedMap } from '../../../../shared/collections/bounded-map'
+import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { AgentSessionExecutionLocation } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { StructuredAgentId } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import {
@@ -35,6 +36,7 @@ type CreateSupportCacheKeyInput = {
   location: AgentSessionExecutionLocation
   agent: StructuredAgentId
   options?: StructuredAgentCreateSupportOptions
+  accountHome?: AgentSessionAccountHome | null
   readSettings: () => LaunchEnvironmentSettings
 }
 
@@ -50,9 +52,11 @@ function buildCreateSupportCacheKey(input: CreateSupportCacheKeyInput): string |
       Boolean(options?.requireInstalledChatProgram),
       Boolean(options?.requireChatToolIdentity),
       Boolean(options?.resumesConversation),
+      input.accountHome ?? null,
       structuredAgentLaunchSettingsFingerprint(agent, input.readSettings())
     ])
-  } catch {
+  } catch (error) {
+    console.warn('[create-support-cache] could not build cache key', error)
     return null
   }
 }
@@ -141,13 +145,17 @@ export async function runCachedStructuredCreateSupport(
   options: StructuredAgentCreateSupportOptions | undefined,
   deps: CreateSupportCacheDeps
 ): Promise<CreateSupportResult> {
-  const resolved = await resolveCreateSupportPlace(place, deps)
+  const [resolved, resolvedHome] = await Promise.all([
+    resolveCreateSupportPlace(place, deps),
+    options?.requireChatToolIdentity ? deps.accountHome() : Promise.resolve(undefined)
+  ])
   return cache.run(
     {
       placeKey: resolved.placeKey,
       location: resolved.location,
       agent,
       options,
+      accountHome: resolvedHome ?? null,
       readSettings: deps.readSettings
     },
     () =>
@@ -155,7 +163,7 @@ export async function runCachedStructuredCreateSupport(
         ...options,
         agent,
         runtime: deps.runtime,
-        accountHome: deps.accountHome,
+        accountHome: resolvedHome ? async () => resolvedHome : deps.accountHome,
         location: resolved.location,
         workspacePath: resolved.workspacePath
       })

@@ -23,7 +23,7 @@ describe.runIf(process.platform !== 'win32')('CLI --version subprocess budget (#
     await rm(root, { recursive: true, force: true })
   })
 
-  it('spawns 1 --version subprocess across static CLI preflight, catalog, and Codex launch checks until refresh or update', async () => {
+  it('spawns at most 1 --version subprocess per parser bucket across static CLI preflight, catalog, and Codex launch checks until refresh or update', async () => {
     const countFile = join(root, 'spawns.log')
     const pkgDir = join(root, 'pkg')
     const binDir = join(pkgDir, 'bin')

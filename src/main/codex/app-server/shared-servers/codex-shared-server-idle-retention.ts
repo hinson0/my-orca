@@ -15,8 +15,9 @@ const MAX_IDLE_SERVER_STOP_MS = 30 * 60_000
 
 export type CodexSharedServerPrewarmOptions = Pick<
   CodexSharedServerOpenOptions,
-  'skillRoots' | 'codexVersion' | 'launchAccount' | 'keepable' | 'freshStart'
+  'skillRoots' | 'launchAccount' | 'keepable' | 'freshStart'
 > & {
+  codexVersion: string
   signal?: AbortSignal
 }
 
@@ -73,7 +74,12 @@ function resolveCodexPoolIdleDelayMs(
   if (!idleStopMs) {
     return IDLE_SERVER_STOP_MS
   }
-  const configured = idleStopMs()
+  let configured: number | null
+  try {
+    configured = idleStopMs()
+  } catch {
+    return IDLE_SERVER_STOP_MS
+  }
   if (configured === null) {
     return MAX_IDLE_SERVER_STOP_MS
   }

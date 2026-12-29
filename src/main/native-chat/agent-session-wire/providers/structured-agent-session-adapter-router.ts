@@ -117,6 +117,7 @@ export class StructuredAgentSessionAdapterRouter implements Adapter {
       : this.capabilityOwner(record.sessionId, record.provider)?.adapter.prewarmAtRestSession?.(
           record
         )
+  // Broadcast: at-rest prewarms have no route yet, and acquiring sessions are not live.
   releaseAtRestPrewarm = (sessionId: string): void =>
     this.adapters().forEach((adapter) => adapter.releaseAtRestPrewarm?.(sessionId))
   stopProviderNaming = (): void =>

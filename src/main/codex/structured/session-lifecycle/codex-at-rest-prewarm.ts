@@ -19,6 +19,8 @@ import {
   STRUCTURED_CHILD_ENV_TO_DELETE
 } from '../../../runtime/agent-session/environment/structured-session-child-env'
 import type { StructuredAgentAdapterContext } from '../../../runtime/agent-session/installation/structured-agent-runtime-registration-types'
+import type { CodexAppServerLaunch } from '../../app-server/codex-app-server-connection'
+import type { CodexLaunchAccountBinding } from '../../app-server/codex-app-server-connection-types'
 import { getSystemCodexHomePath } from '../../configuration/homes/codex-home-paths'
 import { codexPooledRunOf } from '../../app-server/shared-servers/codex-shared-server-kept-runs'
 import { sharedCodexServerPool } from '../../app-server/shared-servers/codex-shared-server-pool'
@@ -27,24 +29,26 @@ import { requireSupportedCodexCli } from '../launch/codex-cli-installation-error
 import { codexOrcaHooksOffArgs } from '../launch/codex-structured-orca-hooks-off'
 import { codexStructuredLaunchArgs } from '../launch/codex-structured-launch-args'
 import { verifyCodexLaunchAccountBinding } from '../launch/codex-structured-launch-account'
-import {
-  resolveCodexStructuredInvocation,
-  withLaunchModel
-} from '../launch/codex-structured-launch-resolution'
+import { resolveCodexStructuredInvocation } from '../launch/codex-structured-launch-resolution'
 import { codexSkillRoots } from '../launch/codex-structured-skill-roots'
 import type {
   CodexAcquisitionRegistry,
   CodexSession,
-  CodexStructuredLaunch,
   CodexStructuredSessionAdapterDeps
 } from './codex-structured-session-state'
+
+export type CodexPrewarmLaunch = CodexAppServerLaunch & {
+  readonly codexVersion: string
+  readonly skillRoots: readonly string[]
+  readonly launchAccount?: CodexLaunchAccountBinding
+}
 
 export type CodexPrewarmLaunchResolver = (
   record: AgentSessionRecord,
   signal: AbortSignal
-) => Promise<CodexStructuredLaunch | null>
+) => Promise<CodexPrewarmLaunch | null>
 
-/** Builds a pure, zero-side-effect prewarm launch resolver that skips bots and host MCP sessions. */
+/** Resolves shared-server prewarm launch without per-chat scratch dirs, MCP relay delivery, or record writes. */
 export function createCodexPrewarmLaunchResolver(
   context: Pick<StructuredAgentAdapterContext, 'deps' | 'environment'>
 ): CodexPrewarmLaunchResolver {
@@ -101,6 +105,9 @@ export function createCodexPrewarmLaunchResolver(
     const visualsSkill = deps.nativeChatVisuals
       ? await enabledNativeChatVisualsSkill({ isEnabled: deps.nativeChatVisuals.isEnabled })
       : null
+    const skillRoots = codexSkillRoots(
+      visualsSkill ? { visualsSkillsRoot: visualsSkill.skillsRoot } : {}
+    )
     const unsealedEnv = withNativeChatVisualsEnv(
       { ...agentEnv, ...(codexHome ? { CODEX_HOME: codexHome } : {}) },
       null
@@ -138,20 +145,13 @@ export function createCodexPrewarmLaunchResolver(
     }
     return {
       command,
-      prefixArgs,
       args,
       cwd,
-      codexHome,
-      launchAccount,
       codexVersion,
-      resumeThreadId: null,
+      skillRoots,
+      launchAccount,
       env: sealed.env,
-      envToDelete: sealed.envToDelete,
-      commandEnv: sealed.commandEnv,
-      ...(visualsSkill ? { visuals: { folder: '', skill: visualsSkill } } : {}),
-      ...(deps.nativeChatBackgroundCompaction?.() === true
-        ? { backgroundCompaction: true as const }
-        : {})
+      envToDelete: sealed.envToDelete
     }
   }
 }
@@ -206,26 +206,16 @@ export class CodexAtRestPrewarmTracker {
     const entry: { abort: AbortController; release?: () => void } = { abort }
     this.prewarms.set(sessionId, entry)
     try {
-      const resolved = await deps.resolvePrewarmLaunch(record, abort.signal)
-      if (!resolved || abort.signal.aborted || this.prewarms.get(sessionId) !== entry) {
-        this.release(sessionId)
-        return
-      }
-      const launch = withLaunchModel(resolved, record.options)
+      const launch = await deps.resolvePrewarmLaunch(record, abort.signal)
       if (
-        !launch.codexVersion ||
-        deps.sharedServers?.() !== true ||
-        launch.customCommand ||
-        launch.appBoundGrants ||
-        launch.ephemeral
+        !launch ||
+        abort.signal.aborted ||
+        this.prewarms.get(sessionId) !== entry ||
+        deps.sharedServers?.() !== true
       ) {
         this.release(sessionId)
         return
       }
-      const skillRoots = codexSkillRoots({
-        ...(launch.visuals ? { visualsSkillsRoot: launch.visuals.skill.skillsRoot } : {}),
-        ...(launch.linkedSkillsRoot ? { linkedSkillsRoot: launch.linkedSkillsRoot } : {})
-      })
       const systemDefaultHomeSelected = deps.systemDefaultHomeSelected
       const freshStart = systemDefaultHomeSelected
         ? codexSystemHomeMissingCheck({
@@ -238,7 +228,7 @@ export class CodexAtRestPrewarmTracker {
           })
         : undefined
       const release = await sharedCodexServerPool().prewarm(launch, {
-        skillRoots,
+        skillRoots: launch.skillRoots,
         codexVersion: launch.codexVersion,
         ...(freshStart ? { freshStart } : {}),
         ...(launch.launchAccount ? { launchAccount: launch.launchAccount } : {}),

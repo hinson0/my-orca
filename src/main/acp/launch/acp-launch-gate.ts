@@ -11,10 +11,9 @@ import {
 
 export type AcpSpawnWindowPriority = 'session' | 'listing'
 
-export type AcpSpawnWindowOptions = {
-  priority?: AcpSpawnWindowPriority
-  onPreempt?: () => void
-}
+export type AcpSpawnWindowOptions =
+  | { priority?: 'session'; onPreempt?: never }
+  | { priority: 'listing'; onPreempt?: () => void }
 
 type SpawnWindowHolder = {
   priority: AcpSpawnWindowPriority
@@ -170,9 +169,6 @@ export class AcpLaunchGate {
         waited: false
       })
     }
-    if (priority === 'session') {
-      this.preemptHolder(existing.holder)
-    }
     return new Promise<{ release: () => void; waited: boolean }>((resolve, reject) => {
       let settled = false
       const { waiters } = existing
@@ -208,12 +204,19 @@ export class AcpLaunchGate {
         }
       }
       signal?.addEventListener('abort', onAbort, { once: true })
+      if (signal?.aborted) {
+        onAbort()
+        return
+      }
       const insertAt =
         priority === 'session' ? waiters.findIndex((queued) => queued.priority === 'listing') : -1
       if (insertAt === -1) {
         waiters.push(waiter)
       } else {
         waiters.splice(insertAt, 0, waiter)
+      }
+      if (priority === 'session') {
+        this.preemptHolder(existing.holder)
       }
     })
   }
@@ -249,10 +252,10 @@ export class AcpLaunchGate {
         onPreempt: next.onPreempt,
         preempted: false
       }
+      next.grant()
       if (state.waiters.some((queued) => queued.priority === 'session')) {
         this.preemptHolder(state.holder)
       }
-      next.grant()
       return
     }
     if (this.spawnWindows.get(key) === state) {

@@ -26,6 +26,7 @@ export async function checkAcpLaunchVersion(
   spec: AcpLaunchSpec,
   launch: Pick<AcpStructuredLaunch, 'command' | 'prefixArgs' | 'cwd' | 'env'> & {
     operation?: StructuredAgentResolutionOperation
+    timeoutMs?: number | null
     /** The chat launching; one whose agent the terminal host kept starts no program to check. */
     chat?: string
   },
@@ -53,7 +54,8 @@ export async function checkAcpLaunchVersion(
       prefixArgs: [...launch.prefixArgs, ...(spec.versionArgs ?? [])],
       cwd: (await spec.processCwd?.({ cwd: launch.cwd, env: launch.env })) ?? launch.cwd,
       env: launch.env,
-      operation: launch.operation
+      operation: launch.operation,
+      ...(launch.timeoutMs !== undefined ? { timeoutMs: launch.timeoutMs } : {})
     },
     spec.minimumVersions ?? [],
     read

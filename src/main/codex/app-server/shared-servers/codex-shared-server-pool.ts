@@ -228,13 +228,10 @@ export class CodexSharedServerPool {
 
   private scheduleIdleStop(server: CodexSharedServer): void {
     this.idleTimers.schedule(server, this.idleStopMs, (expired) => {
-      if (
-        expired.leases.size > 0 ||
-        (!expired.everLeased && !expired.draining && expired.warmHolds.size > 0) ||
-        providerRelayQuitting()
-      ) {
+      if (expired.leases.size > 0 || providerRelayQuitting()) {
         return
       }
+      expired.warmHolds.clear()
       if (expired.relay && expired.everLeased) {
         void this.retireRelayed(expired)
       } else {
@@ -249,6 +246,9 @@ export class CodexSharedServerPool {
       this.remove(server)
       this.stopping.delete(server)
       this.unproven.delete(server)
+      return
+    }
+    if (this.stopping.has(server)) {
       return
     }
     server.keep.settleQuit()
@@ -323,7 +323,7 @@ export function configureSharedCodexServerPool(options: {
   pool?.setIdleStopMs(options.idleStopMs)
 }
 
-/** Built on the first shared open, so a host that never opts in never creates it. */
+/** Built on the first shared open or prewarm, so a host that never opts in never creates it. */
 export function sharedCodexServerPool(): CodexSharedServerPool {
   pool ??= new CodexSharedServerPool(undefined, undefined, undefined, configuredPoolIdleStopMs)
   return pool

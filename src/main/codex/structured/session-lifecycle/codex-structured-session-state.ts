@@ -155,7 +155,7 @@ export type CodexStructuredSessionAdapterDeps = {
   promptSuggestions?: () => boolean
   /** The host's Background compaction setting; changes retire an idle thread before the next turn. */
   backgroundCompaction?: () => boolean
-  /** Side-effect-free launch resolution for prewarming the shared app-server on empty new tabs. */
+  /** Resolves launch inputs for empty-tab shared-server prewarm without mutating session records or scratch state. */
   resolvePrewarmLaunch?: CodexPrewarmLaunchResolver
 }
 

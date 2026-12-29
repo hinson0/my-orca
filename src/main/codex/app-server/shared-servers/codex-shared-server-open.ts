@@ -129,7 +129,12 @@ export async function openCodexSharedServer(
       }
     }
   }
-  check(run)
+  try {
+    check(run)
+  } catch (error) {
+    host.freeUnleased(kept)
+    throw error
+  }
   const server = kept ?? host.liveServer(spec) ?? host.startServer(spec)
   const pausedAtJoin = server.pausedMs()
   host.cancelIdleStop(server)
