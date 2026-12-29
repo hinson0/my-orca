@@ -18,11 +18,19 @@ export async function enterAcpListingGate(
     // Neither a refusal nor a stop says anything about the account, so the catalog must not cache them.
     throw new AgentModelCatalogListingStoppedError(String(error))
   }
+  const preempt = new AbortController()
+  const baseSignal = entered?.signal ?? signal
+  const listingSignal = baseSignal ? AbortSignal.any([baseSignal, preempt.signal]) : preempt.signal
   let releaseSpawnWindow: (() => void) | undefined
   try {
     releaseSpawnWindow = await gate?.enterSpawnWindow(
       acpSpawnWindowKey(accountHome),
-      entered?.signal ?? signal
+      listingSignal,
+      {
+        priority: 'listing',
+        onPreempt: () =>
+          preempt.abort(new AgentModelCatalogListingStoppedError('Listing preempted by chat start'))
+      }
     )
   } catch (error) {
     entered?.leave()
@@ -38,7 +46,7 @@ export async function enterAcpListingGate(
   const hasExited = (connection: ProviderAcquisitionConnection): boolean =>
     exited.has(connection) || connection.lastCloseResult?.root === 'exited'
   return {
-    signal: entered?.signal ?? signal,
+    signal: listingSignal,
     retain: <C extends ProviderAcquisitionConnection>(connection: C): C => {
       retainedConnection = connection
       gate?.retain(connection)
@@ -50,7 +58,7 @@ export async function enterAcpListingGate(
     },
     hasExited,
     stopped: (error: unknown): unknown =>
-      entered?.signal.aborted && !signal?.aborted
+      (entered?.signal.aborted || preempt.signal.aborted) && !signal?.aborted
         ? new AgentModelCatalogListingStoppedError(String(error))
         : error,
     sessionStarted,

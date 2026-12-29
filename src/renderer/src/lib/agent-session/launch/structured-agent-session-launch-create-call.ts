@@ -70,11 +70,11 @@ function definitiveStructuredAgentSessionCreateErrorCode(error: unknown): string
   return null
 }
 
-/** Only the executing host can classify create support for either provider. Retry unresolvable selectors; unknown attempts stay recoverable because create may have succeeded with a lost reply. Return the actual create seed. */
-async function requireHostCreateSupport(
-  intent: StructuredAgentSessionLaunchIntent
-): Promise<LaunchSeed> {
-  const support = await askHostCreateSupport(intent.target, intent.params.worktree, intent.agent)
+/** Keep unreachable outcomes recoverable (a prior create's reply may have been lost); definitive refusals abandon intent. */
+function evaluateHostCreateSupport(
+  intent: StructuredAgentSessionLaunchIntent,
+  support: Awaited<ReturnType<typeof askHostCreateSupport>>
+): LaunchSeed {
   if (support.kind === 'unreachable') {
     throw new StructuredAgentSessionCreateUnknownOutcomeError(
       support.message,
@@ -102,11 +102,10 @@ async function requireHostCreateSupport(
 /** Refuse paired hosts that would grant more access than requested; the chat permission gate owns the explanation. */
 const STRUCTURED_LAUNCH_HOST_PERMISSION_REFUSAL = 'structured_agent_session_host_permission'
 
-async function requireHostPermission(intent: StructuredAgentSessionLaunchIntent): Promise<void> {
-  const permission =
-    intent.target.kind === 'local'
-      ? { kind: 'allowed' as const }
-      : await readStructuredChatHostPermissionVerdict(intent.target, intent.agent)
+function evaluateHostPermission(
+  intent: StructuredAgentSessionLaunchIntent,
+  permission: Awaited<ReturnType<typeof readStructuredChatHostPermissionVerdict>>
+): void {
   if (permission.kind === 'allowed') {
     return
   }
@@ -121,6 +120,36 @@ async function requireHostPermission(intent: StructuredAgentSessionLaunchIntent)
     STRUCTURED_LAUNCH_HOST_PERMISSION_REFUSAL,
     STRUCTURED_LAUNCH_HOST_PERMISSION_REFUSAL
   )
+}
+
+function backgroundQuery<T>(promise: Promise<T>): Promise<T> {
+  void promise.catch(() => {})
+  return promise
+}
+
+function startHostCapabilityProbes(intent: StructuredAgentSessionLaunchIntent) {
+  if (intent.createPrepared) {
+    return null
+  }
+  return {
+    createMessage: backgroundQuery(supportsStructuredAgentSessionCreateMessage(intent.target)),
+    optionsMode:
+      intent.explicitLaunchOptions !== undefined
+        ? backgroundQuery(supportsStructuredAgentSessionCreateOptionsMode(intent.target))
+        : undefined,
+    sendSelection: backgroundQuery(
+      structuredAgentSessionHostSupports(
+        intent.target,
+        AGENT_SESSION_SEND_SELECTION_RUNTIME_CAPABILITY
+      )
+    ),
+    sendSkills: backgroundQuery(
+      structuredAgentSessionHostSupports(
+        intent.target,
+        AGENT_SESSION_SEND_SKILLS_RUNTIME_CAPABILITY
+      )
+    )
+  }
 }
 
 // Use each paired attempt’s actual seed; local creates read local settings instead.
@@ -154,29 +183,40 @@ export async function launchStructuredAgentSession(
       refuseUnsentInheritedFork(intent, priorCreateOutcomeUnknown, error)
     }
   }
-  await requireHostForkSupport(intent)
-  const hostSeed = await requireHostCreateSupport(intent)
+  const preVerified = !priorCreateOutcomeUnknown
+    ? (intent.verifiedHostAdmission?.take() ?? null)
+    : null
+  delete intent.verifiedHostAdmission
+  const forkSupportPromise = requireHostForkSupport(intent)
+  const resumeCheck =
+    !priorCreateOutcomeUnknown && intent.params.resumeFrom
+      ? { providerSessionId: intent.params.resumeFrom.providerSessionId }
+      : undefined
+  const supportPromise = preVerified
+    ? Promise.resolve({ kind: 'admitted' as const, seedOptions: preVerified.seedOptions })
+    : backgroundQuery(
+        askHostCreateSupport(intent.target, intent.params.worktree, intent.agent, resumeCheck)
+      )
+  const permissionPromise =
+    preVerified || intent.target.kind === 'local'
+      ? Promise.resolve({ kind: 'allowed' as const })
+      : backgroundQuery(readStructuredChatHostPermissionVerdict(intent.target, intent.agent))
+  const capabilities = startHostCapabilityProbes(intent)
+  await forkSupportPromise
+  const hostSeed = evaluateHostCreateSupport(intent, await supportPromise)
   if (intent.target.kind !== 'local') {
     onHostSeed?.(hostSeed)
   }
-  await requireHostPermission(intent)
-  if (!intent.createPrepared) {
+  evaluateHostPermission(intent, await permissionPromise)
+  if (capabilities && !intent.createPrepared) {
     let supported = false
     let takesExplicitOptions = false
     try {
-      supported = await supportsStructuredAgentSessionCreateMessage(intent.target)
+      supported = await capabilities.createMessage
       takesExplicitOptions =
-        supported &&
-        intent.explicitLaunchOptions !== undefined &&
-        (await supportsStructuredAgentSessionCreateOptionsMode(intent.target))
-      intent.sendSelectionSupport = await structuredAgentSessionHostSupports(
-        intent.target,
-        AGENT_SESSION_SEND_SELECTION_RUNTIME_CAPABILITY
-      )
-      intent.sendSkillsSupport = await structuredAgentSessionHostSupports(
-        intent.target,
-        AGENT_SESSION_SEND_SKILLS_RUNTIME_CAPABILITY
-      )
+        supported && capabilities.optionsMode !== undefined ? await capabilities.optionsMode : false
+      intent.sendSelectionSupport = await capabilities.sendSelection
+      intent.sendSkillsSupport = await capabilities.sendSkills
     } catch {
       // Unknown capability stays on the compatible create path.
     }

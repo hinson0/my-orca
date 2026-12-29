@@ -509,16 +509,6 @@
       "doneThreads": "Завершённые обсуждения",
       "plainTerminals": "Обычные терминалы",
       "closedThreads": "Закрытые обсуждения"
-    },
-    "hoverCard": {
-      "issue": "Задача {{reference}}",
-      "madeWithCli": "Создано через Orca CLI",
-      "mergeRequest": "Запрос на слияние {{reference}}",
-      "pullRequest": "Пул-реквест {{reference}}",
-      "startedBy": "Запуск: {{name}}",
-      "startedByAutomation": "Запущено автоматизацией",
-      "stopNamedPort": "Остановить {{name}}",
-      "stopPort": "Остановить"
     }
   },
   "app": {
@@ -1341,8 +1331,7 @@
       "appearance": "Оформление",
       "notifications": "Уведомления",
       "keyboardShortcuts": "Сочетания клавиш",
-      "privacySecurity": "Конфиденциальность и безопасность",
-      "usageAccounts": "Использование и учётные записи"
+      "privacySecurity": "Конфиденциальность и безопасность"
     },
     "chat": {
       "permissionsAgentsLink": "Настройки → Агенты",
@@ -2088,12 +2077,7 @@
         "modifierOnly": "Нажмите клавишу, а не только модификатор.",
         "invalidBindingValue": "Укажите строку, массив строк, null или false.",
         "stringArrayRequired": "Укажите массив строк.",
-        "fileNotObject": "Файл сочетаний клавиш должен содержать объект JSON.",
-        "digitIndex": "Выберите цифровую клавишу 1–9 с модификатором, например Cmd+1 или Ctrl+1.",
-        "exampleChord": "Используйте сочетание вроде Ctrl+Shift+P или Cmd+K.",
-        "modOrPlatform": "Используйте либо Mod, либо модификатор конкретной платформы, но не оба.",
-        "needModifier": "Включите хотя бы одну клавишу-модификатор.",
-        "needNonModifier": "Нажмите клавишу, а не только модификатор."
+        "fileNotObject": "Файл сочетаний клавиш должен содержать объект JSON."
       },
       "diagnostics": {
         "sectionNotObject": "{{section}} должен быть объектом.",
@@ -2118,18 +2102,6 @@
         "tabs": "Вкладки",
         "terminalPanes": "Панели терминала",
         "bots": "Боты"
-      },
-      "actions": {
-        "tab": {
-          "newAgent": "Новая вкладка агента (агент по умолчанию)",
-          "newAgentNamed": "Новая вкладка {{agent}}"
-        }
-      },
-      "conflict": "{{binding}} конфликтует с {{titles}}.",
-      "filters": {
-        "all": "Все",
-        "conflicts": "Конфликты",
-        "modified": "Изменённые"
       }
     },
     "ssh": {
@@ -2400,9 +2372,7 @@
         "repeat": "Повторять",
         "after": "после",
         "runAfter": "Запускать после",
-        "neverAnyTime": "Пока не запускалось. Первый запуск — после появления новых чатов.",
-        "everyDayAfterLine": "Ежедневно после {{time}}",
-        "everySevenDaysAfterLine": "Каждые 7 дней после {{time}}"
+        "neverAnyTime": "Пока не запускалось. Первый запуск — после появления новых чатов."
       },
       "lookAround": {
         "firstLook": "Первый осмотр: {{time}}",
@@ -2600,9 +2570,7 @@
       "queueFollowUps": "Ставить сообщения в очередь, пока бот работает",
       "queueFollowUpsDescription": "Ждать завершения работы бота. Если выключено, бот читает новые сообщения на следующем шаге. На Slack не влияет.",
       "askAgentSwitch": "Спрашивать перед переключением агента бота",
-      "askAgentSwitchDescription": "Смена агента в главном чате также меняет агента бота по умолчанию.",
-      "connectorOnlyYou": "Только вы",
-      "connectorPeopleCount": "С доступом: {{count}}"
+      "askAgentSwitchDescription": "Смена агента в главном чате также меняет агента бота по умолчанию."
     },
     "automaticUpdates": {
       "title": "Автоматические обновления",
@@ -4295,13 +4263,7 @@
           "localBaseRefSyncTooltip_few": "Перенести коммиты в новую ветку ({{count}}), затем синхронизировать с {{value0}}",
           "localBaseRefSyncTooltip_many": "Перенести коммиты в новую ветку ({{count}}), затем синхронизировать с {{value0}}",
           "localBaseRefSyncedMoved_few": "Ваши коммиты сохранены в новой ветке {{value0}}. Всего: {{count}}",
-          "localBaseRefSyncedMoved_many": "Ваши коммиты сохранены в новой ветке {{value0}}. Всего: {{count}}",
-          "localBaseRefRefreshTurnOff": "Отключить проверку",
-          "localBaseRefRefreshTurnOffHelp": "Что изменится при отключении проверки",
-          "localBaseRefRefreshTurnOffTooltip": "Отключает настройку Orca «{{value0}}». При создании рабочих пространств Orca перестанет обновлять локальную ветку {{value1}}, и это предупреждение больше не появится. Новые рабочие пространства продолжат создаваться как обычно. Включить проверку можно в разделе «Настройки › Git».",
-          "localBaseRefShallowHistory": "Рабочее пространство создано из {{value0}} и работает как обычно. Orca не смогла дополнительно обновить локальную ветку {{value1}}: клон содержит только недавнюю историю, и Git не может подтвердить, что {{value1}} просто отстаёт. Чтобы исправить это для всех новых рабочих пространств, выполните один раз:",
-          "localBaseRefShallowHistoryNamed": "Рабочее пространство «{{value0}}» создано из {{value1}} и работает как обычно. Orca не смогла дополнительно обновить локальную ветку {{value2}}: клон содержит только недавнюю историю, и Git не может подтвердить, что {{value2}} просто отстаёт. Чтобы исправить это для всех новых рабочих пространств, выполните один раз:",
-          "localBaseRefShallowHistoryTitle": "Локальная ветка {{value0}} не обновлена: неполная история"
+          "localBaseRefSyncedMoved_many": "Ваши коммиты сохранены в новой ветке {{value0}}. Всего: {{count}}"
         },
         "repos": {
           "2975400634": "Обновите сервер Orca, чтобы открывать папки без Git в этой среде выполнения.",
@@ -4454,20 +4416,6 @@
           "jcode_label": "Jcode",
           "minimax_code_label": "MiniMax Code",
           "reasonix_label": "Reasonix"
-        },
-        "skill": {
-          "cli": {
-            "prerequisite": {
-              "0f116999f1": "Перезапустите оболочку или добавьте каталог Orca CLI в PATH перед настройкой.",
-              "15cbedc3e3": "Установите Orca CLI перед настройкой навыков агентов.",
-              "2db0bd7515": "Регистрация Orca CLI недоступна",
-              "79371593b0": "Orca CLI пока не доступен через PATH",
-              "8d6eedf97e": "Не удалось зарегистрировать Orca CLI в PATH.",
-              "e99d7dc36f": "Регистрация Orca CLI требует внимания",
-              "refreshCliRegistration": "Обновите статус регистрации CLI и повторите попытку.",
-              "windowsPathUnknown": "Orca не удалось проверить пользовательский PATH в Windows"
-            }
-          }
         }
       },
       "remotePairingCopy": {
@@ -4562,9 +4510,7 @@
             "label": {
               "eb052ab0f6": "Finder",
               "f2aa906c95": "Проводник",
-              "8247848395": "Файловый менеджер",
-              "57b632c0bd": "Открыть в ",
-              "85cc2c844c": "Открыть в {{name}}"
+              "8247848395": "Файловый менеджер"
             }
           }
         }
@@ -5262,10 +5208,6 @@
       "workspacePorts": {
         "targetUnavailable": "Порты рабочего пространства недоступны для этого хоста выполнения.",
         "managementUnsupported": "Подключённая среда выполнения пока не поддерживает управление портами рабочего пространства."
-      },
-      "agentSkillCliPrerequisite": {
-        "registrationToastDescription": "Подтвердите системный запрос, чтобы настройка навыка могла использовать команду Orca CLI.",
-        "registrationToastTitle": "Orca необходимо зарегистрировать свой CLI в PATH."
       }
     },
     "hooks": {
@@ -5289,14 +5231,7 @@
           "branch": "было: {{branch}}",
           "mr": "было: MR !{{number}}",
           "pr": "было: PR #{{number}}"
-        },
-        "3db83fc58a": "На этом компьютере нет доступного пути проекта для вложений.",
-        "addAttachmentFailed": "Не удалось добавить вложение.",
-        "dropPartiallyAttached": "Не удалось прикрепить {{failureCount}} из {{count}} элементов.",
-        "dropPartiallyAttached_few": "Не удалось прикрепить {{failureCount}} из {{count}} элементов.",
-        "dropPartiallyAttached_many": "Не удалось прикрепить {{failureCount}} из {{count}} элементов.",
-        "dropPartiallyAttached_one": "Не удалось прикрепить {{failureCount}} из {{count}} элемента.",
-        "dropPartiallyAttached_other": "Не удалось прикрепить {{failureCount}} из {{count}} элемента."
+        }
       },
       "useGlobalFileDrop": {
         "38c9f034ff": "Не удалось загрузить перетащенные файлы на сервер.",
@@ -5425,8 +5360,7 @@
         "subtitle": "Полный доступ к диску может сократить эти запросы.",
         "enable": "Включить полный доступ к диску",
         "close": "Закрыть",
-        "dismiss": "Больше не показывать",
-        "titleOne": "macOS только что показала запрос доступа к файлам"
+        "dismiss": "Больше не показывать"
       },
       "useMacTccAttributionSeveredNotice": {
         "title": "Разрешения macOS могут не применяться к терминалам Orca",
@@ -6225,8 +6159,7 @@
         "activityMonitorCount_one": "Наблюдение за фоновыми задачами: {{count}}",
         "activityMonitorCount_other": "Наблюдение за фоновыми задачами: {{count}}",
         "activityMonitorCount_few": "Наблюдение за фоновыми задачами: {{count}}",
-        "activityMonitorCount_many": "Наблюдение за фоновыми задачами: {{count}}",
-        "workspaceSelectedCount": "{{value0}} из {{value1}}"
+        "activityMonitorCount_many": "Наблюдение за фоновыми задачами: {{count}}"
       },
       "StarNagCard": {
         "30c36231c1": "Orca — проект с открытым исходным кодом. Если он помог вам сегодня, звезда на GitHub поможет другим разработчикам найти его.",
@@ -7368,9 +7301,7 @@
             "925f49f210": "Развернуть панель",
             "df766809e0": "Свернуть панель",
             "cff67afad1": "Копировать контекст",
-            "15dd899676": "Добавить в {{value0}}…",
-            "39809d152f": "Задать заголовок…",
-            "clearPaneTitle": "Убрать заголовок панели"
+            "15dd899676": "Добавить в {{value0}}…"
           },
           "TerminalErrorToast": {
             "title": "Проблема с терминалом",
@@ -7579,10 +7510,7 @@
             "0b38ee2f86": "Отмена",
             "c337c9d75c": "Закрыть",
             "unsent_notes_title": "Удалить неотправленные заметки?",
-            "unsent_notes_discard": "Удалить",
-            "0d1963f4a6": "Эта вкладка закреплена. Уверены, что хотите закрыть её?",
-            "dont_ask_again": "Больше не спрашивать для закреплённых вкладок",
-            "unsent_notes_description": "В этой вкладке есть неотправленные заметки. При её закрытии они будут удалены."
+            "unsent_notes_discard": "Удалить"
           },
           "TerminalSshReconnectOverlay": {
             "authFailed": "Ошибка аутентификации на {{value0}}. Подключитесь заново, чтобы продолжить эту сессию терминала.",
@@ -8149,50 +8077,7 @@
             "resetMinuteSuffix": " мин",
             "resetHourSuffix": " ч",
             "resetDaySuffix": " дн.",
-            "mistralVibeUsageMenu": "Использование Mistral Vibe",
-            "claudeConfirmAccountReset": "Будет использован один сброс ({{kind}}) для учётной записи {{account}}. Это {{effect}}.",
-            "claudeConfirmAccountResetCount": "Будет использован один сброс ({{kind}}) для учётной записи {{account}}. Доступно: {{count}}. Это {{effect}}.",
-            "claudeConfirmActiveReset": "Будет использован один сброс ({{kind}}) для текущей учётной записи. Это {{effect}}.",
-            "claudeConfirmActiveResetCount": "Будет использован один сброс ({{kind}}) для текущей учётной записи. Доступно: {{count}}. Это {{effect}}.",
-            "claudeConfirmHostReset": "Будет использован один сброс ({{kind}}) для учётной записи {{account}} на сервере {{host}}. Это {{effect}}.",
-            "claudeConfirmHostResetCount": "Будет использован один сброс ({{kind}}) для учётной записи {{account}} на сервере {{host}}. Доступно: {{count}}. Это {{effect}}.",
-            "claudeLimitResetsAvailable_few": "Доступно сбросов лимита: {{count}}",
-            "claudeLimitResetsAvailable_many": "Доступно сбросов лимита: {{count}}",
-            "claudeLimitResetsAvailable_one": "Доступно сбросов лимита: {{count}}",
-            "claudeLimitResetsAvailable_other": "Доступно сбросов лимита: {{count}}",
-            "claudeResetEffectFable": "восстановит часть недельного лимита, израсходованную Fable",
-            "claudeResetEffectFull": "сразу восстановит 5-часовой и недельный лимиты",
-            "claudeResetEffectSession": "сразу восстановит 5-часовой лимит",
-            "claudeResetEffectWeekly": "сразу восстановит недельный лимит",
-            "claudeResetKindFableTitle": "Сброс для Fable",
-            "claudeResetKindFable_few": "лимит Fable",
-            "claudeResetKindFable_many": "лимит Fable",
-            "claudeResetKindFable_one": "лимит Fable",
-            "claudeResetKindFable_other": "лимит Fable",
-            "claudeResetKindFullTitle": "Полный сброс",
-            "claudeResetKindFull_few": "все лимиты",
-            "claudeResetKindFull_many": "все лимиты",
-            "claudeResetKindFull_one": "все лимиты",
-            "claudeResetKindFull_other": "все лимиты",
-            "claudeResetKindSessionTitle": "Сброс 5-часового лимита",
-            "claudeResetKindSession_few": "5-часовой лимит",
-            "claudeResetKindSession_many": "5-часовой лимит",
-            "claudeResetKindSession_one": "5-часовой лимит",
-            "claudeResetKindSession_other": "5-часовой лимит",
-            "claudeResetKindWeeklyTitle": "Сброс недельного лимита",
-            "claudeResetKindWeekly_few": "недельный лимит",
-            "claudeResetKindWeekly_many": "недельный лимит",
-            "claudeResetKindWeekly_one": "недельный лимит",
-            "claudeResetKindWeekly_other": "недельный лимит",
-            "claudeResetOptionLeft": "Осталось: {{count}}",
-            "claudeResetOptionLeftUntil": "Осталось: {{count}} · использовать до {{date}}",
-            "claudeRetryResetTooltip": "Сброс не завершён. Повторная попытка не расходует дополнительный сброс.",
-            "claudeUseMultiKindTooltip_few": "Будет использован один сброс. Доступно: {{count}}",
-            "claudeUseMultiKindTooltip_many": "Будет использован один сброс. Доступно: {{count}}",
-            "claudeUseMultiKindTooltip_one": "Будет использован один сброс. Доступно: {{count}}",
-            "claudeUseMultiKindTooltip_other": "Будет использован один сброс. Доступно: {{count}}",
-            "claudeUseSingleKindTooltip": "Будет использован один сброс ({{kind}}). Доступно: {{count}}",
-            "resetClaudeLimitTitle": "Сбросить лимит Claude?"
+            "mistralVibeUsageMenu": "Использование Mistral Vibe"
           },
           "StatusBarUsageEmptyCta": {
             "828c764a79": "Подключить учётную запись",
@@ -8492,8 +8377,7 @@
             "refreshing": "Обновление…",
             "apiSpendTokens": "{{tokens}} ток.",
             "apiKeyEstimate": "API-ключ · прибл.",
-            "apiSpendToday": "сегодня {{value}}",
-            "resetsNow": "Сброс сейчас"
+            "apiSpendToday": "сегодня {{value}}"
           },
           "RemoteServerUpdateStatusSegment": {
             "updating": "Обновление {{value0}}/{{value1}}",
@@ -8689,9 +8573,7 @@
           },
           "InlineUsageBars": {
             "resetsIn": "сброс через {{duration}}",
-            "resetAt": "сброшено: {{time}}",
-            "now": "сейчас",
-            "resetsNow": "сброс сейчас"
+            "resetAt": "сброшено: {{time}}"
           },
           "UsageDisplayToggle": {
             "showRemaining": "Показать оставшийся лимит",
@@ -9960,12 +9842,7 @@
           "removeContainedProjects_one": "Удалить {{count}} входящий в группу проект из списка",
           "removeContainedProjects_other": "Удалить {{count}} входящего в группу проекта из списка",
           "removeContainedProjects_few": "Удалить {{count}} входящих в группу проекта из списка",
-          "removeContainedProjects_many": "Удалить {{count}} входящих в группу проектов из списка",
-          "deleteGroupDescription": "Удалить <name>{{name}}</name>.",
-          "moreProjects_few": "+{{count}} ещё",
-          "moreProjects_many": "+{{count}} ещё",
-          "moreProjects_one": "+{{count}} ещё",
-          "moreProjects_other": "+{{count}} ещё"
+          "removeContainedProjects_many": "Удалить {{count}} входящих в группу проектов из списка"
         },
         "ProjectGroupNameDialog": {
           "d99a034073": "Отмена",
@@ -10876,8 +10753,7 @@
         },
         "newExternalWorktreesInboxActions": {
           "b7e4d1a062": "Не удалось импортировать внешние рабочие деревья. Повторите попытку.",
-          "c94f0b3a15": "Не удалось навсегда скрыть внешние рабочие деревья. Повторите попытку.",
-          "a11c2f6d89": "Не удалось оставить внешние рабочие деревья скрытыми. Повторите попытку."
+          "c94f0b3a15": "Не удалось навсегда скрыть внешние рабочие деревья. Повторите попытку."
         },
         "SuppressExternalWorktreeInboxDialog": {
           "a4c2d8f1b0": "Скрыть внешние рабочие деревья?",
@@ -11289,9 +11165,6 @@
           "environment": "Не удалось запустить агент именования",
           "emptyName": "Агент не вернул подходящее имя",
           "unknown": "В агенте именования произошла ошибка"
-        },
-        "workspaceKanbanStatusLane": {
-          "newWorkspaceInStatus": "Новое рабочее пространство в статусе «{{status}}»"
         }
       },
       "shared": {
@@ -11312,8 +11185,7 @@
           "confirmRestart": "Перезапустить",
           "busyRestarting": "Перезапуск…",
           "confirmKillAll": "Завершить все сессии",
-          "busyKilling": "Завершение…",
-          "01d6b7c64e": "Открытые терминалы и агенты перезапустятся. Терминалы на удалённых компьютерах не затрагиваются."
+          "busyKilling": "Завершение…"
         },
         "MacFolderAccessFixDialog": {
           "stepAllow": "Разрешить Orca доступ в разделе «Файлы и папки»",
@@ -12649,8 +12521,7 @@
             "suspended": "Возобновите эту ВМ, чтобы настроить проекты",
             "waking": "ВМ пробуждается",
             "asleepWsl": "Этот WSL-хост спит. Разбудите его, чтобы настроить проекты."
-          },
-          "projectRuntimeDescription": "Выберите запуск проекта в Windows или WSL."
+          }
         },
         "RepositorySourceControlAiActionRows": {
           "548a6e1281": "Шаблон команды",
@@ -12755,12 +12626,7 @@
             "removeFailed": "Не удалось удалить среду выполнения.",
             "switchBlocked": "Не удалось переключить серверы. Устраните проблему и попробуйте снова.",
             "switchFailed": "Не удалось переключить серверы."
-          },
-          "5120beaac6": "Проверка…",
-          "62ac182a27": "Обновите клиент",
-          "86ed75bec8": "Обновить сервер",
-          "9a91c4a0eb": "Совместим",
-          "c8791efc45": "Статус недоступен"
+          }
         },
         "RuntimePairingGeneratedUrlRows": {
           "0495f68959": "Копировать {{value0}}"
@@ -13631,8 +13497,7 @@
             "skip": "пропустить",
             "checks": "проверки",
             "1523c4190f": "Среда выполнения агентов",
-            "788559d398": "Разрешения агентов",
-            "agentRuntimeDescription": "Выберите Windows или WSL для поиска и запуска агентов."
+            "788559d398": "Разрешения агентов"
           }
         },
         "appearance": {
@@ -14873,8 +14738,7 @@
             "bbbe994528": "Удалить проект",
             "cedbe6c02c": "Когда запускать настройку",
             "eefc3e51ef": "Учётная запись GitHub",
-            "f94afd4078": "Поддерживать форк в актуальном состоянии",
-            "projectRuntimeDescription": "Выберите запуск проекта в Windows или WSL."
+            "f94afd4078": "Поддерживать форк в актуальном состоянии"
           }
         },
         "runtime": {
@@ -15352,10 +15216,7 @@
           "modeTitle": "Не давать компьютеру спать",
           "modeDescriptionWindows": "Режим «Агент» предотвращает сон во время работы агентов. Поведение при закрытии крышки зависит от настроек питания.",
           "modeDescriptionMac": "Режим «Агент» предотвращает сон при бездействии во время работы агентов. Держите крышку открытой.",
-          "modeDescriptionDefault": "Режим «Агент» предотвращает сон во время работы агентов, даже с закрытой крышкой, если это позволяют настройки питания.",
-          "lidNoteDefault": "Orca запрашивает работу устройства с закрытой крышкой, если это позволяют настройки питания.",
-          "lidNoteMac": "При закрытии крышки этот Mac всё равно засыпает.",
-          "lidNoteWindows": "Поведение при закрытии крышки определяется настройками питания устройства."
+          "modeDescriptionDefault": "Режим «Агент» предотвращает сон во время работы агентов, даже с закрытой крышкой, если это позволяют настройки питания."
         },
         "agent-status-hooks-copy": {
           "7707c15abb": "Хуки статуса агентов",
@@ -18248,8 +18109,7 @@
               "03d238218c": "Подробности",
               "a9bf7c171a": "Не удалось отправить изменения",
               "834cb3f23d": "Исправить с ИИ",
-              "783a808870": "Закрыть",
-              "011f9713fc": "Отправка заблокирована"
+              "783a808870": "Закрыть"
             },
             "97e7124eac": "Не удалось обновить управление версиями. Попробуйте снова.",
             "b8c2e1a904": "{{value0}} → {{value1}}",
@@ -18381,17 +18241,7 @@
             "pullAutostashConflict": "Pull выполнен. Незакоммиченные изменения не удалось чисто применить снова; они сохранены в stash.",
             "compareUnavailableWith": "Невозможно сравнить с {{ref}}",
             "compareBaseNotFound": "{{ref}} не найден",
-            "compareUnbornHead": "В этой ветке ещё нет коммитов",
-            "011f9713fc": "Создание коммита заблокировано",
-            "493f963029": "Изменить базовую ссылку",
-            "715d229c86": "Сравнение веток недоступно",
-            "97d8b03cdf": "Ошибка сравнения веток",
-            "b6922abb13": "Не удалось загрузить сравнение веток.",
-            "commitsAheadShort_few": "на {{count}} впереди",
-            "commitsAheadShort_many": "на {{count}} впереди",
-            "commitsAheadShort_one": "на {{count}} впереди",
-            "commitsAheadShort_other": "на {{count}} впереди",
-            "comparingAgainstRef": "Сравнение с {{ref}}"
+            "compareUnbornHead": "В этой ветке ещё нет коммитов"
           },
           "SourceControlAgentActionDialog": {
             "8e856842d1": "Не удалось запустить выбранного агента.",
@@ -19043,8 +18893,7 @@
                       "b2c3d4e5f6": "Строки кода",
                       "7f3e1a9c24": "{{value0}} — сгенерированный код: добавлено строк — {{value1}}, удалено — {{value2}}",
                       "c8d5b21e07": "Исходный код",
-                      "7a04c6f8b3": "Сгенерированный код",
-                      "daa8e8e59b": "Добавлено строк: {{value0}}, удалено: {{value1}}"
+                      "7a04c6f8b3": "Сгенерированный код"
                     }
                   }
                 }
@@ -19083,14 +18932,6 @@
                   "1ea9ba37aa": "Выберите агента: Настройки -> Git -> ИИ для управления версиями."
                 },
                 "completeMergeFailed": "Не удалось завершить слияние"
-              },
-              "compare": {
-                "summary": {
-                  "commitsAhead_few": "На {{count}} коммита впереди {{ref}}",
-                  "commitsAhead_many": "На {{count}} коммитов впереди {{ref}}",
-                  "commitsAhead_one": "На {{count}} коммит впереди {{ref}}",
-                  "commitsAhead_other": "На {{count}} коммита впереди {{ref}}"
-                }
               }
             }
           },
@@ -19202,8 +19043,7 @@
             "transcriptsSkippedCount_one": "Пропущена {{count}} история",
             "transcriptsSkippedCount_other": "Пропущено {{count}} истории",
             "transcriptsSkippedCount_few": "Пропущено {{count}} истории",
-            "transcriptsSkippedCount_many": "Пропущено {{count}} историй",
-            "resumePastSessions": "Продолжить прошлые сессии"
+            "transcriptsSkippedCount_many": "Пропущено {{count}} историй"
           },
           "AiVaultPanelControls": {
             "scanningSessions": "Сканирование сессий",
@@ -19273,12 +19113,7 @@
             "subagentTranscriptCount_one": "{{count}} история субагента",
             "subagentTranscriptCount_other": "{{count}} истории субагентов",
             "subagentTranscriptCount_few": "{{count}} истории субагентов",
-            "subagentTranscriptCount_many": "{{count}} историй субагентов",
-            "agentRole": "Агент",
-            "sessionRole": "Сессия",
-            "systemRole": "Система",
-            "toolRole": "Инструмент",
-            "userRole": "Вы"
+            "subagentTranscriptCount_many": "{{count}} историй субагентов"
           },
           "AiVaultSessionRow": {
             "noPreviewAvailable": "Предпросмотр разговора недоступен",
@@ -19311,11 +19146,7 @@
             "resumeInNewNativeChat": "Продолжить в новом чате",
             "resumeInNewCli": "Продолжить в новом терминале",
             "resumeInNewCliTooltipFork": "Начать новую сессию агента в терминале с копией этого разговора.",
-            "resumeInNewCliTooltipChat": "Этот чат сохраняет свою сессию и выполняемую работу.",
-            "messageCount": "Сообщений: {{value0}}",
-            "recoverableBadge": "Не сохранено",
-            "subagentCountPlural": "Дочерних агентов: {{value0}}",
-            "subagentCountSingular": "1 дочерний агент"
+            "resumeInNewCliTooltipChat": "Этот чат сохраняет свою сессию и выполняемую работу."
           },
           "AiVaultSessionDeleteDialog": {
             "description": "«{{value0}}» будет удалён. После удаления его нельзя будет продолжить даже из командной строки {{value1}}.",
@@ -19367,8 +19198,7 @@
           },
           "AiVaultSessionSubagents": {
             "subagentsCount": "Субагенты ({{value0}})",
-            "viewLog": "Открыть журнал",
-            "messageCount": "Сообщений: {{value0}}"
+            "viewLog": "Открыть журнал"
           },
           "aiVaultSessionLogOpen": {
             "workspaceGone": "Не удалось открыть журнал — рабочее пространство больше недоступно.",
@@ -22442,10 +22272,7 @@
           "runUsageSummaryTokens_one": "Примерно {{cost}} · {{tokens}} токен",
           "runUsageSummaryTokens_other": "Примерно {{cost}} · {{tokens}} токена",
           "runUsageSummaryTokens_few": "Примерно {{cost}} · {{tokens}} токена",
-          "runUsageSummaryTokens_many": "Примерно {{cost}} · {{tokens}} токенов",
-          "1e2e41392f": "Больше не спрашивать",
-          "36f71740a7": "Выбранное рабочее пространство",
-          "8500baacb4": "внешний источник"
+          "runUsageSummaryTokens_many": "Примерно {{cost}} · {{tokens}} токенов"
         },
         "AutomationsPageSkeleton": {
           "55527b7bcf": "Загрузка автоматизаций"
@@ -22531,8 +22358,7 @@
               "a95afb7483": "Каждый час в :{{minute}}",
               "280ccd2701": "Ежедневно в {{time}}",
               "3f1422adc1": "По будням в {{time}}",
-              "cc71e252ba": "Каждую неделю: {{day}}, {{time}}",
-              "ba20c92073": "Своё расписание"
+              "cc71e252ba": "Каждую неделю: {{day}}, {{time}}"
             }
           }
         },
@@ -23911,56 +23737,7 @@
         "failedCount_one": "Не возобновлено: {{count}}",
         "failedCount_other": "Не возобновлено: {{count}}",
         "failedCount_few": "Не возобновлено: {{count}}",
-        "failedCount_many": "Не возобновлено: {{count}}",
-        "changeInSettings": "Настройки",
-        "details": "Подробнее",
-        "didntResumeOn_few": "{{count}} агента не возобновили работу на {{machine}}.",
-        "didntResumeOn_many": "{{count}} агентов не возобновили работу на {{machine}}.",
-        "didntResumeOn_one": "{{count}} агент не возобновил работу на {{machine}}.",
-        "didntResumeOn_other": "{{count}} агента не возобновили работу на {{machine}}.",
-        "dismiss": "Скрыть",
-        "failedSome_few": "Сбой: {{count}}/{{total}}",
-        "failedSome_many": "Сбой: {{count}}/{{total}}",
-        "failedSome_one": "Сбой: {{count}}/{{total}}",
-        "failedSome_other": "Сбой: {{count}}/{{total}}",
-        "groupNeedsYou_few": "Ждут вас · {{count}}",
-        "groupNeedsYou_many": "Ждут вас · {{count}}",
-        "groupNeedsYou_one": "Ждёт вас · {{count}}",
-        "groupNeedsYou_other": "Ждут вас · {{count}}",
-        "groupResuming_few": "Возобновляются · {{count}}",
-        "groupResuming_many": "Возобновляются · {{count}}",
-        "groupResuming_one": "Возобновляется · {{count}}",
-        "groupResuming_other": "Возобновляются · {{count}}",
-        "groupStopped_few": "Остановлены · {{count}}",
-        "groupStopped_many": "Остановлены · {{count}}",
-        "groupStopped_one": "Остановлен · {{count}}",
-        "groupStopped_other": "Остановлены · {{count}}",
-        "open": "Открыть",
-        "promptsNotResent": "Ваши промпты не будут отправлены повторно.",
-        "resumedAutomatically": "Возобновлено автоматически.",
-        "resumedCount_few": "Продолжено: {{count}}",
-        "resumedCount_many": "Продолжено: {{count}}",
-        "resumedCount_one": "Продолжено: {{count}}",
-        "resumedCount_other": "Продолжено: {{count}}",
-        "resumedMany_few": "Возобновлено {{count}} агента",
-        "resumedMany_many": "Возобновлено {{count}} агентов",
-        "resumedMany_one": "Возобновлён {{count}} агент",
-        "resumedMany_other": "Возобновлено {{count}} агента",
-        "stateNeedsYou": "Ждёт вас",
-        "stateResumed": "Возобновлён",
-        "stateResuming": "Возобновляется",
-        "stoppedOn_few": "{{count}} агента остановлено на {{machine}}.",
-        "stoppedOn_many": "{{count}} агентов остановлено на {{machine}}.",
-        "stoppedOn_one": "{{count}} агент остановлен на {{machine}}.",
-        "stoppedOn_other": "{{count}} агента остановлено на {{machine}}.",
-        "stoppedRestart_few": "{{count}} агента остановлено при закрытии Orca.",
-        "stoppedRestart_many": "{{count}} агентов остановлено при закрытии Orca.",
-        "stoppedRestart_one": "{{count}} агент остановлен при закрытии Orca.",
-        "stoppedRestart_other": "{{count}} агента остановлено при закрытии Orca.",
-        "stoppedUpdate_few": "{{count}} агента остановлено при обновлении Orca.",
-        "stoppedUpdate_many": "{{count}} агентов остановлено при обновлении Orca.",
-        "stoppedUpdate_one": "{{count}} агент остановлен при обновлении Orca.",
-        "stoppedUpdate_other": "{{count}} агента остановлено при обновлении Orca."
+        "failedCount_many": "Не возобновлено: {{count}}"
       },
       "RunTargetCombobox": {
         "noWslDistros": "Дистрибутивы WSL не найдены",
@@ -25115,70 +24892,7 @@
         "groupMonitors": "Наблюдения",
         "groupWorkflows": "Процессы",
         "groupTasks": "Задачи",
-        "openAgent": "Открыть {{value0}}",
-        "countAgents_few": "{{count}} агента",
-        "countAgents_many": "{{count}} агентов",
-        "countAgents_one": "{{count}} агент",
-        "countAgents_other": "{{count}} агента",
-        "countMonitors_few": "{{count}} наблюдения",
-        "countMonitors_many": "{{count}} наблюдений",
-        "countMonitors_one": "{{count}} наблюдение",
-        "countMonitors_other": "{{count}} наблюдения",
-        "countShellCommandOne": "1 команда оболочки",
-        "countShell_few": "{{count}} оболочки",
-        "countShell_many": "{{count}} оболочек",
-        "countShell_one": "{{count}} оболочка",
-        "countShell_other": "{{count}} оболочки",
-        "countTasks_few": "{{count}} задачи",
-        "countTasks_many": "{{count}} задач",
-        "countTasks_one": "{{count}} задача",
-        "countTasks_other": "{{count}} задачи",
-        "countWorkflows_few": "{{count}} процесса",
-        "countWorkflows_many": "{{count}} процессов",
-        "countWorkflows_one": "{{count}} процесс",
-        "countWorkflows_other": "{{count}} процесса",
-        "headerTotal": "Фоновых задач: {{value0}}",
-        "headerTotal_few": "{{count}} фоновые задачи",
-        "headerTotal_many": "{{count}} фоновых задач",
-        "headerTotal_one": "{{count}} фоновая задача",
-        "headerTotal_other": "{{count}} фоновой задачи",
-        "monitoring": "Наблюдает за фоновыми задачами",
-        "stateBlockedCount": "Заблокировано: {{value0}}",
-        "stateBlockedCount_few": "Заблокировано: {{value0}}",
-        "stateBlockedCount_many": "Заблокировано: {{value0}}",
-        "stateBlockedCount_one": "Заблокировано: {{value0}}",
-        "stateBlockedCount_other": "Заблокировано: {{value0}}",
-        "stateDoneCount": "Готово: {{value0}}",
-        "stateDoneCount_few": "Готово: {{value0}}",
-        "stateDoneCount_many": "Готово: {{value0}}",
-        "stateDoneCount_one": "Готово: {{value0}}",
-        "stateDoneCount_other": "Готово: {{value0}}",
-        "stateIdleCount": "Остановлено: {{value0}}",
-        "stateIdleCount_few": "Остановлено: {{value0}}",
-        "stateIdleCount_many": "Остановлено: {{value0}}",
-        "stateIdleCount_one": "Остановлено: {{value0}}",
-        "stateIdleCount_other": "Остановлено: {{value0}}",
-        "stateMonitoringCount": "Наблюдение: {{value0}}",
-        "stateMonitoringCount_few": "Наблюдение: {{value0}}",
-        "stateMonitoringCount_many": "Наблюдение: {{value0}}",
-        "stateMonitoringCount_one": "Наблюдение: {{value0}}",
-        "stateMonitoringCount_other": "Наблюдение: {{value0}}",
-        "stateUnverifiableCount": "Статус недоступен: {{value0}}",
-        "stateUnverifiableCount_few": "Статус недоступен: {{value0}}",
-        "stateUnverifiableCount_many": "Статус недоступен: {{value0}}",
-        "stateUnverifiableCount_one": "Статус недоступен: {{value0}}",
-        "stateUnverifiableCount_other": "Статус недоступен: {{value0}}",
-        "stateWaitingCount": "В ожидании: {{value0}}",
-        "stateWaitingCount_few": "В ожидании: {{value0}}",
-        "stateWaitingCount_many": "В ожидании: {{value0}}",
-        "stateWaitingCount_one": "В ожидании: {{value0}}",
-        "stateWaitingCount_other": "В ожидании: {{value0}}",
-        "stateWorkingCount": "В работе: {{value0}}",
-        "stateWorkingCount_few": "В работе: {{value0}}",
-        "stateWorkingCount_many": "В работе: {{value0}}",
-        "stateWorkingCount_one": "В работе: {{value0}}",
-        "stateWorkingCount_other": "В работе: {{value0}}",
-        "stopAll": "Остановить фоновые задачи"
+        "openAgent": "Открыть {{value0}}"
       },
       "jumpToLatest": "К последним сообщениям",
       "newRowsAnnouncement": "Пока вас не было, появились новые сообщения",
@@ -25270,10 +24984,7 @@
         "backToDraft": "Вернуться к черновику",
         "less": "Свернуть",
         "full": "Полный текст",
-        "question": "Вопрос",
-        "answered": "Есть ответ",
-        "nextQuestion": "Следующий вопрос",
-        "previous": "Предыдущий вопрос"
+        "question": "Вопрос"
       },
       "ask": {
         "awaiting": "Ждёт вашего ответа:",
@@ -25435,8 +25146,7 @@
         "earlierSteps": "Более ранние шаги не показаны",
         "stepsUnread": "Не удалось прочитать шаги",
         "readOnly": "Только чтение",
-        "readOnlyReason": "Субагенту нельзя отправить сообщение",
-        "needsYou": "Нужен ваш ответ"
+        "readOnlyReason": "Субагенту нельзя отправить сообщение"
       },
       "rewind": {
         "unsupported": "В этом чате нельзя вернуться к предыдущему сообщению.",
@@ -29489,8 +29199,7 @@
       },
       "consentTranscriptIndex": "Поиск идёт по сведениям о сессиях и превью сообщений. Чтобы искать по полным разговорам, включите полнотекстовый поиск (индексирует локальные записи без скрытия содержимого). Сопряжённые устройства тоже смогут искать по ним.",
       "noMatchesToShow": "Нет подходящих сессий для отображения.",
-      "titleMatchesOnly": "Полнотекстовый поиск ничего не нашёл. Показаны сессии с подходящим названием или сведениями.",
-      "indexedHistory": "Индексированная история"
+      "titleMatchesOnly": "Полнотекстовый поиск ничего не нашёл. Показаны сессии с подходящим названием или сведениями."
     }
   },
   "sessionHistory": {
@@ -30360,8 +30069,7 @@
       "usageOnly": "Только использование",
       "openBrowser": "Открыть браузер",
       "approveAccess": "Orca добавит аккаунт, когда вы разрешите доступ.",
-      "googleCode": "Введите код от Google",
-      "reapply": "Повторно применить аккаунт"
+      "googleCode": "Введите код от Google"
     },
     "mistralVibe": {
       "description": "Показывает месячный бюджет Vibe Code для той же учётной записи, что и в CLI vibe.",
@@ -31690,8 +31398,7 @@
       "dontAskAgain": "Больше не спрашивать",
       "movedWorkspace": "Агенты в рабочем пространстве {{name}} в {{from}} будут запускаться с настройками {{to}}; его терминалы по-прежнему запускаются в {{from}}.",
       "movedWorkspaceFix": "Если вы этого не хотите, сначала укажите для проекта Windows или его собственный дистрибутив в настройках.",
-      "existingKeep": "Существующие проекты продолжат использовать текущую среду выполнения.",
-      "unaffected": "Существующие проекты сохраняют текущую среду выполнения. Проекты внутри WSL (\\\\wsl.localhost) не затрагиваются."
+      "existingKeep": "Существующие проекты продолжат использовать текущую среду выполнения."
     },
     "project": {
       "title": "Запускать {{name}} в Windows",
@@ -32265,8 +31972,7 @@
       "autoMovedNoticeSkippedNamesMore": "{{names}} и ещё {{others}}",
       "distroReplacedWindowNotSaved": "Ничего не перенесено. Проверьте несохранённые изменения в каждом окне и сохраните копию каждой версии, прежде чем снова выбрать «Перенести на сервер».",
       "finishedEarlierMove": "Orca завершила предыдущий перенос на хост {{distro}}. Выберите «Проверить снова», чтобы перенести оставшиеся проекты сейчас.",
-      "distroReplacedOrImported": "Дистрибутив {{distro}} был заменён, восстановлен или импортирован заново с тех пор, как Orca использовала его в последний раз. Если это нужный вам дистрибутив, выберите «Перенести на сервер», и ваши проекты продолжат работать там. Если нет, удалите хост из Orca. В самом дистрибутиве ничего не удаляется.",
-      "distroReplaced": "{{distro}} был заменён или восстановлен после переноса ваших проектов. Перенесите их на его сервер или удалите сервер из Orca. В дистрибутиве ничего не удаляется."
+      "distroReplacedOrImported": "Дистрибутив {{distro}} был заменён, восстановлен или импортирован заново с тех пор, как Orca использовала его в последний раз. Если это нужный вам дистрибутив, выберите «Перенести на сервер», и ваши проекты продолжат работать там. Если нет, удалите хост из Orca. В самом дистрибутиве ничего не удаляется."
     },
     "bridgePrompt": {
       "label": "Перенести проекты на сервер {{distro}}",
@@ -32875,9 +32581,7 @@
       "missing": "Сохранённое устройство больше не найдено на этом компьютере. Выберите другое.",
       "unavailable": "Среда выполнения сохранённого устройства недоступна. Выберите другое устройство или установите нужную среду.",
       "askPrompt": "Выберите устройство для запуска.",
-      "missingOnServer": "Сохранённого устройства больше нет на сервере «{{host}}». Выберите другое устройство.",
-      "firstUse": "Выберите первое устройство. Orca запомнит успешный выбор на этом компьютере.",
-      "firstUseOnServer": "Выберите первое устройство. Orca запомнит устройства, которые удалось открыть на сервере «{{host}}»."
+      "missingOnServer": "Сохранённого устройства больше нет на сервере «{{host}}». Выберите другое устройство."
     },
     "errors": {
       "disabled": "Мобильный эмулятор отключён в настройках.",
@@ -34872,8 +34576,7 @@
       "claimWindowFailed": "Не удалось добавить эту группу в это окно.",
       "attachmentsHostUnreachable": "Не удаётся связаться с {{host}}. Проверьте, что хост в сети и подключён, и повторите попытку.",
       "needsTwoBots": "Для группы нужно минимум два бота.",
-      "noBotAsked": "Ни к одному боту не обратились. Упомяните бота через @Имя или измените параметр «Ответы».",
-      "peerFollowedUp": "{{bot}} уточнил(а)"
+      "noBotAsked": "Ни к одному боту не обратились. Упомяните бота через @Имя или измените параметр «Ответы»."
     },
     "host": {
       "errors": {
@@ -37325,9 +37028,7 @@
       "unavailable": "Нет вопросов, ждущих вашего решения.",
       "activity": "Посмотреть активность",
       "loadFailed": "Не удалось загрузить вопросы, ждущие вашего решения.",
-      "hiddenByHost": "Фильтр «Серверы» скрывает {{name}}.",
-      "destination": "Переместить в",
-      "find": "Поиск Bots и групповых чатов"
+      "hiddenByHost": "Фильтр «Серверы» скрывает {{name}}."
     },
     "offlineSkills": {
       "inWsl": "Навыки не загружены из офлайн-проектов WSL: {{projects}}. Чтобы использовать их, скопируйте их папки навыков в собственные навыки {{bot}} в его настройках.",
@@ -37996,8 +37697,7 @@
     "updateAllCount_few": "Обновить все ({{count}})",
     "updateAllCount_many": "Обновить все ({{count}})",
     "updateAllCount_other": "Обновить все ({{count}})",
-    "updateAvailable": "Доступно обновление",
-    "updateFailedFallback": "Не удалось обновить."
+    "updateAvailable": "Доступно обновление"
   },
   "backgroundWorkerPaused": {
     "title": "Часть фоновой работы приостановлена после повторяющихся сбоев",

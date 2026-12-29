@@ -1,8 +1,10 @@
 import type { AgentCliUpdateAgent } from '#shared/agent-launch/installation/agent-cli-update'
+import { invalidateAgentCliVersionCache } from '../agent-launch/preflight/agent-cli-version-probe'
 
 const finishedListeners = new Set<(agent: AgentCliUpdateAgent) => void>()
 
 export function notifyAgentCliUpdateFinished(agent: AgentCliUpdateAgent): void {
+  invalidateAgentCliVersionCache()
   // Every client re-checks, so none keeps an answer from before the update.
   for (const listener of finishedListeners) {
     try {

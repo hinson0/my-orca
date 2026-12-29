@@ -83,7 +83,7 @@ export async function spawnAcpStructuredConnection(input: {
       void launch.release?.().catch(() => undefined)
       closedBeforeSpawn()
     },
-    async (releaseWindow, handoff) => {
+    async (releaseWindow, handoff, windowInfo) => {
       const admit = directProviderSpawnAdmission()
       const resolveProcessCwd = () =>
         acpProcessCwd(launch).catch(async (error: unknown) => {
@@ -179,7 +179,8 @@ export async function spawnAcpStructuredConnection(input: {
             const cwd = processCwd ?? (await resolveProcessCwd())
             // The last wait before the spawn.
             let spawning = await currentAcpLaunchAccount(launch, closedBeforeSpawn, {
-              assertRestart
+              assertRestart,
+              skipDirectLoginRecheck: !windowInfo.waited
             })
             spawnedLaunch = spawning
             let opened: AcpStructuredConnection
@@ -191,21 +192,14 @@ export async function spawnAcpStructuredConnection(input: {
                 : undefined
               const sharedServerConfig =
                 typeof spec.sharedServer === 'object' ? spec.sharedServer : undefined
-              const stripArgs = sharedServerConfig?.stripArgs
-              let pendingRefresh: Promise<unknown> | null = null
-              const refreshTracker = {
-                set: (run: Promise<unknown> | null) => {
-                  pendingRefresh = run
-                },
-                get: () => pendingRefresh
-              }
+              const refresh: { current: Promise<unknown> | null } = { current: null }
               try {
                 opened = await input.sharedServers.open({
                   launch: { ...processLaunch, args: spawning.args, cwd },
                   sessionId,
                   credentialStoreKey: acpSpawnWindowKey(accountHome),
                   prefixArgs: spawning.prefixArgs,
-                  stripArgs,
+                  stripArgs: sharedServerConfig?.stripArgs,
                   resolveArgs: sharedServerConfig?.resolveArgs,
                   isolatedCwd: sharedServerConfig?.isolatedCwd,
                   options: connectionOptions,
@@ -221,12 +215,12 @@ export async function spawnAcpStructuredConnection(input: {
                       accountKey = sharedLaunchAccountKey(next)
                       return accountKey
                     })
-                    refreshTracker.set(run)
+                    refresh.current = run
                     try {
                       return await run
                     } finally {
-                      if (refreshTracker.get() === run) {
-                        refreshTracker.set(null)
+                      if (refresh.current === run) {
+                        refresh.current = null
                       }
                     }
                   },
@@ -257,7 +251,7 @@ export async function spawnAcpStructuredConnection(input: {
                 })
               } catch (error) {
                 // Keep the spawn window held until an aborted mid-open credential preparation settles.
-                await refreshTracker.get()?.catch(() => undefined)
+                await refresh.current?.catch(() => undefined)
                 await spawning.release?.().catch(() => undefined)
                 throw error
               }

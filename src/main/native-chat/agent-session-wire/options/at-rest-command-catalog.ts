@@ -1,5 +1,6 @@
 import { AtRestCommandDemand } from './at-rest-command-demand'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import { AgentModelCatalogListingStoppedError } from '../../agent-model-catalog/agent-model-catalog-failures'
 import {
   type AtRestCommandEntry as Entry,
   atRestCommandEntryReadable,
@@ -268,7 +269,7 @@ export class AtRestCommandCatalog implements StructuredAgentSessionAtRestCommand
           this.publish(entry, commands, fromAgent)
         },
         (error: unknown) => {
-          if (!owns()) {
+          if (!owns() || error instanceof AgentModelCatalogListingStoppedError) {
             return
           }
           // A stopped distro is no failure: its folder reads as soon as it runs.
@@ -312,9 +313,7 @@ export class AtRestCommandCatalog implements StructuredAgentSessionAtRestCommand
     }
   }
 
-  private now(): number {
-    return this.source.now?.() ?? Date.now()
-  }
+  private readonly now = (): number => this.source.now?.() ?? Date.now()
 
   private canRetry(entry: Entry): boolean {
     const limit = this.source.maxFailedScans

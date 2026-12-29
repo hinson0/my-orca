@@ -78,8 +78,10 @@ export class AcpAtRestCommandCatalog extends AtRestCommandCatalog {
         const {
           promise: result,
           resolve: answer,
-          reject: fail
+          reject: rawFail
         } = Promise.withResolvers<AtRestCommandScan>()
+        let gate: Awaited<ReturnType<typeof enterAcpListingAccount>> | undefined
+        const fail = (error: unknown): void => rawFail(gate ? gate.stopped(error) : error)
         const check = () => {
           signal.throwIfAborted()
           if (!isCurrent()) {
@@ -117,7 +119,6 @@ export class AcpAtRestCommandCatalog extends AtRestCommandCatalog {
           }
           let folder: Awaited<ReturnType<typeof acpRunFolder>> | undefined
           let owned: AcpDiscoveryConnection | undefined
-          let gate: Awaited<ReturnType<typeof enterAcpListingAccount>> | undefined
           // Sessions an agent without ACP delete keeps; removed once its process has exited.
           const started: string[] = []
           let discardSessions: ReturnType<typeof acpListingSessionDiscard> = null

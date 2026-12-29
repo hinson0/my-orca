@@ -104,7 +104,7 @@ export async function enterAcpListingAccount(
     current()
   } catch (error) {
     gate.leave()
-    throw error
+    throw gate.stopped(error)
   }
   return { ...gate, signal: gated }
 }

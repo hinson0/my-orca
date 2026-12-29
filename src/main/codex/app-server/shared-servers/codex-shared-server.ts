@@ -33,6 +33,9 @@ const NO_OWNER_ERROR_CODE = -32000
 export class CodexSharedServer implements CodexSharedLeaseHost {
   readonly startedAt = Date.now()
   readonly leases = new CodexSharedServerLeaseSet<CodexSharedServerLease>()
+  readonly warmHolds = new Set<symbol>()
+  /** True once at least one chat lease (or reattached kept run) has used this server. */
+  everLeased = false
   /** Not offered to new chats; stops once its last chat leaves. */
   draining = false
   /** In-memory auth is stale (notSignedIn or reauth); sibling leases recycle before their next turn. */

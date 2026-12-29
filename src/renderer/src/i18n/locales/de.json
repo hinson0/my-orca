@@ -449,16 +449,6 @@
       "doneThreads": "Als erledigt markierte Threads",
       "plainTerminals": "Einfache Terminals",
       "closedThreads": "Geschlossene Threads"
-    },
-    "hoverCard": {
-      "issue": "Issue {{reference}}",
-      "madeWithCli": "Mit der Orca-CLI erstellt",
-      "mergeRequest": "Merge Request {{reference}}",
-      "pullRequest": "Pull Request {{reference}}",
-      "startedBy": "Gestartet von {{name}}",
-      "startedByAutomation": "Von einer Automatisierung gestartet",
-      "stopNamedPort": "{{name}} stoppen",
-      "stopPort": "Stoppen"
     }
   },
   "app": {
@@ -1255,8 +1245,7 @@
       "appearance": "Darstellung",
       "notifications": "Benachrichtigungen",
       "keyboardShortcuts": "Tastenkürzel",
-      "privacySecurity": "Datenschutz und Sicherheit",
-      "usageAccounts": "Nutzung und Konten"
+      "privacySecurity": "Datenschutz und Sicherheit"
     },
     "chat": {
       "permissionsAgentsLink": "Einstellungen → Agenten",
@@ -2163,12 +2152,7 @@
         "modifierOnly": "Eine Taste drücken, nicht nur eine Modifikatortaste.",
         "invalidBindingValue": "Eine Zeichenfolge, ein Array aus Zeichenfolgen, null oder false verwenden.",
         "stringArrayRequired": "Ein Array aus Zeichenfolgen verwenden.",
-        "fileNotObject": "Die Tastenbelegungsdatei muss ein JSON-Objekt enthalten.",
-        "digitIndex": "Wähle eine Zifferntaste 1–9 mit einer Modifikatortaste, z. B. Cmd+1 oder Ctrl+1.",
-        "exampleChord": "Verwende ein Tastenkürzel wie Ctrl+Shift+P oder Cmd+K.",
-        "modOrPlatform": "Verwende entweder Mod oder eine plattformspezifische Modifikatortaste, nicht beides.",
-        "needModifier": "Mindestens eine Modifikatortaste verwenden.",
-        "needNonModifier": "Eine Taste drücken, nicht nur eine Modifikatortaste."
+        "fileNotObject": "Die Tastenbelegungsdatei muss ein JSON-Objekt enthalten."
       },
       "diagnostics": {
         "sectionNotObject": "{{section}} muss ein Objekt sein.",
@@ -2193,19 +2177,7 @@
         "tabs": "Tabs",
         "terminalPanes": "Terminal-Bereiche"
       },
-      "dashboardOff": "Dashboard ist aus",
-      "actions": {
-        "tab": {
-          "newAgent": "Neuer Agenten-Tab (Standardagent)",
-          "newAgentNamed": "Neuer {{agent}}-Tab"
-        }
-      },
-      "conflict": "{{binding}} steht in Konflikt mit {{titles}}.",
-      "filters": {
-        "all": "Alle",
-        "conflicts": "Konflikte",
-        "modified": "Geändert"
-      }
+      "dashboardOff": "Dashboard ist aus"
     },
     "ssh": {
       "status": {
@@ -2638,9 +2610,7 @@
         "repeat": "Wiederholen",
         "after": "nach",
         "runAfter": "Ausführen nach",
-        "neverAnyTime": "Noch nicht. Die erste Ausführung erfolgt nach neuen Chats.",
-        "everyDayAfterLine": "Jeden Tag nach {{time}}",
-        "everySevenDaysAfterLine": "Alle 7 Tage nach {{time}}"
+        "neverAnyTime": "Noch nicht. Die erste Ausführung erfolgt nach neuen Chats."
       },
       "notifyCouldNotFinishOnHostDescription": "Die Ausführung einer Automatisierung oder eines Workers schlägt fehl. Nur mit {{host}} gekoppelte Smartphones erhalten die Benachrichtigung.",
       "group": {
@@ -2834,9 +2804,7 @@
       "queueFollowUps": "Folgenachrichten bei laufender Bot-Aufgabe einreihen",
       "queueFollowUpsDescription": "Warten, bis der Bot fertig ist. Wenn deaktiviert, liest er Folgenachrichten beim nächsten Schritt. Slack ist nicht betroffen.",
       "askAgentSwitch": "Vor dem Wechseln des Agenten eines Bots nachfragen",
-      "askAgentSwitchDescription": "Ein Agentenwechsel im Home-Chat ändert auch den Standardagenten des Bots.",
-      "connectorOnlyYou": "Nur du",
-      "connectorPeopleCount": "{{count}} mit Zugriff"
+      "askAgentSwitchDescription": "Ein Agentenwechsel im Home-Chat ändert auch den Standardagenten des Bots."
     },
     "windowMaterial": {
       "description": "Was hinter durchscheinenden Terminals angezeigt wird. Erfordert einen Neustart.",
@@ -4073,13 +4041,7 @@
           "localBaseRefUndoUncertain": "{{value0}} enthält deine Commits noch",
           "localBaseRefSyncUnverifiable": "Orca konnte nicht bestätigen, dass {{value0}} frei ist.",
           "localBaseRefSyncNotEligible": "Der lokale Branch {{value0}} kommt für „Synchronisieren“ nicht mehr infrage.",
-          "localBaseRefUndoUnavailable": "Rückgängig machen ist nicht mehr möglich.",
-          "localBaseRefRefreshTurnOff": "Prüfung deaktivieren",
-          "localBaseRefRefreshTurnOffHelp": "Was „Prüfung deaktivieren“ bewirkt",
-          "localBaseRefRefreshTurnOffTooltip": "Deaktiviert die Orca-Einstellung {{value0}}. Orca aktualisiert den lokalen Branch {{value1}} beim Erstellen eines Arbeitsbereichs nicht mehr, und diese Warnung wird nicht mehr angezeigt. Neue Arbeitsbereiche sind davon nicht betroffen. Die Einstellung lässt sich jederzeit unter Einstellungen › Git wieder aktivieren.",
-          "localBaseRefShallowHistory": "Der Arbeitsbereich wurde aus {{value0}} erstellt und ist nicht betroffen. Orca konnte den lokalen Branch {{value1}} nicht zusätzlich aktualisieren, da dieser Klon nur den jüngsten Verlauf enthält. Git kann daher nicht bestätigen, dass der lokale Branch {{value1}} lediglich zurückliegt. Um dies für alle neuen Arbeitsbereiche zu beheben, einmalig Folgendes ausführen:",
-          "localBaseRefShallowHistoryNamed": "„{{value0}}“ wurde aus {{value1}} erstellt und ist nicht betroffen. Orca konnte den lokalen Branch {{value2}} nicht zusätzlich aktualisieren, da dieser Klon nur den jüngsten Verlauf enthält. Git kann daher nicht bestätigen, dass der lokale Branch {{value2}} lediglich zurückliegt. Um dies für alle neuen Arbeitsbereiche zu beheben, einmalig Folgendes ausführen:",
-          "localBaseRefShallowHistoryTitle": "Lokaler Branch {{value0}} nicht aktualisiert: flacher Klon"
+          "localBaseRefUndoUnavailable": "Rückgängig machen ist nicht mehr möglich."
         },
         "repos": {
           "2975400634": "Den Orca-Server aktualisieren, um Ordner ohne Git in dieser Laufzeitumgebung zu öffnen.",
@@ -4232,20 +4194,6 @@
           "jcode_label": "Jcode",
           "minimax_code_label": "MiniMax Code",
           "reasonix_label": "Reasonix"
-        },
-        "skill": {
-          "cli": {
-            "prerequisite": {
-              "0f116999f1": "Vor der Einrichtung die Shell neu starten oder das Verzeichnis von Orca CLI zu PATH hinzufügen.",
-              "15cbedc3e3": "Orca CLI vor der Einrichtung der Agenten-Skills installieren.",
-              "2db0bd7515": "Die Registrierung von Orca CLI ist nicht verfügbar",
-              "79371593b0": "Orca CLI ist noch nicht im PATH verfügbar",
-              "8d6eedf97e": "Orca CLI konnte nicht im PATH registriert werden.",
-              "e99d7dc36f": "Die Registrierung von Orca CLI erfordert Aufmerksamkeit",
-              "refreshCliRegistration": "Den CLI-Registrierungsstatus aktualisieren und erneut versuchen.",
-              "windowsPathUnknown": "Orca konnte den Windows-Benutzer-PATH nicht prüfen"
-            }
-          }
         }
       },
       "remotePairingCopy": {
@@ -4340,9 +4288,7 @@
             "label": {
               "eb052ab0f6": "Finder",
               "f2aa906c95": "Datei-Explorer",
-              "8247848395": "Dateimanager",
-              "57b632c0bd": "Öffnen in ",
-              "85cc2c844c": "In {{name}} öffnen"
+              "8247848395": "Dateimanager"
             }
           }
         }
@@ -5024,10 +4970,6 @@
       "workspacePorts": {
         "targetUnavailable": "Arbeitsbereich-Ports sind für diesen Ausführungs-Host nicht verfügbar.",
         "managementUnsupported": "Die verbundene Laufzeitumgebung unterstützt noch keine Arbeitsbereich-Portverwaltung."
-      },
-      "agentSkillCliPrerequisite": {
-        "registrationToastDescription": "Bestätige die Systemabfrage, damit die Skill-Einrichtung den Orca-CLI-Befehl verwenden kann.",
-        "registrationToastTitle": "Orca muss seine CLI im PATH registrieren."
       }
     },
     "hooks": {
@@ -5051,12 +4993,7 @@
           "branch": "war {{branch}}",
           "mr": "war MR !{{number}}",
           "pr": "war PR #{{number}}"
-        },
-        "3db83fc58a": "Auf diesem Host ist kein Projektpfad für Anhänge verfügbar.",
-        "addAttachmentFailed": "Anhang konnte nicht hinzugefügt werden.",
-        "dropPartiallyAttached": "Nicht angehängt: {{failureCount}} von {{count}} Elementen.",
-        "dropPartiallyAttached_one": "{{failureCount}} von {{count}} Element konnte nicht angehängt werden.",
-        "dropPartiallyAttached_other": "{{failureCount}} von {{count}} Elementen konnten nicht angehängt werden."
+        }
       },
       "useGlobalFileDrop": {
         "38c9f034ff": "Die abgelegten Dateien konnten nicht hochgeladen werden.",
@@ -5183,8 +5120,7 @@
         "titleMany": "macOS hat {{count}} Dateiabfragen angezeigt",
         "subtitle": "Festplattenvollzugriff kann diese Abfragen reduzieren.",
         "enable": "Festplattenvollzugriff aktivieren",
-        "close": "Schließen",
-        "titleOne": "macOS hat gerade eine Dateiabfrage angezeigt"
+        "close": "Schließen"
       },
       "useMacTccAttributionSeveredNotice": {
         "title": "macOS-Berechtigungen gelten möglicherweise nicht für Orca-Terminals",
@@ -5965,8 +5901,7 @@
         "activitySubagentCount_one": "{{count}} Unteragent läuft",
         "activitySubagentCount_other": "{{count}} Unteragenten laufen",
         "activityMonitorCount_one": "{{count}} Hintergrundaufgabe wird überwacht",
-        "activityMonitorCount_other": "{{count}} Hintergrundaufgaben werden überwacht",
-        "workspaceSelectedCount": "{{value0}} von {{value1}}"
+        "activityMonitorCount_other": "{{count}} Hintergrundaufgaben werden überwacht"
       },
       "StarNagCard": {
         "30c36231c1": "Orca ist Open Source. Wenn es heute hilfreich war, hilft ein Stern auf GitHub anderen Entwicklern, Orca zu finden.",
@@ -7084,9 +7019,7 @@
             "925f49f210": "Bereich vergrößern",
             "df766809e0": "Bereich verkleinern",
             "cff67afad1": "Kontext kopieren",
-            "15dd899676": "Zu {{value0}} hinzufügen…",
-            "39809d152f": "Titel festlegen…",
-            "clearPaneTitle": "Bereichstitel leeren"
+            "15dd899676": "Zu {{value0}} hinzufügen…"
           },
           "TerminalErrorToast": {
             "title": "Terminalproblem",
@@ -7285,10 +7218,7 @@
             "0b38ee2f86": "Abbrechen",
             "c337c9d75c": "Schließen",
             "unsent_notes_title": "Nicht gesendete Notizen verwerfen?",
-            "unsent_notes_discard": "Verwerfen",
-            "0d1963f4a6": "Dieser Tab ist angeheftet. Wirklich schließen?",
-            "dont_ask_again": "Bei angehefteten Tabs nicht erneut fragen",
-            "unsent_notes_description": "Dieser Tab enthält Notizen, die du noch nicht gesendet hast. Beim Schließen werden sie verworfen."
+            "unsent_notes_discard": "Verwerfen"
           },
           "TerminalSshReconnectOverlay": {
             "authFailed": "Authentifizierung für {{value0}} fehlgeschlagen. Erneut verbinden, um diese Terminal-Sitzung fortzusetzen.",
@@ -7831,38 +7761,7 @@
             "resetMinuteSuffix": " Min.",
             "resetHourSuffix": " Std.",
             "resetDaySuffix": " Tg.",
-            "mistralVibeUsageMenu": "Nutzung von Mistral Vibe",
-            "claudeConfirmAccountReset": "Dies verbraucht eine {{kind}} für {{account}} und {{effect}}.",
-            "claudeConfirmAccountResetCount": "Dies verbraucht eine von {{count}} {{kind}} für {{account}} und {{effect}}.",
-            "claudeConfirmActiveReset": "Dies verbraucht eine {{kind}} für das aktive Konto und {{effect}}.",
-            "claudeConfirmActiveResetCount": "Dies verbraucht eine von {{count}} {{kind}} für das aktive Konto und {{effect}}.",
-            "claudeConfirmHostReset": "Dies verbraucht eine {{kind}} für {{account}} auf {{host}} und {{effect}}.",
-            "claudeConfirmHostResetCount": "Dies verbraucht eine von {{count}} {{kind}} für {{account}} auf {{host}} und {{effect}}.",
-            "claudeLimitResetsAvailable_one": "{{count}} Zurücksetzung verfügbar",
-            "claudeLimitResetsAvailable_other": "{{count}} Zurücksetzungen verfügbar",
-            "claudeResetEffectFable": "gibt den Fable-Verbrauch an das Wochenlimit zurück",
-            "claudeResetEffectFull": "füllt das 5-Stunden- und Wochenlimit jetzt auf",
-            "claudeResetEffectSession": "füllt das 5-Stunden-Limit jetzt auf",
-            "claudeResetEffectWeekly": "füllt das Wochenlimit jetzt auf",
-            "claudeResetKindFableTitle": "Fable-Zurücksetzung",
-            "claudeResetKindFable_one": "Fable-Zurücksetzung",
-            "claudeResetKindFable_other": "Fable-Zurücksetzungen",
-            "claudeResetKindFullTitle": "Voll-Zurücksetzung",
-            "claudeResetKindFull_one": "Voll-Zurücksetzung",
-            "claudeResetKindFull_other": "Voll-Zurücksetzungen",
-            "claudeResetKindSessionTitle": "5-Stunden-Zurücksetzung",
-            "claudeResetKindSession_one": "5-Stunden-Zurücksetzung",
-            "claudeResetKindSession_other": "5-Stunden-Zurücksetzungen",
-            "claudeResetKindWeeklyTitle": "Wochen-Zurücksetzung",
-            "claudeResetKindWeekly_one": "Wochen-Zurücksetzung",
-            "claudeResetKindWeekly_other": "Wochen-Zurücksetzungen",
-            "claudeResetOptionLeft": "{{count}} übrig",
-            "claudeResetOptionLeftUntil": "{{count}} übrig · einlösbar bis {{date}}",
-            "claudeRetryResetTooltip": "Die Zurücksetzung wurde nicht abgeschlossen. Beim erneuten Versuch wird keine zweite Zurücksetzung verbraucht.",
-            "claudeUseMultiKindTooltip_one": "Verbraucht 1 Zurücksetzung von insgesamt {{count}}",
-            "claudeUseMultiKindTooltip_other": "Verbraucht 1 Zurücksetzung von insgesamt {{count}}",
-            "claudeUseSingleKindTooltip": "Verbraucht 1 von {{count}} {{kind}}",
-            "resetClaudeLimitTitle": "Claude-Limit zurücksetzen?"
+            "mistralVibeUsageMenu": "Nutzung von Mistral Vibe"
           },
           "StatusBarUsageEmptyCta": {
             "828c764a79": "Konto verbinden",
@@ -8150,8 +8049,7 @@
             "refreshing": "Wird aktualisiert…",
             "apiSpendTokens": "{{tokens}} Tok.",
             "apiKeyEstimate": "API-Schlüssel · geschätzt",
-            "apiSpendToday": "heute {{value}}",
-            "resetsNow": "Zurücksetzung jetzt"
+            "apiSpendToday": "heute {{value}}"
           },
           "RemoteServerUpdateStatusSegment": {
             "updating": "Wird aktualisiert {{value0}}/{{value1}}",
@@ -8317,9 +8215,7 @@
           },
           "InlineUsageBars": {
             "resetAt": "zurückgesetzt: {{time}}",
-            "resetsIn": "Zurücksetzung in {{duration}}",
-            "now": "jetzt",
-            "resetsNow": "Zurücksetzung jetzt"
+            "resetsIn": "Zurücksetzung in {{duration}}"
           },
           "UsageDisplayToggle": {
             "showRemaining": "Verbleibende Nutzung anzeigen",
@@ -9498,10 +9394,7 @@
           "0e0e6764af": "Enthaltene Projekte",
           "55f75628c0": "Projektordner auf dem Datenträger werden nicht gelöscht.",
           "removeContainedProjects_one": "{{count}} enthaltenes Projekt entfernen",
-          "removeContainedProjects_other": "{{count}} enthaltene Projekte entfernen",
-          "deleteGroupDescription": "<name>{{name}}</name> löschen.",
-          "moreProjects_one": "+{{count}} weiteres",
-          "moreProjects_other": "+{{count}} weitere"
+          "removeContainedProjects_other": "{{count}} enthaltene Projekte entfernen"
         },
         "ProjectGroupNameDialog": {
           "d99a034073": "Abbrechen",
@@ -10376,8 +10269,7 @@
         },
         "newExternalWorktreesInboxActions": {
           "b7e4d1a062": "Externe Worktrees konnten nicht importiert werden. Erneut versuchen.",
-          "c94f0b3a15": "Externe Worktrees konnten nicht dauerhaft ausgeblendet werden. Erneut versuchen.",
-          "a11c2f6d89": "Externe Worktrees konnten nicht weiter ausgeblendet werden. Erneut versuchen."
+          "c94f0b3a15": "Externe Worktrees konnten nicht dauerhaft ausgeblendet werden. Erneut versuchen."
         },
         "SuppressExternalWorktreeInboxDialog": {
           "a4c2d8f1b0": "Externe Worktrees ausblenden?",
@@ -10765,9 +10657,6 @@
           "environment": "Der Benennungsagent konnte nicht gestartet werden",
           "emptyName": "Der Agent hat keinen verwendbaren Namen zurückgegeben",
           "unknown": "Beim Benennungsagenten ist ein Fehler aufgetreten"
-        },
-        "workspaceKanbanStatusLane": {
-          "newWorkspaceInStatus": "Neuer Arbeitsbereich in {{status}}"
         }
       },
       "shared": {
@@ -10788,8 +10677,7 @@
           "confirmRestart": "Neu starten",
           "busyRestarting": "Neustart läuft…",
           "confirmKillAll": "Alle Sitzungen beenden",
-          "busyKilling": "Wird beendet…",
-          "01d6b7c64e": "Offene Terminals und Agenten werden neu gestartet. Terminals auf Remote-Hosts sind nicht betroffen."
+          "busyKilling": "Wird beendet…"
         },
         "MacFolderAccessFixDialog": {
           "stepAllow": "Orca unter „Dateien und Ordner“ zulassen",
@@ -12113,8 +12001,7 @@
             "suspended": "Setze diese VM fort, um Projekte einzurichten",
             "waking": "VM wird aufgeweckt",
             "asleepWsl": "Dieser WSL-Host schläft. Wecke ihn auf, um Projekte einzurichten."
-          },
-          "projectRuntimeDescription": "Auswählen, ob dieses Projekt unter Windows oder WSL ausgeführt wird."
+          }
         },
         "RepositorySourceControlAiActionRows": {
           "548a6e1281": "Befehlsvorlage",
@@ -12219,12 +12106,7 @@
             "removeFailed": "Laufzeitumgebung konnte nicht entfernt werden.",
             "switchBlocked": "Serverwechsel nicht möglich. Behebe das Problem und versuche es erneut.",
             "switchFailed": "Serverwechsel fehlgeschlagen."
-          },
-          "5120beaac6": "Wird geprüft…",
-          "62ac182a27": "Client aktualisieren",
-          "86ed75bec8": "Server aktualisieren",
-          "9a91c4a0eb": "Kompatibel",
-          "c8791efc45": "Status nicht verfügbar"
+          }
         },
         "RuntimePairingGeneratedUrlRows": {
           "0495f68959": "{{value0}} kopieren"
@@ -13095,8 +12977,7 @@
             "skip": "Überspringen",
             "checks": "Prüfungen",
             "1523c4190f": "Agenten-Laufzeitumgebung",
-            "788559d398": "Agentenberechtigungen",
-            "agentRuntimeDescription": "Windows oder WSL für Agentenerkennung und -start wählen."
+            "788559d398": "Agentenberechtigungen"
           }
         },
         "appearance": {
@@ -14337,8 +14218,7 @@
             "bbbe994528": "Projekt entfernen",
             "cedbe6c02c": "Zeitpunkt der Einrichtung",
             "eefc3e51ef": "GitHub-Konto",
-            "f94afd4078": "Fork aktuell halten",
-            "projectRuntimeDescription": "Auswählen, ob dieses Projekt unter Windows oder WSL ausgeführt wird."
+            "f94afd4078": "Fork aktuell halten"
           }
         },
         "runtime": {
@@ -14816,10 +14696,7 @@
           "modeTitle": "Computer wach halten",
           "modeDescriptionWindows": "Der Agentenmodus verhindert den Ruhezustand, während Agenten arbeiten. Energieeinstellungen bestimmen das Verhalten beim Zuklappen.",
           "modeDescriptionMac": "Der Agentenmodus verhindert den Ruhezustand bei Inaktivität, während Agenten arbeiten. Den Deckel offen lassen.",
-          "modeDescriptionDefault": "Der Agentenmodus verhindert den Ruhezustand, während Agenten arbeiten, auch bei geschlossenem Deckel, sofern die Energieeinstellungen es erlauben.",
-          "lidNoteDefault": "Orca fordert an, dass dieses Gerät bei geschlossenem Deckel wach bleibt, sofern die Energieeinstellungen es erlauben.",
-          "lidNoteMac": "Beim Zuklappen wechselt dieser Mac weiterhin in den Ruhezustand.",
-          "lidNoteWindows": "Das Verhalten beim Zuklappen richtet sich nach den Energieeinstellungen dieses Geräts."
+          "modeDescriptionDefault": "Der Agentenmodus verhindert den Ruhezustand, während Agenten arbeiten, auch bei geschlossenem Deckel, sofern die Energieeinstellungen es erlauben."
         },
         "agent-status-hooks-copy": {
           "7707c15abb": "Agentenstatus-Hooks",
@@ -17684,8 +17561,7 @@
               "03d238218c": "Details",
               "a9bf7c171a": "Push fehlgeschlagen",
               "834cb3f23d": "Mit KI beheben",
-              "783a808870": "Schließen",
-              "011f9713fc": "Push blockiert"
+              "783a808870": "Schließen"
             },
             "97e7124eac": "Quellcodeverwaltung konnte nicht aktualisiert werden. Erneut versuchen.",
             "b8c2e1a904": "{{value0}} → {{value1}}",
@@ -17791,15 +17667,7 @@
             "pullAutostashConflict": "Pull abgeschlossen. Deine nicht committeten Änderungen konnten nicht sauber wieder angewendet werden; sie sind im Stash gespeichert.",
             "compareUnavailableWith": "Vergleich mit {{ref}} nicht möglich",
             "compareBaseNotFound": "{{ref}} wurde nicht gefunden",
-            "compareUnbornHead": "Dieser Branch hat noch keine Commits",
-            "011f9713fc": "Commit blockiert",
-            "493f963029": "Basisreferenz ändern",
-            "715d229c86": "Branch-Vergleich nicht verfügbar",
-            "97d8b03cdf": "Branch-Vergleich fehlgeschlagen",
-            "b6922abb13": "Der Branch-Vergleich konnte nicht geladen werden.",
-            "commitsAheadShort_one": "{{count}} voraus",
-            "commitsAheadShort_other": "{{count}} voraus",
-            "comparingAgainstRef": "Vergleich mit {{ref}}"
+            "compareUnbornHead": "Dieser Branch hat noch keine Commits"
           },
           "SourceControlAgentActionDialog": {
             "8e856842d1": "Der ausgewählte Agent konnte nicht gestartet werden.",
@@ -18415,8 +18283,7 @@
                       "b2c3d4e5f6": "Codezeilen",
                       "7f3e1a9c24": "{{value0}} — generiert: {{value1}} Zeilen hinzugefügt, {{value2}} Zeilen gelöscht",
                       "c8d5b21e07": "Quellcode",
-                      "7a04c6f8b3": "Generiert",
-                      "daa8e8e59b": "{{value0}} Zeilen hinzugefügt, {{value1}} Zeilen gelöscht"
+                      "7a04c6f8b3": "Generiert"
                     }
                   }
                 }
@@ -18455,12 +18322,6 @@
                   "1ea9ba37aa": "Unter Einstellungen -> Git und Review -> KI-Standardeinstellungen der Quellcodeverwaltung einen Agenten auswählen."
                 },
                 "completeMergeFailed": "Merge konnte nicht abgeschlossen werden"
-              },
-              "compare": {
-                "summary": {
-                  "commitsAhead_one": "{{count}} Commit vor {{ref}}",
-                  "commitsAhead_other": "{{count}} Commits vor {{ref}}"
-                }
               }
             }
           },
@@ -18562,8 +18423,7 @@
             "resumeInNewCliHostTooOld": "Orca auf dem Host aktualisieren, auf dem dieser Chat läuft, um ihn in einer neuen CLI fortzusetzen.",
             "folderWorkspaceUnavailable": "Der Ordner-Arbeitsbereich ist nicht mehr verfügbar.",
             "transcriptsSkippedCount_one": "{{count}} Transkript übersprungen",
-            "transcriptsSkippedCount_other": "{{count}} Transkripte übersprungen",
-            "resumePastSessions": "Frühere Sitzungen fortsetzen"
+            "transcriptsSkippedCount_other": "{{count}} Transkripte übersprungen"
           },
           "AiVaultPanelControls": {
             "scanningSessions": "Sitzungen werden durchsucht",
@@ -18627,12 +18487,7 @@
             "queuedMessageCount_one": "{{count}} Nachricht in der Warteschlange",
             "queuedMessageCount_other": "{{count}} Nachrichten in der Warteschlange",
             "subagentTranscriptCount_one": "{{count}} Transkript eines Unteragenten",
-            "subagentTranscriptCount_other": "{{count}} Transkripte von Unteragenten",
-            "agentRole": "Agent",
-            "sessionRole": "Sitzung",
-            "systemRole": "System",
-            "toolRole": "Werkzeug",
-            "userRole": "du"
+            "subagentTranscriptCount_other": "{{count}} Transkripte von Unteragenten"
           },
           "AiVaultSessionRow": {
             "noPreviewAvailable": "Keine Unterhaltungsvorschau verfügbar",
@@ -18665,11 +18520,7 @@
             "resumeInNewNativeChat": "In neuem Chat fortsetzen",
             "resumeInNewCli": "In neuem Terminal fortsetzen",
             "resumeInNewCliTooltipFork": "Eine neue Agentensitzung im Terminal mit einer Kopie dieser Unterhaltung starten.",
-            "resumeInNewCliTooltipChat": "Dieser Chat behält seine eigene Sitzung und alle laufenden Aufgaben.",
-            "messageCount": "{{value0}} Nachr.",
-            "recoverableBadge": "Nicht gespeichert",
-            "subagentCountPlural": "{{value0}} Unteragenten",
-            "subagentCountSingular": "1 Unteragent"
+            "resumeInNewCliTooltipChat": "Dieser Chat behält seine eigene Sitzung und alle laufenden Aufgaben."
           },
           "AiVaultSessionDeleteDialog": {
             "description": "„{{value0}}“ wird gelöscht. Danach kann die Sitzung auch über die eigene Befehlszeile von {{value1}} nicht mehr fortgesetzt werden.",
@@ -18721,8 +18572,7 @@
           },
           "AiVaultSessionSubagents": {
             "subagentsCount": "Unteragenten ({{value0}})",
-            "viewLog": "Protokoll anzeigen",
-            "messageCount": "{{value0}} Nachr."
+            "viewLog": "Protokoll anzeigen"
           },
           "aiVaultSessionLogOpen": {
             "workspaceGone": "Protokoll konnte nicht geöffnet werden — der Arbeitsbereich ist nicht mehr verfügbar.",
@@ -21726,10 +21576,7 @@
           "deleteExternalAutomationDescription": "Aus {{provider}} auf {{host}} · {{schedule}}",
           "runUsageSummaryTokens_one": "ca. {{cost}} · {{tokens}} Token",
           "runUsageSummaryTokens_other": "ca. {{cost}} · {{tokens}} Tokens",
-          "setupSkippedChanged": "Die Einrichtung wurde nicht ausgeführt: Der Branch dieser Ausführung enthält andere orca.yaml-Einrichtungsbefehle als die, die beim Speichern der Automatisierung genehmigt wurden. Speichere die Automatisierung erneut, um die aktuellen Befehle zu prüfen.",
-          "1e2e41392f": "Nicht erneut fragen",
-          "36f71740a7": "Ausgewählter Arbeitsbereich",
-          "8500baacb4": "externe Quelle"
+          "setupSkippedChanged": "Die Einrichtung wurde nicht ausgeführt: Der Branch dieser Ausführung enthält andere orca.yaml-Einrichtungsbefehle als die, die beim Speichern der Automatisierung genehmigt wurden. Speichere die Automatisierung erneut, um die aktuellen Befehle zu prüfen."
         },
         "AutomationsPageSkeleton": {
           "55527b7bcf": "Automatisierungen werden geladen"
@@ -21813,8 +21660,7 @@
               "a95afb7483": "Stündlich um :{{minute}}",
               "280ccd2701": "Täglich um {{time}}",
               "3f1422adc1": "Montags bis freitags um {{time}}",
-              "cc71e252ba": "Jeden {{day}} um {{time}}",
-              "ba20c92073": "Benutzerdefinierter Zeitplan"
+              "cc71e252ba": "Jeden {{day}} um {{time}}"
             }
           }
         },
@@ -23122,36 +22968,7 @@
         "waitingApproval_one": "{{count}} wartet auf Genehmigung",
         "waitingApproval_other": "{{count}} warten auf Genehmigung",
         "failedCount_one": "Nicht fortgesetzt: {{count}}",
-        "failedCount_other": "Nicht fortgesetzt: {{count}}",
-        "changeInSettings": "Einstellungen",
-        "details": "Details",
-        "didntResumeOn_one": "{{count}} Agent wurde auf {{machine}} nicht fortgesetzt.",
-        "didntResumeOn_other": "{{count}} Agenten wurden auf {{machine}} nicht fortgesetzt.",
-        "dismiss": "Verwerfen",
-        "failedSome_one": "Fehler: {{count}} von {{total}}",
-        "failedSome_other": "Fehler: {{count}} von {{total}}",
-        "groupNeedsYou_one": "Braucht dich · {{count}}",
-        "groupNeedsYou_other": "Brauchen dich · {{count}}",
-        "groupResuming_one": "Wird fortgesetzt · {{count}}",
-        "groupResuming_other": "Werden fortgesetzt · {{count}}",
-        "groupStopped_one": "Angehalten · {{count}}",
-        "groupStopped_other": "Angehalten · {{count}}",
-        "open": "Öffnen",
-        "promptsNotResent": "Deine Prompts werden nicht erneut gesendet.",
-        "resumedAutomatically": "Automatisch fortgesetzt.",
-        "resumedCount_one": "Fortgesetzt: {{count}}",
-        "resumedCount_other": "Fortgesetzt: {{count}}",
-        "resumedMany_one": "Fortgesetzt: {{count}} Agent",
-        "resumedMany_other": "Fortgesetzt: {{count}} Agenten",
-        "stateNeedsYou": "Braucht dich",
-        "stateResumed": "Fortgesetzt",
-        "stateResuming": "Wird fortgesetzt",
-        "stoppedOn_one": "{{count}} Agent auf {{machine}} angehalten.",
-        "stoppedOn_other": "{{count}} Agenten auf {{machine}} angehalten.",
-        "stoppedRestart_one": "{{count}} Agent beim Beenden von Orca angehalten.",
-        "stoppedRestart_other": "{{count}} Agenten beim Beenden von Orca angehalten.",
-        "stoppedUpdate_one": "{{count}} Agent beim Orca-Update angehalten.",
-        "stoppedUpdate_other": "{{count}} Agenten beim Orca-Update angehalten."
+        "failedCount_other": "Nicht fortgesetzt: {{count}}"
       },
       "RunTargetCombobox": {
         "noWslDistros": "Keine WSL-Distributionen gefunden",
@@ -24239,44 +24056,7 @@
         "groupMonitors": "Überwachungen",
         "groupWorkflows": "Arbeitsabläufe",
         "groupTasks": "Aufgaben",
-        "openAgent": "{{value0}} öffnen",
-        "countAgents_one": "{{count}} Agent",
-        "countAgents_other": "{{count}} Agenten",
-        "countMonitors_one": "{{count}} Überwachung",
-        "countMonitors_other": "{{count}} Überwachungen",
-        "countShellCommandOne": "1 Shell-Befehl",
-        "countShell_one": "{{count}} Shell",
-        "countShell_other": "{{count}} Shells",
-        "countTasks_one": "{{count}} Aufgabe",
-        "countTasks_other": "{{count}} Aufgaben",
-        "countWorkflows_one": "{{count}} Arbeitsablauf",
-        "countWorkflows_other": "{{count}} Arbeitsabläufe",
-        "headerTotal": "{{value0}} Hintergrundaufgaben",
-        "headerTotal_one": "{{count}} Hintergrundaufgabe",
-        "headerTotal_other": "{{count}} Hintergrundaufgaben",
-        "monitoring": "Hintergrundaufgaben werden überwacht",
-        "stateBlockedCount": "{{value0}} blockiert",
-        "stateBlockedCount_one": "{{value0}} blockiert",
-        "stateBlockedCount_other": "{{value0}} blockiert",
-        "stateDoneCount": "{{value0}} erledigt",
-        "stateDoneCount_one": "{{value0}} erledigt",
-        "stateDoneCount_other": "{{value0}} erledigt",
-        "stateIdleCount": "{{value0}} gestoppt",
-        "stateIdleCount_one": "{{value0}} gestoppt",
-        "stateIdleCount_other": "{{value0}} gestoppt",
-        "stateMonitoringCount": "{{value0}} mit aktiver Überwachung",
-        "stateMonitoringCount_one": "{{value0}} mit aktiver Überwachung",
-        "stateMonitoringCount_other": "{{value0}} mit aktiver Überwachung",
-        "stateUnverifiableCount": "{{value0}} mit nicht verfügbarem Status",
-        "stateUnverifiableCount_one": "{{value0}} mit nicht verfügbarem Status",
-        "stateUnverifiableCount_other": "{{value0}} mit nicht verfügbarem Status",
-        "stateWaitingCount": "{{value0}} wartend",
-        "stateWaitingCount_one": "{{value0}} wartend",
-        "stateWaitingCount_other": "{{value0}} wartend",
-        "stateWorkingCount": "{{value0}} in Bearbeitung",
-        "stateWorkingCount_one": "{{value0}} in Bearbeitung",
-        "stateWorkingCount_other": "{{value0}} in Bearbeitung",
-        "stopAll": "Hintergrundaufgaben stoppen"
+        "openAgent": "{{value0}} öffnen"
       },
       "jumpToLatest": "Zur neuesten Nachricht springen",
       "newRowsAnnouncement": "Während der Abwesenheit sind neue Nachrichten eingegangen",
@@ -24368,10 +24148,7 @@
         "backToDraft": "Zurück zum Entwurf",
         "less": "Weniger",
         "full": "Vollständig",
-        "question": "Frage",
-        "answered": "Beantwortet",
-        "nextQuestion": "Nächste Frage",
-        "previous": "Vorherige Frage"
+        "question": "Frage"
       },
       "ask": {
         "awaiting": "Warten auf Benutzereingabe:",
@@ -24517,8 +24294,7 @@
         "earlierSteps": "Frühere Schritte werden nicht angezeigt",
         "stepsUnread": "Die Schritte konnten nicht gelesen werden",
         "readOnly": "Schreibgeschützt",
-        "readOnlyReason": "Unteragenten können keine Nachrichten empfangen",
-        "needsYou": "Braucht dich"
+        "readOnlyReason": "Unteragenten können keine Nachrichten empfangen"
       },
       "rewind": {
         "unsupported": "Dieser Chat kann nicht zu einer früheren Nachricht zurückgesetzt werden.",
@@ -28413,8 +28189,7 @@
       },
       "consentTranscriptIndex": "Die Suche berücksichtigt Sitzungsdetails und Nachrichtenvorschauen. Um vollständige Unterhaltungen zu durchsuchen, die Volltextsuche aktivieren (indexiert lokale Transkripte, ohne Schwärzung). Gekoppelte Geräte können sie ebenfalls durchsuchen.",
       "noMatchesToShow": "Keine passenden Sitzungen zum Anzeigen.",
-      "titleMatchesOnly": "Keine Volltexttreffer. Angezeigt werden Sitzungen, deren Titel oder Details passen.",
-      "indexedHistory": "Indexierter Verlauf"
+      "titleMatchesOnly": "Keine Volltexttreffer. Angezeigt werden Sitzungen, deren Titel oder Details passen."
     }
   },
   "sessionHistory": {
@@ -29226,8 +29001,7 @@
       "usageOnly": "Nur Nutzung",
       "openBrowser": "Browser öffnen",
       "approveAccess": "Orca fügt das Konto hinzu, sobald du den Zugriff erlaubst.",
-      "googleCode": "Code von Google eingeben",
-      "reapply": "Konto erneut anwenden"
+      "googleCode": "Code von Google eingeben"
     },
     "mistralVibe": {
       "title": "Mistral Vibe",
@@ -30250,8 +30024,7 @@
       "autoMovedNoticeSkipped_other": "{{count}} Projekte blieben auf diesem Computer, weil ihr Ordner bereits ein Projekt auf dem WSL-Host ist. Entferne die Kopie, die du nicht brauchst. Um stattdessen die Kopie auf diesem Computer zu behalten, entferne zuerst das Projekt auf dem {{distro}}-Host und verwende dann „Projekte verschieben“ für diesen Host in den Einstellungen.",
       "autoMovedNoticeSkippedNamed_one": "{{count}} Projekt blieb auf diesem Computer, weil sein Ordner bereits ein Projekt auf dem WSL-Host ist: {{names}}. Entferne die Kopie, die du nicht brauchst. Um stattdessen die Kopie auf diesem Computer zu behalten, entferne zuerst das Projekt auf dem {{distro}}-Host und verwende dann „Projekte verschieben“ für diesen Host in den Einstellungen.",
       "autoMovedNoticeSkippedNamed_other": "{{count}} Projekte blieben auf diesem Computer, weil ihr Ordner bereits ein Projekt auf dem WSL-Host ist: {{names}}. Entferne die Kopie, die du nicht brauchst. Um stattdessen die Kopie auf diesem Computer zu behalten, entferne zuerst das Projekt auf dem {{distro}}-Host und verwende dann „Projekte verschieben“ für diesen Host in den Einstellungen.",
-      "autoMovedNoticeSkippedNamesMore": "{{names}} und {{others}} weitere",
-      "distroReplaced": "{{distro}} wurde ersetzt oder wiederhergestellt, nachdem deine Projekte dorthin verschoben wurden. Verschiebe sie auf seinen Host oder entferne den Host aus Orca. In der Distribution wird nichts gelöscht."
+      "autoMovedNoticeSkippedNamesMore": "{{names}} und {{others}} weitere"
     },
     "bridgePrompt": {
       "label": "Projekte auf den Host {{distro}} verschieben",
@@ -30910,8 +30683,7 @@
       "dontAskAgain": "Nicht mehr fragen",
       "movedWorkspace": "Agenten im Arbeitsbereich von {{name}} in {{from}} starten dann mit der Einrichtung von {{to}}; seine Terminals starten weiter in {{from}}.",
       "movedWorkspaceFix": "Wenn du das nicht möchtest, stelle das Projekt vorher in den Einstellungen auf Windows oder auf seine eigene Distribution um.",
-      "existingKeep": "Bestehende Projekte behalten die Laufzeitumgebung, die sie derzeit verwenden.",
-      "unaffected": "Bestehende Projekte behalten ihre jetzige Laufzeit. Projekte in WSL (\\\\wsl.localhost) sind nicht betroffen."
+      "existingKeep": "Bestehende Projekte behalten die Laufzeitumgebung, die sie derzeit verwenden."
     },
     "project": {
       "title": "{{name}} unter Windows ausführen",
@@ -31684,9 +31456,7 @@
       "missing": "Das gespeicherte Gerät befindet sich nicht mehr auf diesem Computer. Wähle ein anderes Gerät.",
       "unavailable": "Die Laufzeit des gespeicherten Geräts ist nicht verfügbar. Wähle ein anderes Gerät oder installiere dessen Laufzeit.",
       "askPrompt": "Wähle ein Gerät zum Öffnen.",
-      "missingOnServer": "Das gespeicherte Gerät ist auf {{host}} nicht mehr vorhanden. Wähle ein anderes Gerät aus.",
-      "firstUse": "Wähle dein erstes Gerät. Orca merkt sich erfolgreiche Auswahlen auf diesem Computer.",
-      "firstUseOnServer": "Wähle dein erstes Gerät aus. Orca merkt sich erfolgreiche Auswahlen auf {{host}}."
+      "missingOnServer": "Das gespeicherte Gerät ist auf {{host}} nicht mehr vorhanden. Wähle ein anderes Gerät aus."
     },
     "menu": {
       "chooseDevice": "Emulator-Gerät auswählen…"
@@ -34418,8 +34188,7 @@
       "renameThreadNeedsHostUpdate": "Aktualisiere Orca auf {{host}}, um Threads umzubenennen.",
       "claimWindowFailed": "Diese Gruppe konnte diesem Fenster nicht hinzugefügt werden.",
       "attachmentsHostUnreachable": "{{host}} ist nicht erreichbar. Prüfe, ob der Host online und verbunden ist, und versuche es erneut.",
-      "needsTwoBots": "Eine Gruppe braucht mindestens zwei Bots.",
-      "peerFollowedUp": "{{bot}} hat nachgehakt"
+      "needsTwoBots": "Eine Gruppe braucht mindestens zwei Bots."
     },
     "googleSetup": {
       "receipt": {
@@ -36022,9 +35791,7 @@
       "last": "Letzte Entscheidung in diesem Ordner",
       "unavailable": "Keine ausstehenden Entscheidungen verfügbar.",
       "activity": "Aktivität anzeigen",
-      "loadFailed": "Ausstehende Entscheidungen konnten nicht geladen werden.",
-      "destination": "Verschieben nach",
-      "find": "Bots und Gruppenchats suchen"
+      "loadFailed": "Ausstehende Entscheidungen konnten nicht geladen werden."
     },
     "offlineSkills": {
       "inWsl": "Skills wurden nicht aus Offline-WSL-Projekten geladen: {{projects}}. Kopiere zum Verwenden ihre Skill-Ordner in die eigenen Skills von {{bot}} in dessen Einstellungen.",
@@ -36660,8 +36427,7 @@
     "updateAllCount": "Alle aktualisieren ({{count}})",
     "updateAllCount_one": "Alle aktualisieren ({{count}})",
     "updateAllCount_other": "Alle aktualisieren ({{count}})",
-    "updateAvailable": "Aktualisierung verfügbar",
-    "updateFailedFallback": "Aktualisierung fehlgeschlagen."
+    "updateAvailable": "Aktualisierung verfügbar"
   },
   "backgroundWorkerPaused": {
     "title": "Einige Hintergrundarbeiten wurden nach wiederholten Abstürzen pausiert",

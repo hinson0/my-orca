@@ -115,12 +115,11 @@ export async function openCodexSharedServer(
   const resolveRun = () =>
     start && host.relaying() ? host.kept.barrier(sessionId, passive) : placedRun()
   let { server: kept, run } = await lookup(await resolveRun())
-  if (!kept && !host.liveServer(spec) && options.freshStart) {
+  if (!kept && options.freshStart && !host.liveServer(spec)) {
     const refusal = await options.freshStart(launch, spec.launch).catch((error: unknown) => {
       throw tagCodexSharedServerJoinError(error, 'fresh_start')
     })
-    const placed = placedRun()
-    if (!sameCodexRun(placed, run)) {
+    if (!sameCodexRun(placedRun(), run)) {
       // A run placed meanwhile takes its own gate; the observation predates it.
       ;({ server: kept, run } = await lookup(await resolveRun()))
     } else if (!host.liveServer(spec)) {
@@ -148,6 +147,8 @@ export async function openCodexSharedServer(
     kept && run ? run.workload : null,
     keepable || kept !== null
   )
+  server.everLeased = true
+  server.warmHolds.clear()
   server.leases.add(lease)
   try {
     await host.ready(server)

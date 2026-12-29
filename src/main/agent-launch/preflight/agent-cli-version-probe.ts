@@ -1,8 +1,6 @@
 import { access, constants } from 'node:fs/promises'
-import { join, win32 } from 'node:path'
 import {
   assertStructuredAgentResolutionCurrent,
-  bareCommandAbsentFromSpawnPath,
   type StructuredAgentResolutionOperation
 } from '../../native-chat/agent-launch/structured-agent-command-resolution'
 import {
@@ -18,45 +16,17 @@ import { isPermissionError } from '../../filesystem/permission-errors'
 import type { ProcessSpec } from '@orca/process-host/process-spec'
 import { windowsDiscovery } from '../../worker-thread-child-process/windows-discovery'
 import {
-  boundWindowsPathEnv,
-  firstWindowsPathKey,
   isWindowsNoMemoryExitCode,
   windowsPathLength
 } from '../../../shared/shell/launch/windows-path-budget'
-import { isRunnableCommandAsync } from '../../../shared/shell/command-resolution/cli-fs-reads'
-import { withCliRuntimeOnPathAsync } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
-import { stripWindowsPathQuotes } from '../../../shared/shell/command-resolution/node-cli-command-resolution'
-import { readWindowsDiscoveryPath } from '../../pty/environment/windows-app-path'
+import {
+  invalidateAgentCliVersionCache,
+  readCachedVersionWithProbe,
+  resolveVersionProbeSpawn,
+  type ReadyVersionProbeSpawn
+} from './agent-cli-version-cache'
 
-const EXPLICIT_WINDOWS_EXEC_EXT = /\.(com|exe|cmd|bat)$/i
-
-async function resolveBareWindowsDiscoveryProgram(
-  program: string,
-  pathEnv: string | undefined,
-  signal?: AbortSignal
-): Promise<string | null> {
-  // Match Process Host (windows-path-executable.ts): absolute PATH entries only,
-  // native .com/.exe for extensionless bare names, and literal names for explicit extensions.
-  const names = EXPLICIT_WINDOWS_EXEC_EXT.test(program)
-    ? [program]
-    : [`${program}.com`, `${program}.exe`]
-  if (!pathEnv) {
-    return null
-  }
-  for (const rawEntry of pathEnv.split(';')) {
-    const dir = stripWindowsPathQuotes(rawEntry.trim()).trim()
-    if (!dir || !win32.isAbsolute(dir)) {
-      continue
-    }
-    for (const name of names) {
-      const candidate = join(dir, name)
-      if (await isRunnableCommandAsync('win32', candidate, { signal })) {
-        return candidate
-      }
-    }
-  }
-  return null
-}
+export { invalidateAgentCliVersionCache }
 
 function warnRefused(program: string, why: string, output = ''): void {
   const said = output.trim().replace(/\s+/g, ' ').slice(0, 200)
@@ -76,16 +46,44 @@ export type AgentCliVersionInput = Pick<ProcessSpec, 'program' | 'cwd' | 'env'> 
 }
 
 /** `refused`: the program ran and exited non-zero; not a timeout, an output cap, or a shell that could not run it. */
+export type AgentCliVersionProbeOutcome = {
+  version: string | null
+  started?: false
+  cwdAccessDenied?: true
+  refused?: true
+}
+
 export type AgentCliVersionReader = (
   input: AgentCliVersionInput
-) => Promise<{ version: string | null; started?: false; cwdAccessDenied?: true; refused?: true }>
+) => Promise<AgentCliVersionProbeOutcome>
+
+export function readCachedAgentCliVersion(
+  input: AgentCliVersionInput,
+  parseVersion: typeof parseCliVersion = parseCliVersion,
+  shouldCache?: (version: string) => boolean
+): Promise<AgentCliVersionProbeOutcome> {
+  return readCachedVersionWithProbe(
+    input,
+    parseVersion,
+    readAgentCliVersion,
+    (program, error) =>
+      warnRefused(program, `cannot enter its working directory (${String(error)})`),
+    shouldCache
+  )
+}
 
 export async function checkAgentCliVersion(
   input: AgentCliVersionInput,
   minimumVersions: AgentCliMinimumVersionPolicy,
-  read: AgentCliVersionReader = readAgentCliVersion
+  read?: AgentCliVersionReader
 ): Promise<AgentCliVersionCheck> {
-  const { version, started, cwdAccessDenied } = await read(input)
+  const isSupported = (version: string): boolean => {
+    const minimum = agentCliMinimumVersion(version, minimumVersions)
+    return minimum === null || compareAppVersions(version, minimum) >= 0
+  }
+  const { version, started, cwdAccessDenied } = await (read
+    ? read(input)
+    : readCachedAgentCliVersion(input, parseCliVersion, isSupported))
   if (version === null) {
     if (cwdAccessDenied) {
       return { status: 'cwdAccessDenied', version: null }
@@ -115,53 +113,16 @@ async function cwdDenied(cwd: string | undefined, spawnError: unknown): Promise<
 
 export async function readAgentCliVersion(
   input: AgentCliVersionInput,
-  parseVersion: typeof parseCliVersion = parseCliVersion
-): ReturnType<AgentCliVersionReader> {
+  parseVersion: typeof parseCliVersion = parseCliVersion,
+  preResolved?: ReadyVersionProbeSpawn
+): Promise<AgentCliVersionProbeOutcome> {
   const { prefixArgs = [], operation, timeoutMs = 5_000, ...launch } = input
   assertStructuredAgentResolutionCurrent(operation)
-  const windows = process.platform === 'win32'
-  const sourceEnv = launch.env ?? process.env
-  let spawnEnv = windows ? { ...sourceEnv } : sourceEnv
-  const rawPathKey = windows ? firstWindowsPathKey(sourceEnv) : undefined
-  const discoveryPath = windows
-    ? (readWindowsDiscoveryPath(sourceEnv, 'win32', rawPathKey) ??
-      (rawPathKey ? sourceEnv[rawPathKey] : undefined))
-    : undefined
-  boundWindowsPathEnv(spawnEnv)
-  const pathKey = windows ? firstWindowsPathKey(spawnEnv) : undefined
-  const spawnPath = pathKey ? spawnEnv[pathKey] : (spawnEnv.PATH ?? spawnEnv.Path)
-  let program = launch.program
-  if (windows && discoveryPath !== spawnPath && !/[\\/]/.test(program)) {
-    // Budgeted child PATH may drop tail directories; resolve bare commands against the full OS PATH.
-    const found = await resolveBareWindowsDiscoveryProgram(
-      program,
-      discoveryPath,
-      operation?.signal
-    )
-    assertStructuredAgentResolutionCurrent(operation)
-    if (!found || !win32.isAbsolute(found)) {
-      return { version: null, started: false }
-    }
-    program = found
-    spawnEnv = await withCliRuntimeOnPathAsync(found, spawnEnv, {
-      platform: 'win32',
-      signal: operation?.signal
-    })
-    assertStructuredAgentResolutionCurrent(operation)
-    boundWindowsPathEnv(spawnEnv)
-  } else {
-    // A bare name the spawn's PATH lacks is an agent this host does not have, not a failed start.
-    const absent = await bareCommandAbsentFromSpawnPath(
-      program,
-      spawnPath,
-      launch.cwd ?? process.cwd(),
-      operation?.signal
-    )
-    assertStructuredAgentResolutionCurrent(operation)
-    if (absent) {
-      return { version: null, started: false }
-    }
+  const resolved = preResolved ?? (await resolveVersionProbeSpawn(launch, operation))
+  if (resolved.kind === 'absent') {
+    return { version: null, started: false }
   }
+  const { windows, spawnEnv, spawnProgram } = resolved
   const effectivePathLength = windows ? windowsPathLength(spawnEnv) : null
   const warn = (why: string, output = ''): void =>
     warnRefused(
@@ -173,7 +134,7 @@ export async function readAgentCliVersion(
   try {
     result = await (windowsDiscovery?.runVersion ?? runProcess)({
       ...launch,
-      program,
+      program: spawnProgram,
       ...(windows ? { env: spawnEnv } : {}),
       args: [...prefixArgs, '--version'],
       terminationBarrier: true,

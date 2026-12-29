@@ -14,6 +14,8 @@ import {
   acknowledgeSessionRouteRelease,
   acquireSessionRoute,
   releaseSessionRoute,
+  routeCopyConversation,
+  routeGenerateText,
   routeInterruptTurn,
   routeSupportsTurnInterrupt,
   stopSessionRoute,
@@ -116,17 +118,21 @@ export class StructuredAgentSessionAdapterRouter implements Adapter {
       input.record.sessionId,
       input.record.provider
     )?.adapter.nameProviderConversation?.(input)
-
+  prewarmAtRestSession: NonNullable<Adapter['prewarmAtRestSession']> = (record) =>
+    this.allAdaptersClosed
+      ? undefined
+      : this.capabilityOwner(record.sessionId, record.provider)?.adapter.prewarmAtRestSession?.(
+          record
+        )
+  // Broadcast: at-rest prewarms have no route yet, and acquiring sessions are not live.
+  releaseAtRestPrewarm = (sessionId: string): void =>
+    this.adapters().forEach((adapter) => adapter.releaseAtRestPrewarm?.(sessionId))
   stopProviderNaming = (): void =>
     this.adapters().forEach((adapter) => adapter.stopProviderNaming?.())
-
-  // Every adapter, so a session still starting hears it; only one that holds the session acts.
-  promptSuggestionInterestChanged = (sessionId: string, wanted: boolean): void => {
-    for (const adapter of this.adapters()) {
+  promptSuggestionInterestChanged = (sessionId: string, wanted: boolean): void =>
+    this.adapters().forEach((adapter) =>
       adapter.promptSuggestionInterestChanged?.(sessionId, wanted)
-    }
-  }
-
+    )
   renameProviderSession: NonNullable<Adapter['renameProviderSession']> = (input) =>
     this.capabilityOwner(
       input.record.sessionId,
@@ -255,22 +261,10 @@ export class StructuredAgentSessionAdapterRouter implements Adapter {
     }
     return reader(input)
   }
-
-  generateText: NonNullable<Adapter['generateText']> = (input) => {
-    const { adapter } = this.requireAgent(input)
-    if (!adapter.generateText) {
-      return Promise.reject(new Error(`${input.agent} cannot run an independent text task`))
-    }
-    return adapter.generateText(input)
-  }
-
-  copyConversation: NonNullable<Adapter['copyConversation']> = (input) => {
-    const { adapter } = this.requireAgent(input.identity)
-    if (!adapter.copyConversation) {
-      return Promise.reject(new Error(`${input.identity.agent} cannot copy a conversation`))
-    }
-    return adapter.copyConversation(input)
-  }
+  generateText: NonNullable<Adapter['generateText']> = (input) =>
+    routeGenerateText(this.requireAgent(input), input)
+  copyConversation: NonNullable<Adapter['copyConversation']> = (input) =>
+    routeCopyConversation(this.requireAgent(input.identity), input)
 
   prepareChatDelete: NonNullable<Adapter['prepareChatDelete']> = async (id, roots) =>
     this.liveOwnerOrNull(id)?.prepareChatDelete?.(id, roots)

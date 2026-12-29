@@ -31,6 +31,7 @@ import { notifyHostPermissionRefused } from '@/lib/agent-session/launch/structur
 import { readAgentInventoryForTarget } from '@/lib/agent-session/launch/inventory/agent-detection-target-inventory'
 import type { WebRuntimeTerminalCreateOutcome } from '@/runtime/hosted-terminals/creation/terminal-create-contracts'
 import { structuredLaunchTerminalFromOutcome } from './structured-launch-terminal-outcome'
+import { VerifiedHostLaunchAdmission } from './structured-agent-session-verified-admission'
 
 export type AgentTerminalLaunchCompletion = {
   outcome: WebRuntimeTerminalCreateOutcome
@@ -147,7 +148,10 @@ export function beginHostAdmittedStructuredLaunch(args: {
   target: RuntimeClientTarget
   /** Commits the admitted chat: the local launch path, told which host admitted it and the saved
    *  selection that host said create will seed. */
-  openAdmitted: (seedOptions?: Readonly<Record<string, string>>) => AdmittedLaunch | null
+  openAdmitted: (
+    seedOptions?: Readonly<Record<string, string>>,
+    verifiedAdmission?: VerifiedHostLaunchAdmission
+  ) => AdmittedLaunch | null
   /** Told which host declined, since where its terminal opens can depend on it. */
   onHostDeclined: (
     target: RuntimeClientTarget
@@ -188,14 +192,20 @@ export function beginHostAdmittedStructuredLaunch(args: {
   const releaseHold = holdEmptyWorkspaceDefaultSurfaceForLaunch(args.worktreeId)
   const settlement = (async (): Promise<StructuredAgentLaunchSettlement> => {
     try {
-      const asked = await admitStructuredLaunchOnHost(
+      const worktreeSelector = toRuntimeWorktreeSelector(args.worktreeId)
+      const askPromise = admitStructuredLaunchOnHost(
         args.target,
-        toRuntimeWorktreeSelector(args.worktreeId),
+        worktreeSelector,
         plan.agent,
         plan.resumeFrom && !args.resumeWritersChecked
           ? { providerSessionId: plan.resumeFrom.providerSessionId }
           : undefined
       )
+      const permissionPromise = paired
+        ? readStructuredChatHostPermissionVerdict(args.target, plan.agent)
+        : Promise.resolve({ kind: 'allowed' as const })
+      void permissionPromise.catch(() => {})
+      const asked = await askPromise
       if (isCancelled()) {
         resolveDelivery(NOT_DELIVERED)
         return { kind: 'cancelled', sessionId: null }
@@ -252,9 +262,7 @@ export function beginHostAdmittedStructuredLaunch(args: {
         return opened ? { kind: 'terminal' } : { kind: 'cancelled', sessionId: null }
       }
       // A host that would run the chat with more access than asked for gets nothing to start.
-      const permission = paired
-        ? await readStructuredChatHostPermissionVerdict(args.target, plan.agent)
-        : { kind: 'allowed' as const }
+      const permission = await permissionPromise
       if (isCancelled()) {
         resolveDelivery(NOT_DELIVERED)
         return { kind: 'cancelled', sessionId: null }
@@ -272,9 +280,11 @@ export function beginHostAdmittedStructuredLaunch(args: {
           notified: true
         }
       }
-      admitted = args.openAdmitted(
-        admission.kind === 'admitted' ? admission.seedOptions : undefined
-      )
+      const verifiedAdmission =
+        admission.kind === 'admitted'
+          ? VerifiedHostLaunchAdmission.issue({ admission, permission })
+          : undefined
+      admitted = args.openAdmitted(verifiedAdmission?.seedOptions, verifiedAdmission)
       if (!admitted) {
         resolveDelivery(NOT_DELIVERED)
         return { kind: 'cancelled', sessionId: null }

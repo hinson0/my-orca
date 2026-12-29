@@ -5,6 +5,7 @@ import type { StructuredAgentSessionLaunchIntent } from './structured-agent-sess
 export function abandonStructuredAgentSessionLaunchIntent(
   intent: StructuredAgentSessionLaunchIntent
 ): void {
+  delete intent.verifiedHostAdmission
   clearWebSessionFocusIntentIfMatches(
     structuredAgentSessionFocusOwner(intent.target),
     intent.worktreeId,

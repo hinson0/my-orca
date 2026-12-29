@@ -20,10 +20,14 @@ import {
   structuredAgentRuntimeMetadata
 } from '../../agent-session/installation/structured-agent-runtime-metadata'
 import type { StructuredChatHost } from './structured-chat-host-contract'
-import {
+import type {
   structuredAgentCreateSupportAt,
-  type StructuredAgentCreateSupportOptions
+  StructuredAgentCreateSupportOptions
 } from '../../agent-session/launch/structured-agent-create-support-at'
+import {
+  runCachedStructuredCreateSupport,
+  StructuredCreateSupportCache
+} from './structured-session-create-support-cache'
 import { resolveHostStructuredAgentLaunchEnvironment } from '../../agent-session/launch/structured-agent-launch-support'
 import {
   requireUnownedStructuredAgentSessionAdoption,
@@ -61,28 +65,32 @@ export type StructuredSessionCreatesHost = {
 
 /** What a new chat runs: whether it can start in a place, on which account, and from what conversation. */
 export class StructuredSessionCreates {
+  private readonly supportCache = new StructuredCreateSupportCache()
+
   constructor(private readonly host: StructuredSessionCreatesHost) {}
 
   /** A workspace, or a repo a workspace is about to be created in, which runs where the repo does. */
-  async support(
+  support(
     place: string | { repo: string },
     agent: StructuredAgentId,
     options?: StructuredAgentCreateSupportOptions
   ): ReturnType<typeof structuredAgentCreateSupportAt> {
-    const accountHome = () => this.host.accounts.homes.resolve(agent, 'read')
-    const at = { ...options, agent, runtime: this.host.workspaces, accountHome }
-    if (typeof place === 'string') {
-      const target = () => this.host.workspaces.resolveFileTarget(place)
-      const location = await this.host.workspaces.locations.resolve(place)
-      return structuredAgentCreateSupportAt({
-        ...at,
-        location,
-        workspacePath: async () => (await target()).worktree.path
-      })
-    }
-    const repo = await this.host.workspaces.resolveRepo(place.repo)
-    const location = this.host.workspaces.locations.ofRepo(repo)
-    return structuredAgentCreateSupportAt({ ...at, location, workspacePath: async () => repo.path })
+    return runCachedStructuredCreateSupport(this.supportCache, place, agent, options, {
+      runtime: this.host.workspaces,
+      accountHome: () => this.host.accounts.homes.resolve(agent, 'read'),
+      readSettings: () => this.host.workspaces.requireStore().getSettings(),
+      resolveWorktreeLocation: (selector) => this.host.workspaces.locations.resolve(selector),
+      resolveWorktreePath: async (selector) =>
+        (await this.host.workspaces.resolveFileTarget(selector)).worktree.path,
+      resolveRepoLocation: async (repoSelector) => {
+        const repo = await this.host.workspaces.resolveRepo(repoSelector)
+        return {
+          placeKey: `r:${repo.id}`,
+          location: this.host.workspaces.locations.ofRepo(repo),
+          path: repo.path
+        }
+      }
+    })
   }
 
   /** Share new-chat selection between create and createSupport so client pickers show what create will run. */

@@ -14,6 +14,7 @@ import type { ExecutionHostId } from '../../../../../shared/execution-host/execu
 import type { StructuredLaunchAttempt } from './structured-agent-session-launch-request'
 
 import type { StructuredAgentSessionCreateGate } from './structured-agent-session-launch-errors'
+import type { VerifiedHostLaunchAdmission } from './structured-agent-session-verified-admission'
 
 export type StructuredAgentLaunchOptions = StructuredLaunchPromptOptions & {
   /** The user action this start serves; only a re-delivery of it joins its chat. */
@@ -33,6 +34,7 @@ export type StructuredAgentLaunchOptions = StructuredLaunchPromptOptions & {
   executionHostId?: ExecutionHostId
   /** The saved selection a paired host reported it will seed; read only by the starting caller. */
   hostSeedOptions?: Readonly<Record<string, string>>
+  verifiedHostAdmission?: VerifiedHostLaunchAdmission
   /** Explicit encoded action input, captured durably before any asynchronous preparation. */
   launchOptions?: Readonly<Record<string, string>>
   /** Final admission of a source-bound action, immediately before its first create is sent. */

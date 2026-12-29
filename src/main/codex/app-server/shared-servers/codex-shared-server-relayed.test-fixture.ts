@@ -65,7 +65,7 @@ const scripted: { relays: ScriptedRelay[]; failOpen: Error | null; recordPlaceme
   recordPlacement: false
 }
 
-function scriptedRelays(): ScriptedRelay[] {
+export function scriptedRelays(): ScriptedRelay[] {
   return scripted.relays
 }
 

@@ -8,6 +8,7 @@ import { withCursorAcpWorkspaceTrust } from '../../../cursor/cursor-acp-workspac
 import { claudeNamingInvocation } from '../../../claude/conversation-naming/claude-naming-invocation'
 import { createClaudeCommandCatalogProbe } from '../../../claude/command-catalog/claude-command-catalog-probe'
 import { CodexStructuredSessionAdapter } from '../../../codex/structured/session-lifecycle/codex-structured-session-adapter'
+import { createCodexPrewarmLaunchResolver } from '../../../codex/structured/session-lifecycle/codex-at-rest-prewarm'
 import { createCodexAtRestSkillCatalog } from '../../../codex/structured/catalog/codex-at-rest-skills-probe'
 import { CODEX_STRUCTURED_AGENT } from '../../../codex/structured/launch/codex-structured-agent-definition'
 import { CLAUDE_STRUCTURED_AGENT } from '../../../claude/structured/claude-structured-agent-definition'
@@ -52,8 +53,9 @@ import type {
   StructuredAgentRuntimeRegistration
 } from './structured-agent-runtime-registration-types'
 
-function savedProviderTurns(context: StructuredAgentAdapterContext): SavedProviderTurnReads {
-  const { readers } = context.journalDatabase
+function savedProviderTurns({
+  journalDatabase: { readers }
+}: StructuredAgentAdapterContext): SavedProviderTurnReads {
   return {
     hasProviderTurn: (sessionId, nativeId, sinceFence) =>
       journalSqlReads(readers, sessionId).hasProviderTurn(nativeId, sinceFence),
@@ -62,11 +64,8 @@ function savedProviderTurns(context: StructuredAgentAdapterContext): SavedProvid
   }
 }
 
-function optionalBackgroundCompaction(backgroundCompaction?: () => boolean): {
-  backgroundCompaction?: () => boolean
-} {
-  return backgroundCompaction ? { backgroundCompaction } : {}
-}
+const optionalBackgroundCompaction = (backgroundCompaction?: () => boolean) =>
+  backgroundCompaction ? { backgroundCompaction } : {}
 
 function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredAgentRuntimeAdapter {
   const { deps, followUps, host } = context
@@ -77,6 +76,16 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
     refreshEnvironmentAfterMiss: context.environment.refreshAfterMissingProgram,
     ...(deps.resolveCodexCommand ? { resolveCommand: deps.resolveCodexCommand } : {})
   }
+  const codexPart = codexStructuredLaunchPart({
+    resolveLaunchArgs: () => deps.resolveLaunchArgs('codex'),
+    savedSession: savedProviderTurns(context),
+    ...(deps.prepareLaunchAccountHome
+      ? { prepareLaunchAccountHome: deps.prepareLaunchAccountHome }
+      : {}),
+    ...(deps.resolveCodexCommand ? { resolveCommand: deps.resolveCodexCommand } : {}),
+    ...(deps.sharedCodexServers ? { sharedServers: deps.sharedCodexServers } : {}),
+    ...optionalBackgroundCompaction(deps.nativeChatBackgroundCompaction)
+  })
   return new CodexStructuredSessionAdapter({
     providerInvocation,
     resolveAccountKind: deps.resolveCodexAccountKind,
@@ -91,19 +100,11 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
       composeStructuredLaunch(
         CODEX_STRUCTURED_AGENT,
         structuredAgentLaunchSources(context),
-        codexStructuredLaunchPart({
-          resolveLaunchArgs: () => deps.resolveLaunchArgs('codex'),
-          savedSession: savedProviderTurns(context),
-          ...(deps.prepareLaunchAccountHome
-            ? { prepareLaunchAccountHome: deps.prepareLaunchAccountHome }
-            : {}),
-          ...(deps.resolveCodexCommand ? { resolveCommand: deps.resolveCodexCommand } : {}),
-          ...(deps.sharedCodexServers ? { sharedServers: deps.sharedCodexServers } : {}),
-          ...optionalBackgroundCompaction(deps.nativeChatBackgroundCompaction)
-        })
+        codexPart
       ),
       deps.readCodexInstallation
     ),
+    resolvePrewarmLaunch: createCodexPrewarmLaunchResolver(context),
     ...(deps.openCodexConnection ? { openConnection: deps.openCodexConnection } : {}),
     ...(deps.sharedCodexServers ? { sharedServers: deps.sharedCodexServers } : {}),
     ...optionalBackgroundCompaction(deps.nativeChatBackgroundCompaction),

@@ -6,6 +6,7 @@ import {
   isLocalExecutionHost,
   parseExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
+import type { VerifiedHostLaunchAdmission } from '../structured-agent-session-verified-admission'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { STRUCTURED_AGENT_SESSION_REGISTERED_AGENTS_RUNTIME_CAPABILITY } from '../../../../../../shared/agent-session/capabilities/structured-agent-session-surface-capabilities'
 import { StructuredAgentSessionOwnerUnresolvedError } from '../structured-agent-session-launch-errors'
@@ -91,6 +92,7 @@ export type AgentSessionLaunchTarget = {
   executionHostId?: ExecutionHostId
   /** The saved selection that host said create will seed. */
   seedOptions?: Readonly<Record<string, string>>
+  verifiedHostAdmission?: VerifiedHostLaunchAdmission
 }
 
 export type AgentSessionLaunchPlan = Readonly<AgentSessionLaunchVerdict> & {
@@ -145,7 +147,10 @@ function beginStructuredPlanLaunch(
         ...structuredLaunchOptions(verdict),
         ...(target?.surfaceAddress ? { surfaceAddress: target.surfaceAddress } : {}),
         ...(executionHostId ? { executionHostId } : {}),
-        ...(target?.seedOptions ? { hostSeedOptions: target.seedOptions } : {})
+        ...(target?.seedOptions ? { hostSeedOptions: target.seedOptions } : {}),
+        ...(target?.verifiedHostAdmission
+          ? { verifiedHostAdmission: target.verifiedHostAdmission }
+          : {})
       },
       hooks
     )

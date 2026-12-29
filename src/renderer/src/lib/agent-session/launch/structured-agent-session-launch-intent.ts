@@ -22,6 +22,7 @@ import {
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import { StructuredAgentSessionOwnerUnresolvedError } from '@/lib/agent-session/launch/structured-agent-session-launch-errors'
 import type { StructuredAgentSessionCreateGate } from '@/lib/agent-session/launch/structured-agent-session-launch-errors'
+import type { VerifiedHostLaunchAdmission } from './structured-agent-session-verified-admission'
 import type { StructuredLaunchSurfaceAddress } from './structured-agent-session-launch-record'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -48,6 +49,7 @@ export type StructuredAgentSessionLaunchIntent = {
   /** The saved selection create seeds, read when the intent is built. */
   explicitLaunchOptions?: Readonly<Record<string, string>>
   seedOptions?: Readonly<Record<string, string>>
+  verifiedHostAdmission?: VerifiedHostLaunchAdmission
 }
 
 type LaunchSeed = Readonly<Record<string, string>> | undefined
@@ -159,7 +161,12 @@ export function retryStructuredAgentSessionLaunchIntent(
   fresh = false
 ): StructuredAgentSessionLaunchIntent {
   if (retainOpening) {
-    const { beforeCreate: _beforeCreate, createAfter: _createAfter, ...retained } = intent
+    const {
+      beforeCreate: _beforeCreate,
+      createAfter: _createAfter,
+      verifiedHostAdmission: _verifiedHostAdmission,
+      ...retained
+    } = intent
     return {
       ...retained,
       params: {

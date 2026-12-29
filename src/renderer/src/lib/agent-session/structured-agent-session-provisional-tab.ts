@@ -166,7 +166,7 @@ export function beginStructuredAgentSessionProvisionalLaunch(
       worktreeId,
       executionHostId: owner.executionHostId,
       target: owner.target,
-      openAdmitted: (seedOptions) =>
+      openAdmitted: (seedOptions, verifiedHostAdmission) =>
         args.canOpenAdmitted?.() === false
           ? open(null)
           : open(
@@ -176,7 +176,8 @@ export function beginStructuredAgentSessionProvisionalLaunch(
                   ...args.target,
                   worktreeId,
                   executionHostId: owner.executionHostId,
-                  ...(seedOptions ? { seedOptions } : {})
+                  ...(seedOptions ? { seedOptions } : {}),
+                  ...(verifiedHostAdmission ? { verifiedHostAdmission } : {})
                 },
                 beforeOpen: undefined
               })
