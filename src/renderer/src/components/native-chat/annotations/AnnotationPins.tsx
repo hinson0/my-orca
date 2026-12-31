@@ -20,32 +20,6 @@ const highlights = createDomTextSearchHighlights({
   active: 'native-chat-annotation-active'
 })
 
-function placePin(origin: DOMRect, line: DOMRect, pin: HTMLElement, taken: DOMRect[]): DOMRect {
-  const { offsetWidth: width, offsetHeight: height } = pin
-  const start = Math.max(0, Math.min(origin.width - width, line.right - origin.left - height / 2))
-  const slot = new DOMRect(start, line.top - origin.top - height * 0.75, width, height)
-  // Repeated selections can share the same end point. Wrap a full line within the row.
-  for (;;) {
-    const collision = taken.find(
-      (box) =>
-        box.top < slot.bottom &&
-        box.bottom > slot.top &&
-        box.left < slot.right &&
-        box.right > slot.left
-    )
-    if (!collision) {
-      break
-    }
-    slot.x = collision.right + 2
-    if (slot.right > origin.width) {
-      slot.x = 0
-      slot.y += height + 2
-    }
-  }
-  taken.push(slot)
-  return slot
-}
-
 export function AnnotationPins({ messageId }: { messageId: string }): React.JSX.Element | null {
   const editor = useAnnotationEditor()
   const t = useTranslate()
@@ -60,22 +34,45 @@ export function AnnotationPins({ messageId }: { messageId: string }): React.JSX.
     }
     const instance = {}
     const resolved = new Map<HTMLElement, Range>()
+    let layoutFrame = 0
     const layout = (): void => {
-      const bounds = row.getBoundingClientRect()
-      const visible: { pin: HTMLElement; line: DOMRect }[] = []
+      const visible: { pin: HTMLElement; center: number }[] = []
       // Unhide before measuring so pins waking from display:none have real dimensions.
       for (const [pin, range] of resolved) {
-        const line = range.getClientRects()[0]
+        const line = Array.from(range.getClientRects()).find(
+          (rect) => rect.width > 0 || rect.height > 0
+        )
         pin.hidden = !line
         if (line) {
-          visible.push({ pin, line })
+          visible.push({ pin, center: line.top + line.height / 2 })
         }
       }
-      const positions: DOMRect[] = []
-      for (const { pin, line } of visible) {
-        const slot = placePin(bounds, line, pin, positions)
-        pin.style.left = `${slot.x}px`
-        pin.style.top = `${slot.y}px`
+      // Keep pins in flow so even a stack on the last line reserves space before the next row.
+      visible.sort((a, b) => a.center - b.center)
+      const heights = visible.map(({ pin }) => pin.getBoundingClientRect().height)
+      const rawGap = Number.parseFloat(getComputedStyle(container).rowGap)
+      const gap = Number.isFinite(rawGap) ? rawGap : 0
+      let next = container.getBoundingClientRect().top
+      visible.forEach(({ pin, center }, index) => {
+        const height = heights[index]
+        const offset = Math.max(0, center - height / 2 - next)
+        const order = String(index)
+        const marginTop = `${offset}px`
+        if (pin.style.order !== order) {
+          pin.style.order = order
+        }
+        if (pin.style.marginTop !== marginTop) {
+          pin.style.marginTop = marginTop
+        }
+        next += offset + height + gap
+      })
+    }
+    const scheduleLayout = (): void => {
+      if (layoutFrame === 0) {
+        layoutFrame = requestAnimationFrame(() => {
+          layoutFrame = 0
+          layout()
+        })
       }
     }
     const rebuild = (): void => {
@@ -109,14 +106,16 @@ export function AnnotationPins({ messageId }: { messageId: string }): React.JSX.
       attributes: true,
       attributeFilter: ['hidden', 'open', 'aria-hidden', 'class', 'style']
     })
-    const resize = new ResizeObserver(layout)
-    resize.observe(row)
+    const resize = new ResizeObserver(scheduleLayout)
     resize.observe(body)
-    body.addEventListener('scroll', layout, true)
+    body.addEventListener('scroll', scheduleLayout, true)
     return () => {
+      if (layoutFrame !== 0) {
+        cancelAnimationFrame(layoutFrame)
+      }
       changes.disconnect()
       resize.disconnect()
-      body.removeEventListener('scroll', layout, true)
+      body.removeEventListener('scroll', scheduleLayout, true)
       highlights.clear(instance)
     }
   }, [annotations, messageId])
@@ -126,9 +125,10 @@ export function AnnotationPins({ messageId }: { messageId: string }): React.JSX.
   return (
     <div
       ref={pins}
+      data-annotation-pins=""
       data-annotation-ignore=""
       data-native-chat-find-skip=""
-      className="pointer-events-none absolute inset-0 select-none"
+      className="flex flex-col items-end gap-0.5 self-start pl-2 select-none"
     >
       {annotations.map((item, index) => {
         if (pinAnchor(item).messageId !== messageId) {
@@ -140,7 +140,6 @@ export function AnnotationPins({ messageId }: { messageId: string }): React.JSX.
             type="button"
             variant="media-note"
             size="annotation-pin"
-            className="pointer-events-auto absolute z-10"
             aria-label={t('components.native-chat.annotation.edit', 'Edit annotation {{number}}', {
               number: index + 1
             })}

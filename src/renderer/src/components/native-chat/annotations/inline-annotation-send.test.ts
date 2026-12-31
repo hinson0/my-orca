@@ -9,6 +9,11 @@ import {
   updateNativeChatComposerDraft
 } from '@/store/native-chat/drafts/native-chat-composer-draft-store'
 import { useNativeChatDraft } from '../drafts/use-native-chat-draft'
+import { useNativeChatSideChatCommand } from '../composer/pickers/use-native-chat-side-chat-command'
+import { useNativeChatSideChat } from '../messages/actions/use-native-chat-side-chat'
+import type { NativeChatForkRowAction } from '../messages/actions/use-native-chat-fork'
+import type { NativeChatForkOutcome } from '../messages/actions/native-chat-fork-launch'
+import { structuredAgentSessionDraftScopeKey } from '@/store/native-chat/drafts/native-chat-draft-scope'
 import { useNativeChatStructuredComposerSend } from '../composer/submit/use-native-chat-structured-composer-send'
 import type { NativeChatStructuredComposerTransport } from '../composer/submit/native-chat-structured-composer-transport'
 import type { NativeChatSendHandle } from '../session/terminal/send/native-chat-runtime-send'
@@ -19,6 +24,7 @@ import { captureNativeChatComposerSubmission } from '@/store/native-chat/drafts/
 import {
   addInlineAnnotation,
   editInlineAnnotation,
+  removeInlineAnnotation,
   takeSubmittedAnnotations
 } from './use-inline-annotations'
 
@@ -27,6 +33,170 @@ afterEach(() => {
   clearNativeChatComposerDraftsForTests()
   localStorage.clear()
 })
+
+async function sideQuestion(
+  text: string,
+  comments: string[],
+  state: 'ready' | 'refused' | 'switching' = 'ready'
+) {
+  await hydrateNativeChatComposerDrafts()
+  const sessionId = 'side-question'
+  const scope = structuredAgentSessionDraftScopeKey(sessionId)
+  updateNativeChatComposerDraft(
+    scope,
+    {
+      text,
+      document: {
+        type: 'doc',
+        content: [{ type: 'paragraph', content: [{ type: 'text', text }] }]
+      }
+    },
+    'immediate'
+  )
+  const anchor = { messageId: 'reply', startOffset: 0, endOffset: 3, quote: 'A\nB' }
+  for (const comment of comments) {
+    addInlineAnnotation(scope, anchor, comment)
+  }
+  const submitted = readNativeChatComposerDraft(scope)
+  const questions: (string | undefined)[] = []
+  const errors: (string | null)[] = []
+  const delivery = Promise.withResolvers<NativeChatForkOutcome>()
+  const rowAction: NativeChatForkRowAction = {
+    support: { kind: 'known', fork: 'checkpoint' },
+    pendingItemId: null,
+    request: (_, side) => {
+      questions.push(side?.question)
+      return delivery.promise
+    }
+  }
+  const { result } = renderHook(() => {
+    const sideChat = useNativeChatSideChat({
+      ...rowAction,
+      rowAction,
+      contextFloorSequence: 0,
+      forkableItemIds: new Set(['reply'])
+    })
+    const command = useNativeChatSideChatCommand({
+      structuredTransport: {
+        sessionId,
+        sideChat,
+        harnessSwitch:
+          state === 'switching'
+            ? {
+                activeAgent: 'codex',
+                selectedAgent: 'claude',
+                pendingSwitch: null,
+                switching: false,
+                pickedTargetSelection: { agent: 'claude' },
+                switchTo: async () => false
+              }
+            : undefined,
+        capturePresentation: () => () => true,
+        optionSnapshot: [],
+        onError: (error) => errors.push(error)
+      },
+      picker: {
+        isPickedSkill: () => false,
+        completeItem: () => {},
+        autocomplete: { mode: 'slash' }
+      },
+      editor: { setCaret: () => {} }
+    })
+    return { sideChat, command }
+  })
+  if (state !== 'refused') {
+    act(() => result.current.sideChat!.reportForkPoint({ kind: 'ready', throughItemId: 'reply' }))
+  }
+  await act(async () => {
+    expect(result.current.command.consume(text)).toBe(true)
+  })
+  return {
+    questions,
+    errors,
+    scope,
+    submitted,
+    anchor,
+    finish: (question: NativeChatForkOutcome['question'] | 'rejected') =>
+      act(async () => {
+        if (question === 'rejected') {
+          delivery.reject(new Error('fork unavailable'))
+        } else {
+          delivery.resolve({ chat: { sessionId: 'fork', executionHostId: 'local' }, question })
+        }
+      })
+  }
+}
+
+it('sends an annotation-only /btw as the first side question and clears the accepted draft', async () => {
+  const { questions, scope, finish } = await sideQuestion('/btw', ['explain'])
+  expect(questions).toEqual(['1.\n> A\n> B\nexplain'])
+  expect(readNativeChatComposerDraft(scope)).toMatchObject({
+    text: '/btw',
+    annotations: [{ comment: 'explain' }]
+  })
+  await finish('sent')
+  expect(readNativeChatComposerDraft(scope).text).toBe('')
+  expect(readNativeChatComposerDraft(scope).annotations).toBeUndefined()
+})
+
+it('sends /side in order and removes only unchanged annotations when the fork accepts', async () => {
+  const { questions, scope, submitted, anchor, finish } = await sideQuestion(
+    '> context\n\n/side why?',
+    ['one', 'two', 'three']
+  )
+  expect(questions).toEqual([
+    '1.\n> A\n> B\none\n\n2.\n> A\n> B\ntwo\n\n3.\n> A\n> B\nthree\n\n> context\n\nwhy?'
+  ])
+  const [, edited, deleted] = submitted.annotations!
+  editInlineAnnotation(scope, edited.id, 'changed')
+  removeInlineAnnotation(scope, deleted.id)
+  addInlineAnnotation(scope, anchor, 'one')
+  const added = readNativeChatComposerDraft(scope).annotations!.at(-1)
+  await finish('sent')
+  const current = readNativeChatComposerDraft(scope)
+  expect(current.text).toBe('')
+  expect(current.document).toBeUndefined()
+  expect(current.annotations).toEqual([{ ...edited, comment: 'changed' }, added])
+})
+
+it('removes unchanged sent annotations even when the user edits the draft text mid-fork', async () => {
+  const { scope, submitted, anchor, finish } = await sideQuestion('/btw', ['one', 'two'])
+  const [, edited] = submitted.annotations!
+  updateNativeChatComposerDraft(scope, { text: 'next main prompt' }, 'immediate')
+  editInlineAnnotation(scope, edited.id, 'updated')
+  addInlineAnnotation(scope, anchor, 'brand new')
+  const added = readNativeChatComposerDraft(scope).annotations!.at(-1)
+  await finish('sent')
+  const current = readNativeChatComposerDraft(scope)
+  expect(current.text).toBe('next main prompt')
+  expect(current.annotations).toEqual([{ ...edited, comment: 'updated' }, added])
+})
+
+it.each(['failed', 'unconfirmed', 'rejected'] as const)(
+  'preserves the /btw draft and annotations when side delivery is %s',
+  async (outcome) => {
+    const { scope, questions, errors, submitted, finish } = await sideQuestion('/btw', ['retry'])
+    await finish(outcome)
+    expect(questions).toEqual(['1.\n> A\n> B\nretry'])
+    expect(readNativeChatComposerDraft(scope)).toEqual(submitted)
+    if (outcome === 'rejected') {
+      expect(errors).toHaveLength(1)
+      expect(errors[0]).toBeTruthy()
+    } else {
+      expect(errors).toEqual([])
+    }
+  }
+)
+
+it.each(['refused', 'switching'] as const)(
+  'keeps an annotation-only /btw out of a fork that is %s',
+  async (state) => {
+    const { scope, questions, submitted, errors } = await sideQuestion('/btw', ['retry'], state)
+    expect(questions).toEqual([])
+    expect(errors[0]).toBeTruthy()
+    expect(readNativeChatComposerDraft(scope)).toEqual(submitted)
+  }
+)
 
 it('restores an annotation-only send refused after hand-off, keeping newer feedback for the retry', async () => {
   await hydrateNativeChatComposerDrafts()

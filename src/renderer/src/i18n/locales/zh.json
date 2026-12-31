@@ -24693,6 +24693,7 @@
         "cancel": "取消",
         "clearAll": "清空全部批注",
         "delete": "删除批注",
+        "deleteNumbered": "删除批注 {{number}}",
         "edit": "编辑批注 {{number}}",
         "prompt": "输入评语…",
         "save": "保存",

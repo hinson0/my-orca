@@ -1,4 +1,4 @@
-import { Ellipsis, MessageSquare, Trash2 } from 'lucide-react'
+import { Ellipsis, MessageSquare, Trash2, X } from 'lucide-react'
 import { useRef, type RefObject } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -11,7 +11,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useTranslate } from '@/i18n/use-translate'
 import type { InlineAnnotation } from '@/lib/annotations/inline-annotation'
 import { useAnnotationEditor } from './AnnotationProvider'
-import { clearInlineAnnotations, useInlineAnnotations } from './use-inline-annotations'
+import {
+  clearInlineAnnotations,
+  removeInlineAnnotation,
+  useInlineAnnotations
+} from './use-inline-annotations'
 
 export function useAnnotationCards(
   scopeKey: string,
@@ -27,6 +31,10 @@ export function useAnnotationCards(
         <AnnotationCards
           annotations={annotations}
           onOpen={editor.openCard}
+          onRemove={(id) => {
+            removeInlineAnnotation(scopeKey, id)
+            input.current?.focus()
+          }}
           onClear={() => clearInlineAnnotations(scopeKey)}
           onCleared={() => input.current?.focus()}
         />
@@ -37,11 +45,13 @@ export function useAnnotationCards(
 export function AnnotationCards({
   annotations,
   onOpen,
+  onRemove,
   onClear,
   onCleared
 }: {
   annotations: readonly Pick<InlineAnnotation, 'id' | 'comment' | 'quote'>[]
   onOpen: (id: string, card: HTMLElement) => void
+  onRemove: (id: string) => void
   onClear: () => void
   onCleared?: () => void
 }): React.JSX.Element {
@@ -49,30 +59,61 @@ export function AnnotationCards({
   const cleared = useRef(false)
   const menu = t('components.native-chat.annotation.actions', 'Annotation actions')
   return (
-    <div data-native-chat-composer-attachments="" className="mb-1.5 flex items-center gap-1.5">
-      <div className="scrollbar-sleek flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
-        {annotations.map(({ id, comment, quote }, index) => (
-          <Button
-            key={id}
-            type="button"
-            variant="annotation-card"
-            size="annotation-card"
-            data-annotation-card={index + 1}
-            className="w-44 max-w-full"
-            onClick={(event) => onOpen(id, event.currentTarget)}
-          >
-            <span className="flex flex-col items-center text-muted-foreground">
-              <MessageSquare className="my-0.5 size-4" />
-              <span className="text-2xs tabular-nums">{index + 1}</span>
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate text-sm">{comment}</span>
-              <span className="block truncate text-xs font-normal text-muted-foreground">
-                “{quote}”
+    <div
+      data-native-chat-composer-attachments=""
+      className="mb-1.5 flex items-center gap-1.5 pt-2.5"
+    >
+      <div className="scrollbar-sleek -mt-3 flex min-w-0 flex-1 gap-3 overflow-x-auto pt-3 pr-3">
+        {annotations.map(({ id, comment, quote }, index) => {
+          const number = index + 1
+          const remove = t(
+            'components.native-chat.annotation.deleteNumbered',
+            'Delete annotation {{number}}',
+            { number }
+          )
+          return (
+            <div key={id} className="group/annotation relative w-44 max-w-full shrink-0">
+              <Button
+                type="button"
+                variant="annotation-card"
+                size="annotation-card"
+                data-annotation-card={number}
+                className="w-full scroll-mr-3"
+                onClick={(event) => onOpen(id, event.currentTarget)}
+              >
+                <span className="flex flex-col items-center text-muted-foreground">
+                  <MessageSquare className="my-0.5 size-4" />
+                  <span className="text-2xs tabular-nums">{number}</span>
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm">{comment}</span>
+                  <span className="block truncate text-xs font-normal text-muted-foreground">
+                    “{quote}”
+                  </span>
+                </span>
+              </Button>
+              <span className="absolute -top-2.5 -right-2.5 flex can-hover:pointer-events-none can-hover:opacity-0 group-hover/annotation:pointer-events-auto group-hover/annotation:opacity-100 group-focus-within/annotation:pointer-events-auto group-focus-within/annotation:opacity-100">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="annotation-card"
+                      size="icon-xs-round"
+                      aria-label={remove}
+                      data-annotation-card-remove={number}
+                      onClick={() => onRemove(id)}
+                    >
+                      <X />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" sideOffset={4}>
+                    {remove}
+                  </TooltipContent>
+                </Tooltip>
               </span>
-            </span>
-          </Button>
-        ))}
+            </div>
+          )
+        })}
       </div>
       <DropdownMenu modal={false}>
         <Tooltip>

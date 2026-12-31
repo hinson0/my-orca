@@ -1,6 +1,8 @@
 import { useCallback, type Dispatch, type SetStateAction } from 'react'
 import { useNativeChatViewGuard } from '../../pane/ownership/native-chat-view-memory'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
+import { agentSessionWriteNoticeText } from '@/lib/agent-session/failure-text/agent-session-write-notice-text'
+import { withInlineAnnotations } from '@/lib/annotations/inline-annotation'
 import { selectedNativeChatChoice } from '#shared/native-chat/input/session-options/native-chat-session-option-labels'
 import { translate } from '@/i18n/i18n'
 import { mayHoldAgentReferences } from '#shared/orchestration/mailbox/orchestration-agent-reference'
@@ -12,6 +14,7 @@ import {
   parseNativeChatSideChatDraft,
   withNativeChatSideChatCommands
 } from '#shared/native-chat/input/commands/native-chat-side-chat-command'
+import { nativeChatNoticeFromError } from '../controls/native-chat-composer-notice'
 import type { NativeChatStructuredComposerTransport } from '../submit/native-chat-structured-composer-transport'
 import type { NativeChatPickerState } from './use-native-chat-picker-state'
 import { nativeChatPendingAttachmentSnapshot } from '@/store/native-chat/attachments/native-chat-pending-attachment-cache'
@@ -122,7 +125,10 @@ export function useNativeChatSideChatCommand(args: {
         )
         return true
       }
-      if (command.question && harnessSwitch?.pickedTargetSelection) {
+      const matchesSubmitted = draft === submitted.text
+      const annotations = matchesSubmitted ? submitted.annotations : undefined
+      const question = withInlineAnnotations(command.question, annotations)
+      if (question && harnessSwitch?.pickedTargetSelection) {
         const agent = structuredAgentLabel(harnessSwitch.activeAgent)
         const model = structuredTransport.optionSnapshot.find((row) => row.id === 'model')
         // A fork inherits the saved model, not a fallback running in the parent.
@@ -145,25 +151,44 @@ export function useNativeChatSideChatCommand(args: {
       if (own) {
         setSentDraft(own)
       }
-      void sideChat.open(command.question).then((result) => {
-        if (own) {
-          setSentDraft((current) => (current === own ? null : current))
-        }
-        if ('refused' in result) {
-          if (isCurrent()) {
-            onError(result.refused)
+      const sentSnapshot = matchesSubmitted ? submitted : { ...submitted, text: draft, annotations }
+      void sideChat
+        .open(question)
+        .catch((error: unknown) => {
+          const notice = nativeChatNoticeFromError(
+            error,
+            agentSessionWriteNoticeText(['notDoneCommand'])
+          )
+          return { refused: notice.text, errorText: notice.errorText }
+        })
+        .then((result) => {
+          if (own) {
+            setSentDraft((current) => (current === own ? null : current))
           }
-          return
-        }
-        if (
-          result.started &&
-          clearNativeChatComposerDraftIfUnchanged(draftScopeKey, submitted) &&
-          isCurrent()
-        ) {
-          onError(null)
-          setCaret(0)
-        }
-      })
+          if ('refused' in result) {
+            if (isCurrent()) {
+              onError(
+                result.refused,
+                'errorText' in result && result.errorText
+                  ? { errorText: result.errorText }
+                  : undefined
+              )
+            }
+            return
+          }
+          if (!result.started) {
+            return
+          }
+          const cleared = clearNativeChatComposerDraftIfUnchanged(draftScopeKey, sentSnapshot, {
+            includeAnnotations: true
+          })
+          if (isCurrent()) {
+            onError(null)
+            if (cleared) {
+              setCaret(0)
+            }
+          }
+        })
       return true
     },
     [isPickedSkill, setCaret, setSentDraft, sideChat, structuredTransport]
