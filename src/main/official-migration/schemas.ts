@@ -1,10 +1,10 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
 import {
   MIGRATION_MODULES,
   MIGRATION_FAILURES,
   MIGRATION_CREDENTIALS
-} from '../../shared/official-migration'
+} from '#shared/official-migration'
 const modeSchema = lazyZodSchema(() => z.enum(['merge', 'overwrite']).default('overwrite'))
 const modulesSchema = lazyZodSchema(() =>
   z

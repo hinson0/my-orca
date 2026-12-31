@@ -1,4 +1,4 @@
-import { APP_ID } from '../../shared/app-lifecycle/identity/product-identity'
+import { APP_ID } from '#shared/app-lifecycle/identity/product-identity'
 import { spawn, type ChildProcessByStdio } from 'node:child_process'
 import { createInterface, type Interface } from 'node:readline'
 import type { Readable, Writable } from 'node:stream'

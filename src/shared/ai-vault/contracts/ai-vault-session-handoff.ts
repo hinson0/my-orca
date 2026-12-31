@@ -1,7 +1,7 @@
 import type { ExecutionHostId } from '../../execution-host/execution-host'
 import { splitOpenCodeSqliteCandidate } from '../../agent-session/lifecycle/provider-handles/opencode-sqlite-session-path'
 import { getRuntimePathBasename } from '../../file-access/cross-platform-path'
-import { resolveNativeChatTranscriptAgent } from '../../native-chat/native-chat-agent-support'
+import { resolveNativeChatTranscriptAgent } from '../../agent-status/identity/agent-transcript'
 import type { AiVaultAgent } from './ai-vault-types'
 
 /** Agents whose rows name one conversation inside an account-wide database. */

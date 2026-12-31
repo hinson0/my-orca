@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
+import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
 import type {
   QuickNewChatHostId,
   QuickNewChatProjectTarget,

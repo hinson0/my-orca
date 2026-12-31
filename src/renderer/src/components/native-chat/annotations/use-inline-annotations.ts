@@ -1,4 +1,4 @@
-import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+import { createNonSecureContextUuid } from '#shared/identifiers/non-secure-context-uuid'
 import { setNativeChatComposerSubmissionDraft } from '../drafts/native-chat-composer-draft-submission'
 import type { DraftSubmission } from '@/store/native-chat/drafts/native-chat-composer-draft-memory'
 import { useCallback, useSyncExternalStore } from 'react'
@@ -11,7 +11,7 @@ import {
   isValidAnnotationAnchor,
   type AnnotationAnchor,
   type InlineAnnotation
-} from './inline-annotation'
+} from '@/lib/annotations/inline-annotation'
 
 const empty: readonly InlineAnnotation[] = []
 

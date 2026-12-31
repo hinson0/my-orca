@@ -9,20 +9,20 @@ import { CommandReceiptExistsError } from '../../agent-session-journal/writing/c
 
 import { readForkHydration } from './agent-session-fork-founding'
 
-import { agentSessionConversationView } from '../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
+import { agentSessionConversationView } from '#shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 
-import { isFloatingWorkspaceId } from '../../../../shared/workspace/identity/floating-workspace-worktree'
+import { isFloatingWorkspaceId } from '#shared/workspace/identity/floating-workspace-worktree'
 
-import { isAgentSessionCreateAdmissionRefusal } from '../../../../shared/agent-session/failures/agent-session-definitive-refusal'
+import { isAgentSessionCreateAdmissionRefusal } from '#shared/agent-session/failures/agent-session-definitive-refusal'
 
-import { agentSessionSendBodyFingerprint } from '../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
+import { agentSessionSendBodyFingerprint } from '#shared/agent-session/requests/structured-agent-session-send-mutation'
 
-import { refuse } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
+import { refuse } from '#shared/agent-session/failures/agent-session-wire-refusals'
 
 import type {
   AgentSessionAttachResult,
   AgentSessionMutationResult
-} from '../../../../shared/agent-session/agent-session-wire'
+} from '#shared/agent-session/agent-session-wire'
 import type { StructuredAgentSessionCaller } from '../host/structured-agent-session-host-types'
 import { journalOpenRefusalError } from '../../agent-session-journal/replay/journal-open-failure'
 import type { StructuredAgentSessionAttachContext } from './structured-agent-session-attach-context'
@@ -32,10 +32,9 @@ import {
   prepareCreateTranscript,
   importAdoptedTranscript
 } from './structured-agent-session-adopted-import'
-import {
-  pinnedAgentSessionLaunchArgs,
-  pinnedAgentSessionLaunchEnv
-} from './structured-agent-session-launch-env'
+
+import { pinnedAgentSessionLaunchArgs } from './structured-agent-session-launch-env'
+
 import {
   adapterSupportsCreateIfDeclared,
   hostCanStartRecord
@@ -51,6 +50,16 @@ import { resolveAgentSessionReplayOutcome } from '../operations/structured-agent
 import { openingMessageOptions } from '../options/structured-agent-session-execution-options'
 import { copyForkedChatScratch } from '../../conversation-files/native-chat-scratch-folder-copy'
 
+function assertMoveFoundsNewChat(
+  params: AgentSessionAttachParams,
+  exists: boolean,
+  options: StructuredAgentSessionCreateOptions
+): void {
+  if (params.move && (exists || params.adopt || params.fork || options.firstMessage)) {
+    throw new Error('chat_move_invalid_create')
+  }
+}
+
 export async function foundConversation(
   context: StructuredAgentSessionAttachContext,
   caller: StructuredAgentSessionCaller,
@@ -62,6 +71,7 @@ export async function foundConversation(
   const { store } = deps
   const sessionId = params.envelope.sessionId
   const prior = store.getRecord(sessionId)
+  assertMoveFoundsNewChat(params, prior !== null, options)
   if (params.envelope.expectedRuntimeFence !== null || params.agent !== params.provider) {
     return {
       ok: false,
@@ -113,8 +123,7 @@ export async function foundConversation(
       claimKeyId: deps.claimKeyId,
       handoffOperationId: null,
       probe: { outcome: 'pid-absent' },
-      ...(await pinnedAgentSessionLaunchArgs(deps.resolveLaunchArgs, params)),
-      ...(await pinnedAgentSessionLaunchEnv(deps.resolveLaunchEnv, params))
+      ...(await pinnedAgentSessionLaunchArgs(deps.resolveLaunchArgs, params))
     }
   })
   const candidate = store.founding.prepare(request)
@@ -189,13 +198,19 @@ export async function foundConversation(
   let installation: Awaited<ReturnType<typeof importAdoptedTranscript>>
   try {
     if (!replayed) {
-      installation = await importAdoptedTranscript(
-        params,
-        { journal: session.journal, unconfirmedClientMessageIds: [] },
-        candidate.record,
-        prepared.items,
-        { uncommittedCreate: true }
-      )
+      installation = params.move
+        ? await session.journal.stageMove(params.move, {
+            fence,
+            operationId: params.envelope.clientOperationId,
+            fingerprint: params.envelope.payloadFingerprint
+          })
+        : await importAdoptedTranscript(
+            params,
+            { journal: session.journal, unconfirmedClientMessageIds: [] },
+            candidate.record,
+            prepared.items,
+            { uncommittedCreate: true }
+          )
       await params.fork?.revalidate()
       const first = options.firstMessage
       if (first) {
@@ -248,14 +263,14 @@ export async function foundConversation(
         if (!sent.ok) {
           return sent
         }
-      } else if (params.fork && installation) {
+      } else if (installation) {
         const preparedFork = installation
-        await params.fork.withAdmission(() =>
+        const install = () =>
           session.journal.write({ kind: 'fork-install' }, () => ({
             receipt: store.founding.receipt(request),
             forkInstall: preparedFork
           }))
-        )
+        await (params.fork ? params.fork.withAdmission(install) : install())
       } else {
         await store.founding.commit(request)
       }

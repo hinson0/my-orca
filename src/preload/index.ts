@@ -4,7 +4,7 @@ import { installHiddenWindowFramePump } from './renderer/hidden-window-frame-pum
 import type { PreloadApi } from './api-types'
 import { installBrowserFindListener } from './renderer/renderer-runtime'
 import { installHistorySwipeWheel } from './history-swipe/history-swipe-wheel'
-import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '../shared/app-lifecycle/identity/product-identity'
+import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '#shared/app-lifecycle/identity/product-identity'
 import { officialMigrationApi } from './api/official-migration-bridge'
 import { appApi } from './api/app-bridge'
 import { orcaProfilesApi } from './api/profiles/orca-profiles-bridge'
@@ -79,6 +79,8 @@ import { fsApi } from './api/filesystem/fs-bridge'
 import { gitApi } from './api/source-control/git-bridge'
 import { uiApi } from './api/window-ui/ui-bridge'
 import { ownershipApi } from './api/window-ui/ownership-bridge'
+import { orcaAwayApi } from './api/window-ui/orca-away-bridge'
+import { ORCA_DESKTOP_CORE_OWNER_IS_BACKEND } from '#shared/backend/desktop-core-owner-switch'
 import { memoryApi } from './api/diagnostics/memory-bridge'
 import { claudeUsageApi } from './api/agent-usage/claude-usage-bridge'
 import { codexUsageApi } from './api/agent-usage/codex-usage-bridge'
@@ -204,6 +206,7 @@ const api = {
   git: gitApi,
   ui: uiApi,
   ownership: ownershipApi,
+  ...(ORCA_DESKTOP_CORE_OWNER_IS_BACKEND ? { orcaAway: orcaAwayApi } : {}),
   memory: memoryApi,
   claudeUsage: claudeUsageApi,
   codexUsage: codexUsageApi,

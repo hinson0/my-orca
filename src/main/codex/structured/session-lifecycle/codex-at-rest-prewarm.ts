@@ -26,8 +26,10 @@ import { codexPooledRunOf } from '../../app-server/shared-servers/codex-shared-s
 import { sharedCodexServerPool } from '../../app-server/shared-servers/codex-shared-server-pool'
 import { codexSystemHomeMissingCheck } from '../acquisition/codex-system-home-missing'
 import { requireSupportedCodexCli } from '../launch/codex-cli-installation-error'
-import { codexOrcaHooksOffArgs } from '../launch/codex-structured-orca-hooks-off'
-import { codexStructuredLaunchArgs } from '../launch/codex-structured-launch-args'
+import {
+  codexAppServerArgs,
+  codexStructuredLaunchArgs
+} from '../launch/codex-structured-launch-args'
 import { verifyCodexLaunchAccountBinding } from '../launch/codex-structured-launch-account'
 import { resolveCodexStructuredInvocation } from '../launch/codex-structured-launch-resolution'
 import { codexSkillRoots } from '../launch/codex-structured-skill-roots'
@@ -96,12 +98,13 @@ export function createCodexPrewarmLaunchResolver(
     const codexHome = accountHome.path || agentEnv.CODEX_HOME || getSystemCodexHomePath()
     const launchAccount = verifyCodexLaunchAccountBinding(preparedAccount, codexHome)
     const prefixArgs = withoutBlockedFullAccessWords('codex', rawPrefixArgs, configuredProgram)
-    const args = [
-      ...prefixArgs,
-      ...codexOrcaHooksOffArgs(codexHome),
-      ...codexStructuredLaunchArgs(await deps.resolveLaunchArgs('codex')),
-      'app-server'
-    ]
+    const args = codexAppServerArgs(
+      prefixArgs,
+      codexHome,
+      codexStructuredLaunchArgs(await deps.resolveLaunchArgs('codex')),
+      false,
+      launchAccount.route === 'managed'
+    )
     const visualsSkill = deps.nativeChatVisuals
       ? await enabledNativeChatVisualsSkill({ isEnabled: deps.nativeChatVisuals.isEnabled })
       : null

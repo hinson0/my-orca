@@ -1,5 +1,6 @@
 import { isOrcaJournalSessionPath } from '../session-display/orca-journal-session-path'
 import type { AgentSessionContinuationRequest } from '../../agent-session/conversation-context/agent-session-continuation'
+import { isTuiAgent } from '../../agent-launch/catalog/tui-agent-config'
 import type { AiVaultSession, AiVaultSessionPreviewMessage } from '../contracts/ai-vault-types'
 import {
   isAiVaultDatabaseSession,
@@ -48,7 +49,7 @@ export function prepareAiVaultSessionContinuation(
   return {
     source: {
       capturedText: previewTranscript(session),
-      sourceAgent: session.agent,
+      sourceAgent: isTuiAgent(session.agent) ? session.agent : null,
       sourceTitle: session.title,
       sourceWorkingDirectory: session.cwd,
       transcriptPath: args.savedTranscriptPath ?? vaultTranscriptPath(session),

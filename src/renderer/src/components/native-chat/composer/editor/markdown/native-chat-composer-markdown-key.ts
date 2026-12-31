@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from 'react'
 import type { NativeChatComposerInput } from '../native-chat-composer-input'
-import { markdownKeyEdit } from '../../../../../../../shared/native-chat/input/composer/native-chat-markdown-line-edits'
+import { markdownKeyEdit } from '#shared/native-chat/input/composer/native-chat-markdown-line-edits'
 
 export function applyMarkdownKey(
   event: KeyboardEvent<HTMLElement>,

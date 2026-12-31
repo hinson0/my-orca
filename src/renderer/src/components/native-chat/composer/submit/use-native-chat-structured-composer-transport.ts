@@ -1,6 +1,6 @@
 import { openNativeChatAccountUsageModal } from '@/components/native-chat/usage/native-chat-account-usage-modal'
 import { useNativeChatMcpTray } from '@/components/native-chat/mcp/use-native-chat-mcp-tray'
-import { useQuickNewChatTransport } from '@/lib/quick-new-chat/quick-new-chat-worktree-submit'
+import { useQuickNewChatTransport } from './use-quick-new-chat-transport'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import { AGENT_SESSION_MCP_RUNTIME_CAPABILITY } from '../../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
 import { useMemo, type Dispatch, type SetStateAction } from 'react'
@@ -45,7 +45,7 @@ function nativeChatSessionAttachmentNotReadyNotice(
       )
 }
 
-export function nativeChatForkCommand(
+function nativeChatForkCommand(
   { fork, sideChat }: NativeChatPaneForks,
   isWorking: boolean,
   agent: AgentType

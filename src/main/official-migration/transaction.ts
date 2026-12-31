@@ -1,3 +1,4 @@
+import { removeTreeKeepingLinkTargetsSync } from '#shared/file-write/windows-transient-lock-removal'
 import { createHash, randomUUID } from 'node:crypto'
 import {
   closeSync,
@@ -7,8 +8,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  readlinkSync,
-  rmSync
+  readlinkSync
 } from 'node:fs'
 import { dirname, join, sep } from 'node:path'
 import {
@@ -233,7 +233,7 @@ export function transactions(target: string) {
       if (inPlace.has(file.name)) {
         continue
       }
-      rmSync(destination, { recursive: true, force: true })
+      removeTreeKeepingLinkTargetsSync(destination)
       if (file.inventory !== null) {
         move(original, destination)
       }
@@ -241,7 +241,7 @@ export function transactions(target: string) {
   }
   function prune() {
     for (const { id } of [...completeBackups()].slice(3)) {
-      rmSync(paths(id).root, { recursive: true, force: true })
+      removeTreeKeepingLinkTargetsSync(paths(id).root)
     }
   }
   return { paths, latest, load, publish, rollback, prune, pending }

@@ -1,7 +1,7 @@
 import { use, useContext, useMemo, useState } from 'react'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { nativeChatShowsLiveThinking } from '../../../../../../shared/native-chat/settings/native-chat-appearance-settings'
-import { resolveNativeChatToolRunDisclosure } from '../../../../../../shared/native-chat/tools/native-chat-tool-run-disclosure'
+import { nativeChatShowsLiveThinking } from '#shared/native-chat/settings/native-chat-appearance-settings'
+import { resolveNativeChatToolRunDisclosure } from '#shared/native-chat/tools/native-chat-tool-run-disclosure'
 import { NativeChatExpandable } from '../../messages/disclosure/NativeChatExpandable'
 import { useNativeChatDisclosure } from '../../messages/disclosure/native-chat-disclosure-store'
 import { NativeChatTranscriptScrollContext } from '../../viewport/scroll/native-chat-transcript-scroll-context'
@@ -28,6 +28,7 @@ import { NATIVE_CHAT_TOOL_ACTIVITY_COPY } from '../../../../../../shared/native-
 import { truncateToolDetail } from '../../../../../../shared/native-chat/tools/native-chat-tool-summary'
 import { nativeChatLoneRunCommand } from '../../../../../../shared/native-chat/tools/native-chat-tool-run-sentence'
 import { nativeChatToolLineLabel } from '../../../../../../shared/native-chat/tools/native-chat-tool-line-label'
+import { openStatelessCalls } from '#shared/native-chat/tools/native-chat-tool-pairs'
 import { nativeChatToolRunHeader } from '../../../../../../shared/native-chat/tools/native-chat-tool-run-header'
 import { nativeChatAskRunSubject } from '../../../../../../shared/native-chat/input/questions/native-chat-ask-row'
 import { NativeChatAwaitingInputRow } from '../../prompts/NativeChatAwaitingInputRow'
@@ -39,6 +40,7 @@ import { NativeChatToolRunCallCounts } from './NativeChatToolRunCallCounts'
 import { NativeChatToolRunMemberList } from './NativeChatToolRunMemberList'
 import { NativeChatBrowserRunPageButton } from './NativeChatBrowserPageButton'
 import { NativeChatImageAttachments } from '../../media/images/NativeChatImageAttachments'
+import { NativeChatMcpAppToggles } from '../../mcp-apps/NativeChatMcpAppToggles'
 import { NativeChatMcpApps } from '../../mcp-apps/NativeChatMcpApps'
 import { nativeChatToolRunViewedImages } from '../../../../../../shared/native-chat/tools/native-chat-tool-viewed-images'
 import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
@@ -119,10 +121,40 @@ export function NativeChatToolRun({
     ...subagentRows,
     ...backgroundTasks.map((task) => <NativeChatBackgroundTaskRun key={task.taskId} block={task} />)
   ]
-  const header = useMemo(
+  const fullHeader = useMemo(
     () => nativeChatToolRunHeader(blocks, { activeTurnIsWorking, trailing }),
     [activeTurnIsWorking, blocks, trailing]
   )
+  const fullLoneCommand = useMemo(() => nativeChatLoneRunCommand(fullHeader.work), [fullHeader])
+  const disclosurePlan = resolveNativeChatToolRunDisclosure({
+    disclosureId,
+    live: fullHeader.live,
+    showLiveActivity,
+    expandSignal,
+    revealedDiffRequestId: revealedDiff?.requestId,
+    loneCommandCall: fullLoneCommand?.call
+  })
+  const { open, setOpen, deferToolRunMount } = useNativeChatDisclosure(
+    disclosurePlan.disclosureKey,
+    disclosurePlan.initialOpen
+  )
+  const step = fullHeader.live ? use(NativeChatLiveStepContext) : undefined
+  const pending = step?.delayingCommand ? step.call : undefined
+  const header = useMemo(() => {
+    if (open || !pending || fullHeader.callCount < 2 || !fullHeader.work.includes(pending)) {
+      return fullHeader
+    }
+    // Hiding the newest call must never make an overlapping run look finished.
+    const previous = blocks.filter((block) => block !== pending)
+    if (
+      previous.some((block) => isToolCallBlock(block) && block.state === 'running') ||
+      (previous.some((block) => isToolCallBlock(block) && block.state === undefined) &&
+        openStatelessCalls(previous).length > 0)
+    ) {
+      return fullHeader
+    }
+    return nativeChatToolRunHeader(previous, { activeTurnIsWorking, trailing })
+  }, [open, pending, fullHeader, blocks, activeTurnIsWorking, trailing])
   const {
     asks,
     work: headerBlocks,
@@ -136,18 +168,9 @@ export function NativeChatToolRun({
     interruptedCallCount
   } = header
   // A lone command names itself instead of its count, running or finished.
-  const loneCommand = useMemo(() => nativeChatLoneRunCommand(headerBlocks), [headerBlocks])
-  const disclosurePlan = resolveNativeChatToolRunDisclosure({
-    disclosureId,
-    live,
-    showLiveActivity,
-    expandSignal,
-    revealedDiffRequestId: revealedDiff?.requestId,
-    loneCommandCall: loneCommand?.call
-  })
-  const { open, setOpen, deferToolRunMount } = useNativeChatDisclosure(
-    disclosurePlan.disclosureKey,
-    disclosurePlan.initialOpen
+  const loneCommand = useMemo(
+    () => (header === fullHeader ? fullLoneCommand : nativeChatLoneRunCommand(headerBlocks)),
+    [header, fullHeader, fullLoneCommand, headerBlocks]
   )
   // Latch viewport mode per open session so closing animations and live→settled transitions do not jump height; diff reveals always uncap.
   const [viewportState, setViewportState] = useState({
@@ -165,7 +188,7 @@ export function NativeChatToolRun({
   }
 
   // One reading of the live turn finds its running call; a run without that call has none.
-  const liveCall = live ? use(NativeChatLiveStepContext).call : undefined
+  const liveCall = step?.call
   const runningCall = liveCall && headerBlocks.includes(liveCall) ? liveCall : undefined
   const running = runningCall !== undefined
   const { ownWords, callLabel, callCommand, clock } = recomputeOn([t], () =>
@@ -287,6 +310,7 @@ export function NativeChatToolRun({
             {clock ? <NativeChatLiveClock /> : null}
           </button>
           <NativeChatBrowserRunPageButton calls={headerBlocks.filter(isToolCallBlock)} />
+          <NativeChatMcpAppToggles blocks={headerBlocks} />
         </div>
       )}
       {/* A read's result is the image the agent saw, so it shows without opening the run. */}

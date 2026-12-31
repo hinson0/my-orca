@@ -1,4 +1,4 @@
-import { APP_ID } from '../../../../shared/app-lifecycle/identity/product-identity'
+import { APP_ID } from '#shared/app-lifecycle/identity/product-identity'
 import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import { PROTOCOL_VERSION } from '../../protocol/daemon-protocol-version'

@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import type { InlineAnnotation } from './inline-annotation'
+import type { InlineAnnotation } from '@/lib/annotations/inline-annotation'
 import { useAnnotationEditor } from './AnnotationProvider'
 import { clearInlineAnnotations, useInlineAnnotations } from './use-inline-annotations'
 
@@ -55,9 +55,10 @@ export function AnnotationCards({
           <Button
             key={id}
             type="button"
-            variant="ghost-inset"
+            variant="annotation-card"
+            size="annotation-card"
             data-annotation-card={index + 1}
-            className="h-auto w-44 max-w-full shrink-0 items-start justify-start gap-1.5 border bg-card px-2 py-1 text-left text-card-foreground"
+            className="w-44 max-w-full"
             onClick={(event) => onOpen(id, event.currentTarget)}
           >
             <span className="flex flex-col items-center text-muted-foreground">

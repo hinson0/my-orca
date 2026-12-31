@@ -1,4 +1,4 @@
-import { APP_ID as ORCA_BUNDLE_ID } from '../../../shared/app-lifecycle/identity/product-identity'
+import { APP_ID as ORCA_BUNDLE_ID } from '#shared/app-lifecycle/identity/product-identity'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { runProcessSync } from '@orca/process-host'

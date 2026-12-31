@@ -1,4 +1,4 @@
-import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '../../../shared/app-lifecycle/identity/product-identity'
+import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '#shared/app-lifecycle/identity/product-identity'
 import { applyPendingOfficialMigration } from '../../official-migration'
 import type { ProfileStateRuntimeAdmission } from '../../persistence/profile-state/access/profile-state-access'
 import { isOrcadSidecarLaunch } from '../../window/activation/foreground-activation-policy'

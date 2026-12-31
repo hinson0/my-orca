@@ -15,22 +15,22 @@ import {
   type RefObject,
   type SetStateAction
 } from 'react'
-import type { AgentType } from '../../../../../../shared/agent-status/contracts/agent-status-types'
-import { getNativeChatAgentProfile } from '../../../../../../shared/native-chat/input/commands/native-chat-agent-profiles'
+import type { AgentType } from '#shared/agent-status/contracts/agent-status-types'
+import { getNativeChatAgentProfile } from '#shared/native-chat/input/commands/native-chat-agent-profiles'
 
 import {
   deriveComposerAutocomplete,
   editReplacesTriggerToken,
   isSkillPickerTriggered,
   type ComposerAutocomplete
-} from '../../../../../../shared/native-chat/input/composer/native-chat-composer-autocomplete'
+} from '#shared/native-chat/input/composer/native-chat-composer-autocomplete'
 import type {
   NativeChatSendClassification,
   NativeChatSessionSkill,
   SlashCommandSuggestion
-} from '../../../../../../shared/native-chat/input/commands/native-chat-slash-commands'
-import type { NativeChatPickerItem } from '../../../../../../shared/native-chat/input/composer/native-chat-picker-items'
-import { nativeChatPickerCommands } from '../../../../../../shared/native-chat/input/commands/native-chat-skill-visibility'
+} from '#shared/native-chat/input/commands/native-chat-slash-commands'
+import type { NativeChatPickerItem } from '#shared/native-chat/input/composer/native-chat-picker-items'
+import { nativeChatPickerCommands } from '#shared/native-chat/input/commands/native-chat-skill-visibility'
 import { setNativeChatComposerDraftSkillOrigin } from '@/store/native-chat/drafts/native-chat-composer-draft-store'
 import {
   isLiveNativeChatSkillOrigin,
@@ -73,7 +73,7 @@ export function useNativeChatPickerState(args: {
   disabled: boolean
   isComposing: () => boolean
   /** Skill names the running session reports; undefined keeps the host disk scan. */
-  commandAvailable?: (name: string) => boolean
+  acceptsCommandText?: (text: string) => boolean
   sessionSkills?: readonly NativeChatSessionSkill[]
   /** A room's `@` query may hold spaces while this says a pickable member's name still matches. */
   mentionNameMatches?: (query: string) => boolean
@@ -100,7 +100,7 @@ export function useNativeChatPickerState(args: {
     disabled,
     isComposing,
     sessionSkills,
-    commandAvailable,
+    acceptsCommandText,
     mentionNameMatches,
     onPickerOpened,
     onPickerDemand,
@@ -148,12 +148,12 @@ export function useNativeChatPickerState(args: {
             discovery,
             dismissed?.context === dismissalContext ? dismissed.triggerKey : null,
             sessionSkills,
-            commandAvailable,
+            acceptsCommandText,
             mentionNameMatches
           ),
     [
       caret,
-      commandAvailable,
+      acceptsCommandText,
       disabled,
       discovery,
       dismissalContext,
@@ -247,7 +247,7 @@ export function useNativeChatPickerState(args: {
         discovery,
         null,
         sessionSkills,
-        commandAvailable,
+        acceptsCommandText,
         mentionNameMatches
       )
       if (next.mode === 'none' || next.triggerKey !== dismissed.triggerKey) {
@@ -256,7 +256,7 @@ export function useNativeChatPickerState(args: {
     },
     [
       clearDismissed,
-      commandAvailable,
+      acceptsCommandText,
       discovery,
       dismissalContext,
       dismissed,

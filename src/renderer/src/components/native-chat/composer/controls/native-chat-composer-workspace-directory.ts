@@ -1,7 +1,7 @@
 import { isRevealOrEditorOpenBlocked } from '@/lib/files/os-open/local-path-open-guard'
 import { basename } from '@/lib/path'
-import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
-import { isDriveRoot } from '../../../../../../shared/file-access/host-browse-paths'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
+import { isDriveRoot } from '#shared/file-access/host-browse-paths'
 
 export function getComposerWorkspaceDirectory(
   path: string | undefined,

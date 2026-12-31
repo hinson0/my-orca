@@ -3,12 +3,12 @@ import { ConfirmationDialogProvider } from '@/components/dismiss/confirmation/co
 import { defineFixture } from '@/component-fixtures/component-fixture'
 import { setRendererUiLanguage } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
-import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
+import { getDefaultSettings } from '#shared/orca-profiles/constants'
 import type {
   MigrationStatus,
   MigrationReceipt,
   OfficialMigrationApi
-} from '../../../../../shared/official-migration'
+} from '#shared/official-migration'
 import { SettingsSection } from '../section-layout/SettingsSection'
 import { SettingsSidebar } from '../navigation/SettingsSidebar'
 import { GeneralHomeIcon } from '../page/general-home-icon'

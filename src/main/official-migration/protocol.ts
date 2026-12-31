@@ -1,8 +1,4 @@
-import type {
-  MigrationMode,
-  MigrationModule,
-  MigrationProblem
-} from '../../shared/official-migration'
+import type { MigrationMode, MigrationModule, MigrationProblem } from '#shared/official-migration'
 import type { createMigration, MigrationRoots } from './engine'
 
 export const PENDING_FILE = 'migration-pending.json'

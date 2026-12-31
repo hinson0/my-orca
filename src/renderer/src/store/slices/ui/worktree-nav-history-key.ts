@@ -1,7 +1,7 @@
 import {
   getTaskSourceCacheScope,
   type TaskSourceContext
-} from '../../../../../shared/work-items/task-source-context'
+} from '#shared/work-items/task-source-context'
 import {
   automationsPageLocationKey,
   type AutomationsPageLocation

@@ -1,4 +1,4 @@
-import { withInlineAnnotations } from '@/components/native-chat/annotations/inline-annotation'
+import { withInlineAnnotations } from '@/lib/annotations/inline-annotation'
 import {
   appendToNativeChatComposerDraft,
   readNativeChatComposerDraft
@@ -13,7 +13,7 @@ import { preparePendingLaunchDraftMove } from '@/store/native-chat/drafts/native
 import {
   terminalLeafMovePaneKeys,
   type TerminalLeafMoveRequest
-} from '../../../../../shared/workspace-layout/terminal-topology/terminal-leaf-move'
+} from '#shared/workspace-layout/terminal-topology/terminal-leaf-move'
 import {
   hydrateNativeChatComposerDrafts,
   installMovedPaneDraft

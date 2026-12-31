@@ -1,9 +1,9 @@
 import type { ModelCatalogWorkspaceFolder } from '../../../../session-tabs/chat/model-catalog-workspace-folder'
-import type { AgentSessionCommandsResult } from '../../../../../../shared/agent-session/agent-session-wire'
-import { isAgentSessionRefusalError } from '../../../../../../shared/agent-session/failures/agent-session-wire-refusals'
-import type { AgentSessionExecutionLocation } from '../../../../../../shared/agent-session/lifecycle/agent-session-record'
-import type { StructuredAgentSessionTargetSelection } from '../../../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
-import { isAgentSessionProviderSwitchReleased } from '../../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
+import type { AgentSessionCommandsResult } from '#shared/agent-session/agent-session-wire'
+import { isAgentSessionRefusalError } from '#shared/agent-session/failures/agent-session-wire-refusals'
+import type { AgentSessionExecutionLocation } from '#shared/agent-session/lifecycle/agent-session-record'
+import type { StructuredAgentSessionTargetSelection } from '#shared/agent-session/requests/structured-agent-session-send-mutation'
+import { isAgentSessionProviderSwitchReleased } from '#shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import type { StructuredAgentSessionHost } from '../../../../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { hostSupportsTargetAgent } from '../../../../../native-chat/agent-session-wire/operations/structured-agent-session-provider-switch-commit'
 import {
@@ -103,7 +103,7 @@ export async function readPickedAgentCommands(
     !catalog ||
     !hostSupportsTargetAgent(host.deps, record, agent) ||
     // The send refuses this pick, so its agent's list would offer commands that never run.
-    queuedPickApprovalRefusal(agent, record) !== undefined
+    queuedPickApprovalRefusal(host.deps.agents, agent, record) !== undefined
   ) {
     return {}
   }
@@ -117,12 +117,7 @@ export async function readPickedAgentCommands(
     agent,
     location: record.location,
     launchDirectory: record.launchDirectory,
-    permissionMode: queuedPickPermissionMode(
-      agent,
-      permissionMode,
-      record,
-      host.deps.configuredPermissionMode
-    )
+    permissionMode: queuedPickPermissionMode(agent, permissionMode, record, host.deps)
   })
 }
 

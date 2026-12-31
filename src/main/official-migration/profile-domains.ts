@@ -1,4 +1,4 @@
-import type { MigrationModule } from '../../shared/official-migration'
+import type { MigrationModule } from '#shared/official-migration'
 import { isPlainRecord } from '#shared/validation/plain-record'
 import { isRemote, location, mergeMounts } from './mounts'
 import { planWorkspaceAliases } from './workspace-aliases'

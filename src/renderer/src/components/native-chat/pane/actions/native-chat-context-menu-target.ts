@@ -6,7 +6,7 @@ import { readNativeChatQuotableSelection } from '../../../../../../shared/native
 import type { NativeChatMessageListHandle } from '../../messages/actions/use-native-chat-reveal-latest'
 import type { NativeChatReplySource } from '@/store/native-chat/replies/native-chat-reply-target'
 import { readAnnotationAnchor } from '../../annotations/AnnotationProvider'
-import type { AnnotationAnchor } from '../../annotations/inline-annotation'
+import type { AnnotationAnchor } from '@/lib/annotations/inline-annotation'
 
 export type NativeChatContextMenuTarget = {
   /** Capture the span before menu focus can collapse the selection. Bot groups use its text. */
@@ -36,7 +36,7 @@ export type NativeChatLinkContextResolver = (
   link: Element
 ) => NativeChatFileLinkContext | null
 
-export type NativeChatContextMenuTargetSources = {
+type NativeChatContextMenuTargetSources = {
   root: HTMLElement | null
   composer: Pick<NativeChatComposerHandle, 'acceptsText'> | null
   messageList: Partial<

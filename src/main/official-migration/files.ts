@@ -1,8 +1,9 @@
+import { errorMessage } from '#shared/errors/error-message'
 import { cpSync, lstatSync, readdirSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join, sep } from 'node:path'
 import { copyOfficial } from './copy-official'
 import { pathRelocation } from './path-relocation'
-import type { MigrationMode, MigrationModule } from '../../shared/official-migration'
+import type { MigrationMode, MigrationModule } from '#shared/official-migration'
 import { profileStateDatabaseFiles } from '../persistence/profile-state/database/profile-state-storage-classification'
 import { indexFile, stageProfiles } from './profiles'
 import { MigrationError, migrationProblem } from './protocol'
@@ -99,11 +100,9 @@ export function stageFiles(
       addedProfiles
     })
   } catch (error) {
-    throw new MigrationError(
-      migrationProblem(error, 'profile'),
-      error instanceof Error ? error.message : String(error),
-      { cause: error }
-    )
+    throw new MigrationError(migrationProblem(error, 'profile'), errorMessage(error), {
+      cause: error
+    })
   }
   const { files: profiles, includeIndex } = staged
   let foundSource = profiles.length > 0 || includeIndex

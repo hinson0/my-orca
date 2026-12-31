@@ -1,7 +1,7 @@
 import { readFileSync, readlinkSync } from 'node:fs'
 import { MigrationError } from './protocol'
 import { basename, join, resolve } from 'node:path'
-import { getRuntimeMetadataPath } from '../../shared/remote-runtime/bootstrap/runtime-bootstrap'
+import { getRuntimeMetadataPath } from '#shared/remote-runtime/bootstrap/runtime-bootstrap'
 import { hasErrorCode } from '#shared/errors/errno-code'
 import { inspectProcessSignal } from '../daemon/endpoint/identity/daemon-process-inspection'
 import { START_TIME_TOLERANCE_MS } from '../daemon/endpoint/identity/daemon-process-start-time'

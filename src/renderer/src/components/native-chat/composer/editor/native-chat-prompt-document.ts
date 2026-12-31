@@ -1,7 +1,7 @@
 import { spacedMention } from '#shared/native-chat/input/composer/native-chat-composer-autocomplete'
-import { botMentionSpec } from '../../../../../../shared/native-chat/input/composer/dom/bot-mention'
-import { createPromptTextMapping } from '../../../../../../shared/native-chat/input/composer/dom/prompt-text'
-import type { OrchestrationAgentReference } from '../../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
+import { botMentionSpec } from '#shared/native-chat/input/composer/dom/bot-mention'
+import { createPromptTextMapping } from '#shared/native-chat/input/composer/dom/prompt-text'
+import type { OrchestrationAgentReference } from '#shared/orchestration/mailbox/orchestration-agent-reference'
 import { NativeChatFileReferencePill } from './NativeChatFileReferencePill'
 import { NativeChatSkillPill, skillLabel } from './NativeChatSkillPill'
 import { NativeChatImageReferencePill } from './NativeChatImageReferencePill'
@@ -13,7 +13,7 @@ import {
   formatNativeChatFileReference,
   quoteNativeChatFileReference
 } from '#shared/native-chat/input/composer/agent-image-paste'
-import { imageReferenceToken } from '../../../../../../shared/native-chat/attachments/native-chat-image-reference'
+import { imageReferenceToken } from '#shared/native-chat/attachments/native-chat-image-reference'
 import {
   FILE_REFERENCE_NODE,
   IMAGE_REFERENCE_NODE,
@@ -30,10 +30,10 @@ import type { EditorView } from '@tiptap/pm/view'
 import {
   markdownFenceUpgrade,
   type MarkdownTextEdit
-} from '../../../../../../shared/native-chat/input/composer/native-chat-markdown-line-edits'
+} from '#shared/native-chat/input/composer/native-chat-markdown-line-edits'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
-import type { AgentJournalSkillRef } from '../../../../../../shared/agent-session/journal/agent-session-journal-types'
-import { parseAgentSessionInteractionCommand } from '../../../../../../shared/agent-session/options/permissions/agent-session-interaction-mode'
+import type { AgentJournalSkillRef } from '#shared/agent-session/journal/agent-session-journal-types'
+import { parseAgentSessionInteractionCommand } from '#shared/agent-session/options/permissions/agent-session-interaction-mode'
 
 export type NativeChatSkillAttrs = {
   token: string

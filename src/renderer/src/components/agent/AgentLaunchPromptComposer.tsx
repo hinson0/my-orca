@@ -12,7 +12,7 @@ import {
   launchPromptText,
   uploadLaunchPromptFiles
 } from './launch-prompt-attachments'
-import { formatNativeChatFileReference } from '../../../../shared/native-chat/input/composer/agent-image-paste'
+import { formatNativeChatFileReference } from '#shared/native-chat/input/composer/agent-image-paste'
 import { useTranslate } from '@/i18n/use-translate'
 import { getKnownExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner'
 import { NativeChatComposer } from '../native-chat/composer/NativeChatComposer'
@@ -30,11 +30,11 @@ import {
   readNativeChatComposerDraft,
   clearNativeChatComposerDraftIfUnchanged
 } from '@/store/native-chat/drafts/native-chat-composer-draft-store'
-import { getNativeChatAgentProfile } from '../../../../shared/native-chat/input/commands/native-chat-agent-profiles'
-import type { SessionOptionsSurface } from '../../../../shared/native-chat/input/native-chat-session-options'
+import { getNativeChatAgentProfile } from '#shared/native-chat/input/commands/native-chat-agent-profiles'
+import type { SessionOptionsSurface } from '#shared/native-chat/input/native-chat-session-options'
 import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
 import type { NativeChatLaunchToolbar } from '../native-chat/composer/native-chat-composer-types'
-import type { AgentPickerEntry } from '../../../../shared/agent-launch/picker/agent-launch-picker'
+import type { AgentPickerEntry } from '#shared/agent-launch/picker/agent-launch-picker'
 
 const NO_OPTIONS_SURFACE: SessionOptionsSurface = {
   getSnapshot: () => [],
@@ -82,6 +82,8 @@ export function LaunchPromptComposer({
   scopeKey,
   agent,
   worktreeId,
+  skillHostId,
+  skillRepoId,
   hostId,
   holdsFiles = false,
   placeholder,
@@ -96,6 +98,9 @@ export function LaunchPromptComposer({
   agent: TuiAgent
   /** Whose files and skills the prompt can name. */
   worktreeId: string | undefined
+  /** Whose skills the prompt can name while there is no worktree. */
+  skillHostId?: ExecutionHostId | null
+  skillRepoId?: string
   /** Attaches files to the draft while no workspace on this machine is known yet. */
   holdsFiles?: boolean
   hostId?: ExecutionHostId | null
@@ -208,6 +213,8 @@ export function LaunchPromptComposer({
       preserveImageReferences: !onPage,
       ...(worktreeId ? { worktreeId } : {}),
       ...(host ? { launchExecutionHostId: host.id } : {}),
+      ...(skillHostId ? { skillHostId } : {}),
+      ...(skillRepoId ? { skillRepoId } : {}),
       keepDraftUntilAccepted: remote || attachmentUnsupported,
       ...(pageHoldsFiles
         ? { attachmentStagingScope: currentDraftScope(scopeKey) }
@@ -243,7 +250,9 @@ export function LaunchPromptComposer({
       reportComposerError,
       runtimeEnvironmentId,
       scopeKey,
-      worktreeId
+      worktreeId,
+      skillHostId,
+      skillRepoId
     ]
   )
   const notices = useMemo(

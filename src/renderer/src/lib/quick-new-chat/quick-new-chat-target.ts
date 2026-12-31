@@ -3,16 +3,16 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   parseRoutableExecutionHostId,
   type ExecutionHostId
-} from '../../../../shared/execution-host/execution-host'
-import { isThreadHomeRequestOrGroup } from '../../../../shared/folder-workspaces/thread-home'
-import { isFolderRepo } from '../../../../shared/repository/repo-kind'
+} from '#shared/execution-host/execution-host'
+import { isThreadHomeRequestOrGroup } from '#shared/folder-workspaces/thread-home'
+import { isFolderRepo } from '#shared/repository/repo-kind'
 import { isBotHome, type BotHomeOwner } from '#shared/bots/workspaces/bot-homes'
-import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
-import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
-import type { Repo } from '../../../../shared/repository/repo-types'
-import type { Worktree } from '../../../../shared/worktree/types'
-import { getRepoMainWorktreeId } from '../../../../shared/worktree/id'
-import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
+import type { FolderWorkspace } from '#shared/folder-workspaces/folder-workspace-types'
+import type { ProjectGroup } from '#shared/project/groups/project-group-types'
+import type { Repo } from '#shared/repository/repo-types'
+import type { Worktree } from '#shared/worktree/types'
+import { getRepoMainWorktreeId } from '#shared/worktree/id'
+import { parseWorkspaceKey } from '#shared/workspace/identity/workspace-scope'
 
 export type QuickNewChatHostId = Exclude<ExecutionHostId, `ssh:${string}`>
 

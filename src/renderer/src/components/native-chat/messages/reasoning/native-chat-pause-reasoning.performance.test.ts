@@ -36,6 +36,11 @@ it.each([300, 3_000])('joins no earlier words of %i pieces while closed', (piece
   const words = 'reading '.repeat(pieces)
   const first = thought('a', words)
   const view = render(line(first, 'x'))
+  const expanded = view.queryByRole('button', { expanded: true })
+  if (expanded) {
+    fireEvent.click(expanded)
+  }
+  const closed = view.getByRole('button', { expanded: false })
   const join = Array.prototype.join
   let joined = 0
   vi.spyOn(Array.prototype, 'join').mockImplementation(function (this: unknown[], by?: string) {
@@ -48,6 +53,6 @@ it.each([300, 3_000])('joins no earlier words of %i pieces while closed', (piece
   }
   expect(joined).toBe(0)
 
-  fireEvent.click(view.getByRole('button'))
+  fireEvent.click(closed)
   expect(joined).toBeGreaterThan(words.length)
 })

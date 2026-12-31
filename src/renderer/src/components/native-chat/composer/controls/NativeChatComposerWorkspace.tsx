@@ -11,8 +11,8 @@ import { getLocalFileManagerLabel } from '@/lib/files/os-open/local-file-manager
 import { useTranslate } from '@/i18n/use-translate'
 import { usePublishedMachineName } from '@/components/machine-identity/use-published-machine-name'
 import { useRuntimeHostStatusSelector } from '@/store/slices/runtime-status/views/use-runtime-status-view'
-import { getWorktreeGitIdentityDisplay } from '../../../../../../shared/worktree/row-display/git-identity-display'
-import { parseExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import { getWorktreeGitIdentityDisplay } from '#shared/worktree/row-display/git-identity-display'
+import { parseExecutionHostId } from '#shared/execution-host/execution-host'
 import {
   createNativeChatComposerWorkspaceSelector,
   type NativeChatComposerWorkspaceTarget
@@ -133,7 +133,7 @@ export function NativeChatComposerWorkspace({
       {hostId && (
         <span
           className={
-            identity
+            identity || (creationId && !rowWorktreeId)
               ? 'hidden min-w-0 max-w-40 shrink items-center gap-1 @lg:flex'
               : 'hidden min-w-0 max-w-40 shrink items-center gap-1 @sm:flex'
           }

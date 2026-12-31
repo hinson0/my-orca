@@ -14,7 +14,7 @@ import {
   type MigrationProblem,
   type MigrationStatus,
   type OfficialMigrationApi
-} from '../../../../../shared/official-migration'
+} from '#shared/official-migration'
 import { SettingsRow } from '../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { getMigrationSearchEntry } from './official-migration-search'

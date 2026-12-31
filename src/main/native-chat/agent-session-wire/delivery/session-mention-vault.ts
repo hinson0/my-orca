@@ -1,13 +1,13 @@
 import { access, constants, stat } from 'node:fs/promises'
 import type { AgentSessionHandoverContext } from '../host/structured-agent-session-host-types'
-import type { AgentJournalMessageItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
-import { sessionMentionRows } from '../../../../shared/native-chat/session-mention-lookup'
-import { mayContainSessionMention } from '../../../../shared/native-chat/session-mention'
+import type { AgentJournalMessageItem } from '#shared/agent-session/journal/agent-session-journal-types'
+import { sessionMentionRows } from '#shared/native-chat/session-mention-lookup'
+import { mayContainSessionMention } from '#shared/native-chat/session-mention'
 import { isBotGroupMemberSession } from '#shared/bots/groups/bot-group'
 import {
   withSessionMentions,
   type SessionMentionVault
-} from '../../../../shared/native-chat/session-mention-prompt'
+} from '#shared/native-chat/session-mention-prompt'
 
 const localSessionMentionVault: SessionMentionVault = {
   async list() {

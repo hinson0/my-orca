@@ -1,3 +1,4 @@
+import { errorMessage } from '#shared/errors/error-message'
 import { parentPort, workerData } from 'node:worker_threads'
 import { runProcessSync } from '@orca/process-host'
 import { installWorkerSendLedger } from '../worker-threads/worker-send-ledger'
@@ -63,6 +64,6 @@ try {
   parentPort.postMessage({
     ok: false,
     problem: migrationProblem(error, 'storage'),
-    message: error instanceof Error ? error.message : String(error)
+    message: errorMessage(error)
   } satisfies MigrationReply<never>)
 }

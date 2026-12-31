@@ -1,5 +1,5 @@
-import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '../../../shared/app-lifecycle/identity/product-identity'
-import type { MigrationModule, MigrationProblem } from '../../../shared/official-migration'
+import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '#shared/app-lifecycle/identity/product-identity'
+import type { MigrationModule, MigrationProblem } from '#shared/official-migration'
 import type { Translate } from '@/i18n/use-translate'
 import { isWebClientLocation } from './platform/web-client-location'
 

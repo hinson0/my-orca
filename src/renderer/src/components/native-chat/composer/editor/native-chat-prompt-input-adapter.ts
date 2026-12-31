@@ -15,7 +15,7 @@ import {
   type AttachmentPoint
 } from './native-chat-prompt-text-position'
 import { insertPromptPills } from './native-chat-prompt-pill-move'
-import { emptyMarkdownFence } from '../../../../../../shared/native-chat/input/composer/native-chat-markdown-line-edits'
+import { emptyMarkdownFence } from '#shared/native-chat/input/composer/native-chat-markdown-line-edits'
 import type { AttachmentInsertion, NativeChatComposerInput } from './native-chat-composer-input'
 import { focusMountedNativeChatEditor, mountedEditorView } from './native-chat-mounted-editor-view'
 import { nativeChatCaretOnVisualEdge } from './native-chat-prompt-caret-edge'
@@ -312,10 +312,15 @@ export function createNativeChatPromptInput({
       editor.view.dispatch(closeHistory(tr.setMeta('uiEvent', 'paste')).setTime(0))
     }),
     insertFileReferences: whenLive((paths, staged) => {
-      editor.commands.insertContentAt(
-        editor.state.selection.from,
-        paths.flatMap((path) => [fileReferenceContent(path, staged), { type: 'text', text: ' ' }])
+      if (paths.length === 0) {
+        return
+      }
+      const { tr } = editor.state
+      const nodes = paths.map((path) =>
+        editor.schema.nodeFromJSON(fileReferenceContent(path, staged))
       )
+      insertPromptPills(tr, inlinePosition(tr.selection.from), nodes, true)
+      editor.view.dispatch(tr)
     })
   }
   return input

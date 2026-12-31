@@ -1,4 +1,4 @@
-import { warnSessionMentionFailure } from '../../../../../../../shared/native-chat/session-mention-lookup'
+import { warnSessionMentionFailure } from '#shared/native-chat/session-mention-lookup'
 import { sendRuntimePtyInputVerified } from '@/runtime/hosted-terminals/input/runtime-terminal-verified-input'
 import { readRuntimePtySubmitInput } from '@/runtime/hosted-terminals/input/runtime-terminal-submit-input'
 import { isRuntimeRequestUnsent } from '@/runtime/rpc/calls/runtime-rpc-result'

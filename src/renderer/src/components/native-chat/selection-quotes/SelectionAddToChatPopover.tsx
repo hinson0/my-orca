@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { addViewportSizeChangeListener } from '@/lib/window-activity/viewport-size-change-listener'
 import { useTranslate } from '@/i18n/use-translate'
-import { isSelectionChangeFromCopyClamp } from '../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
+import { isSelectionChangeFromCopyClamp } from '#shared/native-chat/input/quotes/native-chat-quote-selection'
 import { isSameSelection, readSelectionEnds } from './selection-ends'
 import {
   SELECTION_POPOVER_PADDING,
@@ -160,7 +160,7 @@ export function SelectionAddToChatPopover({
       {request ? (
         <PopoverContent
           ref={contentRef}
-          className={sideChat ? 'rounded-full' : undefined}
+          tone={sideChat ? 'pill' : 'default'}
           align="start"
           side="top"
           sideOffset={6}
@@ -177,8 +177,7 @@ export function SelectionAddToChatPopover({
             {request.addAction?.kind !== 'hidden' && (
               <Button
                 variant="ghost"
-                className={sideChat ? 'rounded-full' : undefined}
-                size="xs"
+                size={sideChat ? 'xs-round' : 'xs'}
                 onClick={(event) => {
                   // Taken or not (the composer may have locked since), the offer is spent.
                   setRequest(null)
@@ -203,9 +202,8 @@ export function SelectionAddToChatPopover({
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
-                      variant="ghost"
-                      size="xs"
-                      className="rounded-full aria-disabled:cursor-default aria-disabled:hover:bg-transparent"
+                      variant="selection-action"
+                      size="xs-round"
                       aria-disabled={!sideChat.enabled}
                       aria-description={sideChat.enabled ? undefined : sideChat.disabledReason}
                       onClick={() => {

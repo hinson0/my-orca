@@ -1,11 +1,8 @@
 import { Bot, MessagesSquare, type LucideIcon } from 'lucide-react'
 import type { Translate } from '@/i18n/use-translate'
 
-import {
-  sessionMentionKey,
-  sessionMentionToken
-} from '../../../../../../shared/native-chat/session-mention'
-import { aiVaultAgentLabel } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
+import { sessionMentionKey, sessionMentionToken } from '#shared/native-chat/session-mention'
+import { aiVaultAgentLabel } from '#shared/ai-vault/contracts/ai-vault-types'
 import type { NativeChatWorkspaceFiles } from './use-native-chat-mention-files'
 import type { SessionOption, SessionTarget } from './native-chat-session-options'
 import type { NativeChatBotChatRoom } from '../../native-chat-room-context'

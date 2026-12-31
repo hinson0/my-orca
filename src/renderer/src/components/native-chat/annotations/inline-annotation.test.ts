@@ -1,14 +1,13 @@
 // @vitest-environment happy-dom
 import katex from 'katex'
 import { expect, it } from 'vitest'
-import { MARKDOWN_MATH_KATEX_SETTINGS } from '../../../../../shared/markdown/markdown-math-rules'
+import { MARKDOWN_MATH_KATEX_SETTINGS } from '#shared/markdown/markdown-math-rules'
 import {
   captureAnnotationAnchor,
   indexAnnotationText,
-  resolveAnnotationRange,
-  parseInlineAnnotations,
-  withInlineAnnotations
+  resolveAnnotationRange
 } from './inline-annotation'
+import { parseInlineAnnotations, withInlineAnnotations } from '@/lib/annotations/inline-annotation'
 
 function renderMathSpan(source: string, displayMode: boolean): string {
   const html = katex.renderToString(source, { ...MARKDOWN_MATH_KATEX_SETTINGS, displayMode })

@@ -1,3 +1,5 @@
+import { removeTreeKeepingLinkTargetsSync } from '#shared/file-write/windows-transient-lock-removal'
+import { errorMessage } from '#shared/errors/error-message'
 import { lstatSync, mkdirSync, realpathSync, rmSync } from 'node:fs'
 import { dirname, join, sep } from 'node:path'
 import {
@@ -6,7 +8,7 @@ import {
   type MigrationModule,
   type MigrationReceipt,
   type MigrationStatus
-} from '../../shared/official-migration'
+} from '#shared/official-migration'
 import { readPendingProfileProjectMoveIntents } from '../orca-profiles/project-transfer/profile-project-move-record'
 import { acquireProfileStateMaintenance } from '../persistence/profile-state/access/profile-state-access'
 import { syncDirectoryDurablySync } from '../filesystem/durable-file-write'
@@ -135,7 +137,7 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
     } catch (error) {
       // Staging is disposable even after an interrupted launch. Keep the rollback journal until pending is cleared.
       try {
-        rmSync(stage, { recursive: true, force: true })
+        removeTreeKeepingLinkTargetsSync(stage)
       } catch (cleanupError) {
         console.warn('[migration] Could not free staging space', cleanupError)
       }
@@ -149,7 +151,7 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
         success: false,
         signInHints: [],
         problem: migrationProblem(error, backup && !owned ? 'backup' : 'storage'),
-        error: error instanceof Error ? error.message : String(error)
+        error: errorMessage(error)
       }
       console.error('[migration] Transaction failed', id, error)
       let unsavedReceipt: MigrationReceipt | undefined
@@ -162,7 +164,7 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
       cancelPending()
       if (owned) {
         try {
-          rmSync(root, { recursive: true, force: true })
+          removeTreeKeepingLinkTargetsSync(root)
         } catch (cleanupError) {
           console.warn('[migration] Could not remove failed transaction', cleanupError)
         }
@@ -170,7 +172,7 @@ export function createMigration(roots: MigrationRoots & { running: () => boolean
       return unsavedReceipt
     }
     try {
-      rmSync(backup ? root : stage, { recursive: true, force: true })
+      removeTreeKeepingLinkTargetsSync(backup ? root : stage)
       tx.prune()
     } catch (error) {
       console.warn('[migration] Could not prune previous backups', error)

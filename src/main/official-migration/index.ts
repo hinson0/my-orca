@@ -1,13 +1,9 @@
 import { lstat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
-import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '../../shared/app-lifecycle/identity/product-identity'
-import type {
-  MigrationMode,
-  MigrationModule,
-  MigrationReceipt
-} from '../../shared/official-migration'
+import { getAppEnvironment } from '#shared/app-lifecycle/app-environment'
+import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '#shared/app-lifecycle/identity/product-identity'
+import type { MigrationMode, MigrationModule, MigrationReceipt } from '#shared/official-migration'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import {
   currentWorkerEntryLayout,

@@ -12,7 +12,7 @@ import type {
 } from '../../native-chat-mention-chats'
 import type { NativeChatMentionChatDrill } from './use-native-chat-mention-chat-drill'
 import type { NativeChatRoomMention } from '../native-chat-composer-types'
-import type { BotChatTreeChat } from '../../../../../../shared/bots/chat-tree/bot-chat-tree'
+import type { BotChatTreeChat } from '#shared/bots/chat-tree/bot-chat-tree'
 import { categoryKey, nativeChatMentionCategories } from './native-chat-mention-categories'
 import { NativeChatMentionMenu } from './NativeChatAutocompleteMenus'
 
