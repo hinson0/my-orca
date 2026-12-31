@@ -67,14 +67,11 @@ describe('resolveNativeChatSkillDiscoveryContext', () => {
       repos: [repo(), repo({ path: '/srv/shop', executionHostId: 'runtime:env-1' })]
     })
     const targetOn = (hostId: ExecutionHostId) => {
-      const context = resolveNativeChatSkillDiscoveryContext(state, 'start-page:1', {
-        executionHostId: hostId,
+      const context = resolveNativeChatSkillDiscoveryContext(state, 'start-page:1', undefined, {
+        hostId,
         repoId: 'repo-1'
       })
-      if (!context || context.executionHostKind === 'ssh') {
-        throw new Error('Expected a scannable launch host')
-      }
-      return [context.runtimeTarget, context.discoveryTarget]
+      return [context?.runtimeTarget, context?.discoveryTarget]
     }
 
     expect(targetOn('local')).toEqual([{ kind: 'local' }, { cwd: '/work/shop' }])
@@ -110,18 +107,15 @@ describe('resolveNativeChatSkillDiscoveryContext', () => {
     })
 
     // Without an explicit host, ambiguous twins stay refused.
-    expect(
-      resolveNativeChatSkillDiscoveryContext(state, 'start-page:1', { worktreeId: twinId })
-    ).toBeNull()
+    expect(resolveNativeChatSkillDiscoveryContext(state, 'start-page:1', twinId)).toBeNull()
 
     // With StartPage's explicit host selection, the chosen copy resolves cleanly.
-    const context = resolveNativeChatSkillDiscoveryContext(state, 'start-page:1', {
-      worktreeId: twinId,
-      executionHostId: 'runtime:env-1',
+    const context = resolveNativeChatSkillDiscoveryContext(state, 'start-page:1', twinId, {
+      hostId: 'runtime:env-1',
       repoId: 'repo-1'
     })
     expect(context).toEqual({
-      key: JSON.stringify(['environment', 'env-1', 'runtime:env-1', null, twinId, '/work/shop']),
+      key: JSON.stringify(['environment', 'env-1', 'runtime:env-1', null, '/work/shop']),
       cwd: '/work/shop',
       executionHostKind: 'runtime',
       runtimeTarget: { kind: 'environment', environmentId: 'env-1' },
@@ -142,143 +136,12 @@ describe('resolveNativeChatSkillDiscoveryContext', () => {
       resolveNativeChatSkillDiscoveryContext(
         baseState({ repos, worktreesByRepo: { 'repo-1': worktrees } }),
         'start-page:1',
-        { worktreeId: worktrees[0]?.id, executionHostId: 'runtime:env-1', repoId: 'repo-1' }
+        worktrees[0]?.id,
+        { hostId: 'runtime:env-1', repoId: 'repo-1' }
       )?.executionHostKind
 
     expect(kindFor([nestedRepo('t')], [nestedWorktree])).toBe('ssh')
     expect(kindFor([nestedRepo('t')], [])).toBe('ssh')
     expect(kindFor([nestedRepo('t'), nestedRepo('u')], [])).toBe('ssh')
-  })
-
-  it('restricts workspace-less Home discovery to host global skill roots', () => {
-    const localHome = resolveNativeChatSkillDiscoveryContext(baseState(), 'quick-composer', {
-      executionHostId: 'local'
-    })
-    expect(localHome).toMatchObject({
-      cwd: '',
-      executionHostKind: 'local',
-      runtimeTarget: { kind: 'local' },
-      discoveryTarget: { sourceKinds: ['home', 'bundled', 'plugin'] }
-    })
-
-    const remoteHome = resolveNativeChatSkillDiscoveryContext(baseState(), 'quick-composer', {
-      executionHostId: 'runtime:env-1'
-    })
-    expect(remoteHome).toMatchObject({
-      cwd: '',
-      executionHostKind: 'runtime',
-      runtimeTarget: { kind: 'environment', environmentId: 'env-1' },
-      discoveryTarget: { sourceKinds: ['home', 'bundled', 'plugin'] }
-    })
-  })
-
-  it('keeps unhydrated launch worktree identity for host resolution instead of falling back to global roots', () => {
-    const context = resolveNativeChatSkillDiscoveryContext(baseState(), 'quick-composer', {
-      worktreeId: 'repo-remote::/srv/repo-remote',
-      executionHostId: 'runtime:env-1'
-    })
-    expect(context).toMatchObject({
-      cwd: '',
-      executionHostKind: 'runtime',
-      runtimeTarget: { kind: 'environment', environmentId: 'env-1' },
-      discoveryTarget: { worktreeId: 'repo-remote::/srv/repo-remote' }
-    })
-  })
-
-  it('refuses ambiguous twin workspaces unless launchScope names an explicit execution host', () => {
-    const twinWorktreeId = 'repo-twin::/work/twin'
-    const twinState = baseState({
-      repos: [
-        {
-          id: 'repo-twin',
-          path: '/work/twin',
-          displayName: 'twin',
-          badgeColor: '#000',
-          addedAt: 0,
-          executionHostId: 'local'
-        },
-        {
-          id: 'repo-twin',
-          path: '/work/twin',
-          displayName: 'twin',
-          badgeColor: '#000',
-          addedAt: 0,
-          executionHostId: 'runtime:env-1'
-        }
-      ],
-      worktreesByRepo: {
-        'repo-twin': [
-          {
-            id: twinWorktreeId,
-            repoId: 'repo-twin',
-            path: '/work/twin',
-            branch: 'main',
-            head: 'a',
-            isBare: false,
-            isMainWorktree: true,
-            displayName: 'main',
-            comment: '',
-            linkedIssue: null,
-            linkedPR: null,
-            linkedLinearIssue: null,
-            isArchived: false,
-            isUnread: false,
-            isPinned: false,
-            sortOrder: 0,
-            lastActivityAt: 0,
-            hostId: 'local'
-          },
-          {
-            id: twinWorktreeId,
-            repoId: 'repo-twin',
-            path: '/work/twin',
-            branch: 'main',
-            head: 'a',
-            isBare: false,
-            isMainWorktree: true,
-            displayName: 'main',
-            comment: '',
-            linkedIssue: null,
-            linkedPR: null,
-            linkedLinearIssue: null,
-            isArchived: false,
-            isUnread: false,
-            isPinned: false,
-            sortOrder: 0,
-            lastActivityAt: 0,
-            hostId: 'runtime:env-1'
-          }
-        ]
-      }
-    })
-
-    expect(
-      resolveNativeChatSkillDiscoveryContext(twinState, 'launch-prompt', {
-        worktreeId: twinWorktreeId
-      })
-    ).toBeNull()
-
-    expect(
-      resolveNativeChatSkillDiscoveryContext(twinState, 'launch-prompt', {
-        worktreeId: twinWorktreeId,
-        executionHostId: 'local'
-      })
-    ).toMatchObject({
-      executionHostKind: 'local',
-      runtimeTarget: { kind: 'local' },
-      discoveryTarget: { cwd: '/work/twin', worktreeId: twinWorktreeId }
-    })
-  })
-
-  it('marks SSH launch targets without fabricating a local runtimeTarget', () => {
-    const sshContext = resolveNativeChatSkillDiscoveryContext(baseState(), 'quick-composer', {
-      worktreeId: 'ssh-repo::/home/dev/app',
-      executionHostId: 'ssh:dev-box'
-    })
-    expect(sshContext).toEqual({
-      key: JSON.stringify(['ssh', 'ssh:dev-box', 'ssh-repo::/home/dev/app', null]),
-      cwd: '',
-      executionHostKind: 'ssh'
-    })
   })
 })

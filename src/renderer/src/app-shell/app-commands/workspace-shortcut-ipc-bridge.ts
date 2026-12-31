@@ -12,7 +12,6 @@ import { leaveRailPageForWorkspaces } from '@/components/app-rail/app-rail-navig
 import { isWorkspaceBoardAvailable } from '#shared/settings/workspace-board-availability'
 import { toggleAgentDashboardFromShortcut } from './agent-dashboard-command'
 import { openNewWorkspaceFromShortcut } from './new-workspace-command'
-import { openQuickNewChatFromShortcut } from '@/lib/quick-new-chat/quick-new-chat-launch'
 import { toggleQuickOpenFromShortcut } from './quick-open-command'
 import {
   requestStartPageProjectShortcut,
@@ -137,13 +136,6 @@ export function registerWorkspaceShortcutIpcBridge(unsubs: (() => void)[]): void
       openNewWorkspaceFromShortcut(useAppStore.getState(), startInChat)
     })
   )
-  if (window.api.ui.onOpenQuickComposer) {
-    unsubs.push(
-      window.api.ui.onOpenQuickComposer(() => {
-        runBuiltInOrReplacement('composer.quickNew', openQuickNewChatFromShortcut)
-      })
-    )
-  }
   if (window.api.ui.onOpenWorkspaceBoard) {
     unsubs.push(window.api.ui.onOpenWorkspaceBoard(openWorkspaceBoardFromShortcut))
   }

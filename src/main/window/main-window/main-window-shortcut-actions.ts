@@ -49,9 +49,6 @@ export function sendResolvedWindowShortcutAction(
     case 'openNewWorkspace':
       mainWindow.webContents.send('ui:openNewWorkspace', action.startInChat)
       return
-    case 'openQuickComposer':
-      mainWindow.webContents.send('ui:openQuickComposer')
-      return
     case 'openWorkspaceBoard':
       mainWindow.webContents.send('ui:openWorkspaceBoard')
       return

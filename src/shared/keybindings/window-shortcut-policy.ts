@@ -1,4 +1,9 @@
-import { getEffectiveKeybindingsForAction } from './effective'
+import { getKeybindingDefinition } from './definitions'
+import {
+  getEffectiveKeybindingsForAction,
+  isKeybindingAllowedInTerminal,
+  isKeybindingPotentialTerminalConflict
+} from './effective'
 import {
   digitFromInput,
   keybindingMatchesAction,
@@ -7,7 +12,12 @@ import {
 } from './matching'
 import { getKeybindingConflictIdentity, keybindingConflictIdentityForParsed } from './matching-key'
 import { parseKeybinding } from './parser'
-import type { KeybindingMatchOptions, KeybindingOverrides, PhysicalModifierToken } from './types'
+import type {
+  KeybindingActionId,
+  KeybindingMatchOptions,
+  KeybindingOverrides,
+  PhysicalModifierToken
+} from './types'
 
 export type WindowShortcutInput = {
   type?: string
@@ -36,7 +46,6 @@ export type WindowShortcutAction =
   | { type: 'toggleQuickOpen' }
   | { type: 'toggleQuickCommandsMenu' }
   | { type: 'openNewWorkspace'; startInChat: boolean }
-  | { type: 'openQuickComposer' }
   | { type: 'openWorkspaceBoard' }
   | { type: 'openTasks' }
   | { type: 'toggleAgentDashboard' }
@@ -237,10 +246,6 @@ export function resolveWindowShortcutAction(
     return { type: 'openNewWorkspace', startInChat }
   }
 
-  if (keybindingMatchesAction('composer.quickNew', input, platform, keybindings, options)) {
-    return { type: 'openQuickComposer' }
-  }
-
   if (keybindingMatchesAction('workspace.openBoard', input, platform, keybindings, options)) {
     return { type: 'openWorkspaceBoard' }
   }
@@ -304,7 +309,59 @@ export function isPunctuationIndexJump(
   )
 }
 
-export {
-  getWindowShortcutActionId,
-  windowShortcutActionCapturesTerminal
-} from './window-shortcut-action-id'
+export function getWindowShortcutActionId(action: WindowShortcutAction): KeybindingActionId | null {
+  switch (action.type) {
+    case 'zoom':
+      return action.direction === 'in'
+        ? 'zoom.in'
+        : action.direction === 'out'
+          ? 'zoom.out'
+          : 'zoom.reset'
+    case 'openSettings':
+      return 'app.settings'
+    case 'forceReload':
+      return 'app.forceReload'
+    case 'toggleWorktreePalette':
+      return 'worktree.palette'
+    case 'toggleFloatingTerminal':
+      return 'floatingTerminal.toggle'
+    case 'toggleLeftSidebar':
+      return 'sidebar.left.toggle'
+    case 'toggleRightSidebar':
+      return 'sidebar.right.toggle'
+    case 'toggleQuickOpen':
+      return 'worktree.quickOpen'
+    case 'toggleQuickCommandsMenu':
+      return 'tab.openQuickCommandsMenu'
+    case 'openNewWorkspace':
+      return 'workspace.create'
+    case 'openWorkspaceBoard':
+      return 'workspace.openBoard'
+    case 'openTasks':
+      return 'view.tasks'
+    case 'toggleAgentDashboard':
+      return 'dashboard.toggle'
+    case 'switchRecentTab':
+      return 'tab.previousRecent'
+    case 'worktreeHistoryNavigate':
+      return action.direction === 'back' ? 'worktree.history.back' : 'worktree.history.forward'
+    case 'dictationKeyDown':
+      return 'voice.dictation'
+    case 'jumpToWorktreeIndex':
+      return 'workspace.selectByIndex'
+    case 'jumpToTabIndex':
+      return 'tab.selectByIndex'
+  }
+}
+
+export function windowShortcutActionCapturesTerminal(action: WindowShortcutAction): boolean {
+  const actionId = getWindowShortcutActionId(action)
+  if (!actionId) {
+    return false
+  }
+  const definition = getKeybindingDefinition(actionId)
+  if (!definition || isKeybindingAllowedInTerminal(definition)) {
+    return false
+  }
+  return isKeybindingPotentialTerminalConflict(definition)
+}

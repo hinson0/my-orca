@@ -144,10 +144,6 @@ export const uiStateAndMenuCommandsApi = {
       callback(startInChat)
     return subscribeToIpc('ui:openNewWorkspace', listener)
   },
-  onOpenQuickComposer: (callback: () => void): (() => void) => {
-    const listener = (_event: Electron.IpcRendererEvent) => callback()
-    return subscribeToIpc('ui:openQuickComposer', listener)
-  },
   onOpenWorkspaceBoard: (callback: () => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent) => callback()
     return subscribeToIpc('ui:openWorkspaceBoard', listener)
