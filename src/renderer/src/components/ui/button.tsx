@@ -187,7 +187,7 @@ const buttonVariants = cva(
           "h-6 gap-1 rounded-full px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
         'annotation-card': 'h-auto items-start justify-start gap-1.5 py-1 pr-3.5 pl-2 text-left',
         'annotation-pin':
-          'h-5 min-w-5 rounded-full rounded-bl-none border-2 border-media-note-foreground px-0.5 text-2xs leading-none font-semibold tabular-nums shadow-xs focus-visible:border-media-note-foreground focus-visible:ring-2',
+          'h-4 min-w-4 rounded-full rounded-bl-none border border-media-note-foreground px-0.5 text-3xs leading-none font-semibold tabular-nums shadow-xs transition-opacity focus-visible:border-media-note-foreground focus-visible:ring-2 data-[crowded]:opacity-75 data-[crowded]:hover:opacity-100 data-[crowded]:focus-visible:opacity-100',
         // `xs` at 11px with tighter horizontal padding for equal-width paired buttons in narrow sidebars.
         'xs-tight': "h-6 gap-1 rounded-md px-1 text-2xs [&_svg:not([class*='size-'])]:size-3",
         // `xs` at 13px with a 6px radius, for the one action in a 36px browser notice bar.
