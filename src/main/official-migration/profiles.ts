@@ -1,13 +1,14 @@
-import { writeFileSync, lstatSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { removeTreeKeepingLinkTargetsSync } from '#shared/file-write/windows-transient-lock-removal'
+import { writeFileSync, lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
-import type { MigrationMode, MigrationModule } from '../../shared/official-migration'
+import type { MigrationMode, MigrationModule } from '#shared/official-migration'
 import {
   createDefaultLocalOrcaProfile,
   ORCA_PROFILE_INDEX_SCHEMA_VERSION,
   type OrcaProfileIndex,
   type OrcaProfileSummary
-} from '../../shared/orca-profiles/orca-profiles'
-import { PROFILE_STATE_DATABASE_FILE_NAME } from '../../shared/orca-profiles/profile-state-storage-paths'
+} from '#shared/orca-profiles/orca-profiles'
+import { PROFILE_STATE_DATABASE_FILE_NAME } from '#shared/orca-profiles/profile-state-storage-paths'
 import { normalizeProfileIndex } from '../orca-profiles/profile-index-schema'
 import { openWritableProfileStateDatabase } from '../persistence/profile-state/database/profile-state-database'
 import { ProfileStateDatabaseOpenError } from '../persistence/profile-state/database/profile-state-database-errors'
@@ -127,7 +128,7 @@ function readCopy(path: string, id: string) {
     return readProfileStateParsedSnapshot(db).state
   } finally {
     db.close()
-    rmSync(dirname(path), { recursive: true, force: true })
+    removeTreeKeepingLinkTargetsSync(dirname(path))
   }
 }
 
@@ -291,7 +292,7 @@ export function stageProfiles(options: ProfileMigration) {
     } finally {
       destination.close()
       if (!files.includes(file)) {
-        rmSync(dirname(output), { recursive: true, force: true })
+        removeTreeKeepingLinkTargetsSync(dirname(output))
       }
     }
   }

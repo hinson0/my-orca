@@ -10,7 +10,7 @@ import {
   type ChatAttachmentSpan
 } from '../../../../../../shared/native-chat/attachments/native-chat-text-attachment-references'
 import type { AgentJournalMessageItem } from '../../../../../../shared/agent-session/journal/agent-session-journal-types'
-import type { InlineAnnotation } from '@/components/native-chat/annotations/inline-annotation'
+import type { InlineAnnotation } from '@/lib/annotations/inline-annotation'
 import type {
   NativeChatComposerDraft,
   NativeChatComposerDraftImage,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { TopLevelViewSchema } from '../../../../../shared/rpc-contract/client-ui/client-ui-params'
+import { TopLevelViewSchema } from '#shared/rpc-contract/client-ui/client-ui-params'
 import { sanitizeHydratedActiveView } from './ui-slice-hydration-sanitizers'
 
 describe('legacy quick-composer activeView coercion', () => {

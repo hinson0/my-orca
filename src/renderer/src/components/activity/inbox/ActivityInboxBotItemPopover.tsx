@@ -29,9 +29,9 @@ import { registerDictationInputOwner } from '@/components/dictation/dictation-in
 import { BotItemAnswerSentContext } from '@/components/bots/items/questions/bot-item-answer-sent'
 import { BotItemOfflineContext } from '@/components/bots/items/bot-item-offline-context'
 import { BotItemLinkOpenedContext } from '@/components/bots/items/links/bot-item-link-opened'
-import { ActivityItemLinkBotContext } from '@/components/native-chat/markdown/native-chat-markdown-item-links'
-import type { Bot } from '../../../../../shared/bot-types'
-import type { BotItem } from '../../../../../shared/bots/items/bot-items'
+import { ActivityItemLinkBotContext } from '@/components/bots/items/opening/activity-item-link-bot-context'
+import type { Bot } from '#shared/bot-types'
+import type { BotItem } from '#shared/bots/items/bot-items'
 import {
   activityPopoverCollisionPadding,
   readAppHeaderHeight

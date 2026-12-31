@@ -1,4 +1,4 @@
-import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '../../shared/app-lifecycle/identity/product-identity'
+import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '#shared/app-lifecycle/identity/product-identity'
 import type { BrowserWindow } from 'electron'
 import type {
   InstallReadiness,

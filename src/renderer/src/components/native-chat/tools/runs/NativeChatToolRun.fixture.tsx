@@ -1,5 +1,5 @@
-import { getDefaultSettings } from '../../../../../../shared/orca-profiles/constants'
-import type { NativeChatBlock } from '../../../../../../shared/native-chat/native-chat-types'
+import { getDefaultSettings } from '#shared/orca-profiles/constants'
+import type { NativeChatBlock } from '#shared/native-chat/native-chat-types'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import { NativeChatToolRun } from './NativeChatToolRun'
 

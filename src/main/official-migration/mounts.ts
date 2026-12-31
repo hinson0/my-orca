@@ -1,4 +1,4 @@
-import { normalizeRuntimePathForComparison } from '../../shared/file-access/cross-platform-path'
+import { normalizeRuntimePathForComparison } from '#shared/file-access/cross-platform-path'
 import { join } from 'node:path'
 import { isPlainRecord } from '#shared/validation/plain-record'
 import type { ProfileMigration } from './profiles'

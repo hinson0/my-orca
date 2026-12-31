@@ -24,7 +24,7 @@ export function launchWithSessionMentions(
     (args.selectedExecutionHostId ?? plan.executionHostId ?? host) === 'local'
   async function prepare() {
     const { resolveTerminalSessionMentions } =
-      await import('@/components/native-chat/composer/submit/native-chat-pty-session-mentions')
+      await import('@/lib/agent-session/messaging/terminal-session-mentions')
     const path = local && store.getKnownWorktreeById(args.worktreeId, 'local')?.path
     const wslDistro = path
       ? (

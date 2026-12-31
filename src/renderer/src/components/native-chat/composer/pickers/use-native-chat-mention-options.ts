@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, useState } from 'react'
-import { warnSessionMentionFailure } from '../../../../../../shared/native-chat/session-mention-lookup'
+import { warnSessionMentionFailure } from '#shared/native-chat/session-mention-lookup'
 import type { MentionOption, MentionOptionSource } from './native-chat-mention-categories'
 import type { SessionTarget } from './native-chat-session-options'
 

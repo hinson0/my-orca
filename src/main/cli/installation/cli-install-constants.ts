@@ -1,4 +1,4 @@
-import { MAC_COMMAND_NAME } from '../../../shared/app-lifecycle/identity/product-identity'
+import { MAC_COMMAND_NAME } from '#shared/app-lifecycle/identity/product-identity'
 
 export const DEFAULT_MAC_COMMAND_PATH = `/usr/local/bin/${MAC_COMMAND_NAME}`
 export const DEV_COMMAND_NAME = 'orca-dev'

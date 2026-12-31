@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { matchMentionTrigger } from '../../../../../../shared/native-chat/input/composer/native-chat-composer-autocomplete'
+import { matchMentionTrigger } from '#shared/native-chat/input/composer/native-chat-composer-autocomplete'
 import {
   changeMentionCategory,
   mentionCategory,

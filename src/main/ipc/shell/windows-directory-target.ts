@@ -1,5 +1,5 @@
 import { win32 } from 'node:path'
-import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
+import { parseWslUncPath } from '#shared/file-access/wsl-paths'
 import { lstat, readlink, realpath } from '../../filesystem/asar-transparent-fs'
 import {
   readWslDistroDriveMounts,

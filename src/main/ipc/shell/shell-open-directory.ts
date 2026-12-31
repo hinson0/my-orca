@@ -1,4 +1,4 @@
-import type { ShellOpenDirectoryResult } from '../../../shared/shell/opening/shell-open-types'
+import type { ShellOpenDirectoryResult } from '#shared/shell/opening/shell-open-types'
 import { stat } from '../../filesystem/asar-transparent-fs'
 import type { ShellCorePort } from './shell-core-port'
 import {

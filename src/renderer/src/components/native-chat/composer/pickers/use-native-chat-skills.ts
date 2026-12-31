@@ -9,14 +9,11 @@ import {
 } from 'react'
 import { useShallow } from '@/store/shallow'
 import { useAppStore } from '../../../../store/index'
-import type { AgentType } from '../../../../../../shared/agent-status/contracts/agent-status-types'
-import type {
-  DiscoveredSkill,
-  SkillDiscoveryResult
-} from '../../../../../../shared/skills/discovery/skills'
-import { getNativeChatAgentProfile } from '../../../../../../shared/native-chat/input/commands/native-chat-agent-profiles'
-import { nativeChatSkillsForAgent } from '../../../../../../shared/native-chat/input/commands/native-chat-skill-visibility'
-import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import type { AgentType } from '#shared/agent-status/contracts/agent-status-types'
+import type { DiscoveredSkill, SkillDiscoveryResult } from '#shared/skills/discovery/skills'
+import { getNativeChatAgentProfile } from '#shared/native-chat/input/commands/native-chat-agent-profiles'
+import { nativeChatSkillsForAgent } from '#shared/native-chat/input/commands/native-chat-skill-visibility'
+import { readSkillDiscovery } from '@/runtime/skills/configuration/runtime-skills-client'
 import { createPaneDiscoveryCache } from './native-chat-skill-discovery-cache'
 import {
   isNativeChatSkillDiscoveryAwaitingDirectory,
@@ -31,7 +28,7 @@ const DISCOVERY_TIMEOUT_MS = 10_000
 // Exceed WSL’s sequential metadata (5s) and walk (10s) budgets so host timeouts win over the local backstop.
 const DISCOVERY_BACKSTOP_TIMEOUT_MS = 18_000
 
-export type NativeChatSkillDiscovery = {
+type NativeChatSkillDiscovery = {
   status: 'idle' | 'loading' | 'ready' | 'error'
   skills: DiscoveredSkill[]
   error: Error | null
@@ -86,14 +83,15 @@ export function useNativeChatSkills(
   )
   const launchWorktreeId = launchScope?.worktreeId
   const launchExecutionHostId = launchScope?.executionHostId
+  const repoId = launchScope?.repoId
   const normalizedScope = useMemo<NativeChatSkillLaunchScope | undefined>(
     () =>
       launchWorktreeId !== undefined
-        ? { worktreeId: launchWorktreeId, executionHostId: launchExecutionHostId }
+        ? { worktreeId: launchWorktreeId, executionHostId: launchExecutionHostId, repoId }
         : launchExecutionHostId
-          ? { executionHostId: launchExecutionHostId }
+          ? { executionHostId: launchExecutionHostId, repoId }
           : undefined,
-    [launchExecutionHostId, launchWorktreeId]
+    [launchExecutionHostId, launchWorktreeId, repoId]
   )
   const resolvedContext = useMemo(
     () =>
@@ -272,13 +270,10 @@ function getOrStartDiscovery(
   }
   // Local runtime.call ignores timeoutMs; enforce a renderer deadline so stalled scans cannot load forever.
   const request = withDiscoveryTimeout(
-    callRuntimeRpc<SkillDiscoveryResult>(
+    readSkillDiscovery(
       context.runtimeTarget,
-      'skills.discover',
       refresh ? { ...context.discoveryTarget, refresh: true } : context.discoveryTarget,
-      {
-        timeoutMs: DISCOVERY_TIMEOUT_MS
-      }
+      DISCOVERY_TIMEOUT_MS
     ),
     DISCOVERY_BACKSTOP_TIMEOUT_MS
   ).finally(() => {

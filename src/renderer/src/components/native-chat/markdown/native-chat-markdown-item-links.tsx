@@ -2,12 +2,12 @@
 // item (botItemPanel picks the panel). In any other chat they stay plain words: no item opens there.
 // Likewise the exact links Orca gives a bot to its owner's settings (bot-work-intro.ts).
 import {
-  createContext,
   useContext,
   type ComponentPropsWithoutRef,
   type ElementType,
   type KeyboardEvent
 } from 'react'
+import { ActivityItemLinkBotContext } from '@/components/bots/items/opening/activity-item-link-bot-context'
 import type { Components, ExtraProps } from 'react-markdown'
 import type { CommentMarkdownExtension } from '@/components/comment-markdown/CommentMarkdown'
 import {
@@ -72,9 +72,6 @@ function chatGroup(
   const onHost = hostId ? groups.filter((group) => group.hostId === hostId) : groups
   return botOfHomeWorkspace(onHost, workspaceId)
 }
-
-// Activity floats over an unrelated workspace, even when the item belongs to another computer.
-export const ActivityItemLinkBotContext = createContext<Bot | null>(null)
 
 function openChatItem(home: BotItemLinkHome, number: number, always?: Bot): void {
   void runBotItemLinkOpen(

@@ -6,7 +6,7 @@ import {
   subscribeDocumentColorScheme,
   type SyntaxColorScheme
 } from '@/lib/syntax-highlighting/syntax-color-scheme'
-import { markdownFenceInput } from '../../../../../../../shared/native-chat/input/composer/native-chat-markdown-line-edits'
+import { markdownFenceInput } from '#shared/native-chat/input/composer/native-chat-markdown-line-edits'
 import { promptText, promptTextOffset } from '../native-chat-prompt-document'
 import { createComposerCodeHighlights } from './native-chat-composer-code-highlights'
 import { revealDecorations } from './native-chat-composer-markdown-decorations'

@@ -1,9 +1,9 @@
 import { useCallback, useMemo } from 'react'
-import { isAgentChatPermissionMode } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
-import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
-import { isStructuredAgentId } from '../../../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
-import { preSessionSlashCommandAvailable } from '../../../../../../shared/native-chat/input/commands/pre-session-slash-commands'
-import { prepareQueuedMessageEditText } from '../../../../../../shared/native-chat/input/queued-messages/queued-message-edit-command'
+import { isAgentChatPermissionMode } from '#shared/agent-launch/permissions/agent-chat-permission-mode'
+import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '#shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
+import { isStructuredAgentId } from '#shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
+import { preSessionSlashCommandAvailable } from '#shared/native-chat/input/commands/pre-session-slash-commands'
+import { prepareQueuedMessageEditText } from '#shared/native-chat/input/queued-messages/queued-message-edit-command'
 import { structuredAgentSessionTargetForHost } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import type { NativeChatSkillLaunchScope } from './native-chat-skill-discovery-context'
 import { useNativeChatPickedAgentCommands } from './use-native-chat-picked-agent-commands'
@@ -24,8 +24,8 @@ import {
   type MentionNavigation
 } from './use-native-chat-mention-list'
 import type { NativeChatComposerRoom } from '../native-chat-composer-types'
-import type { NativeChatPickerItem } from '../../../../../../shared/native-chat/input/composer/native-chat-picker-items'
-import { isNativeChatSideChatCommand } from '../../../../../../shared/native-chat/input/commands/native-chat-side-chat-command'
+import type { NativeChatPickerItem } from '#shared/native-chat/input/composer/native-chat-picker-items'
+import { isNativeChatSideChatCommand } from '#shared/native-chat/input/commands/native-chat-side-chat-command'
 
 type PickerArgs = Parameters<typeof useNativeChatPickerState>[0]
 type ResumeArgs = Parameters<typeof useNativeChatResumeCommand>[0]
@@ -124,24 +124,23 @@ export function useNativeChatComposerCommandPicker(
       ),
     [agent, reported, hostSetsGoals, hostSetsInteractionMode, opensMcpPanel]
   )
-  const preSessionAvailable =
-    mode === 'launch'
-      ? preSessionSlashCommandAvailable({ mode: 'launch' })
-      : mode === 'pending'
-        ? preSessionSlashCommandAvailable({ mode: 'pending', options: optionSnapshot ?? [] })
-        : null
-  const commandAvailable = (name: string): boolean => {
-    if (mode === undefined) {
-      return true
+  const acceptsCommandText = useMemo(() => {
+    if (mode === undefined || mode === 'edit') {
+      return mode === 'edit' ? acceptsText : undefined
     }
-    return preSessionAvailable ? preSessionAvailable(name) : acceptsText(`/${name}`)
-  }
+    const available = preSessionSlashCommandAvailable(
+      mode === 'launch' ? { mode } : { mode, options: optionSnapshot ?? [] }
+    )
+    return (text: string) => available(text.replace(/^\//, ''))
+  }, [mode, optionSnapshot, acceptsText])
+  const skillHostId = structuredTransport?.skillHostId ?? launchExecutionHostId
+  const repoId = structuredTransport?.skillRepoId
   const launchScope: NativeChatSkillLaunchScope | undefined = !preLaunch
     ? undefined
     : worktreeId !== undefined
-      ? { worktreeId, executionHostId: launchExecutionHostId }
-      : launchExecutionHostId
-        ? { executionHostId: launchExecutionHostId }
+      ? { worktreeId, executionHostId: skillHostId, repoId }
+      : skillHostId
+        ? { executionHostId: skillHostId, repoId }
         : undefined
   const onPickerDemand = usesQueriedCommands
     ? queriedCommands.setOpen
@@ -153,7 +152,8 @@ export function useNativeChatComposerCommandPicker(
     ...(launchScope ? { launchScope } : {}),
     ...editor,
     agentCommands,
-    commandAvailable,
+    // Not wrapped in a closure here: its scope would keep every earlier chat's picker reachable.
+    acceptsCommandText,
     sessionSkills,
     mentionNameMatches: useNativeChatMentionNameMatches(room, navigation),
     onPickerDemand,

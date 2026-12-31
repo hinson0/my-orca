@@ -1,8 +1,8 @@
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react'
 import { Package } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
-import { createNativeChatFileHref } from '../../../../../../shared/native-chat/file-access/native-chat-href-routing'
-import { firstAbsoluteChatPath } from '../../../../../../shared/native-chat/input/composer/native-chat-picker-items'
+import { createNativeChatFileHref } from '#shared/native-chat/file-access/native-chat-href-routing'
+import { firstAbsoluteChatPath } from '#shared/native-chat/input/composer/native-chat-picker-items'
 import { useNativeChatFileOpen } from '../../links/actions/native-chat-link-click-context'
 import { NativeChatPromptPill } from './NativeChatPromptPill'
 

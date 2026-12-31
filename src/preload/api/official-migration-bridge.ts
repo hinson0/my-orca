@@ -1,5 +1,5 @@
 import { ipcRenderer } from 'electron'
-import type { MigrationStartResult, OfficialMigrationApi } from '../../shared/official-migration'
+import type { MigrationStartResult, OfficialMigrationApi } from '#shared/official-migration'
 import { awaitBeforeUnloadCheckpoint } from '../renderer/renderer-runtime'
 import { prepareAndInvokeAppRestart } from '../renderer/restart/renderer-restart-wiring'
 

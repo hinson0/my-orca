@@ -1,4 +1,4 @@
-import { APP_ID } from '../../../shared/app-lifecycle/identity/product-identity'
+import { APP_ID } from '#shared/app-lifecycle/identity/product-identity'
 import { spawn } from 'node:child_process'
 import { runProcess } from '@orca/process-host'
 import { assertTeamAllowsComputerUse } from '../computer-team-policy'

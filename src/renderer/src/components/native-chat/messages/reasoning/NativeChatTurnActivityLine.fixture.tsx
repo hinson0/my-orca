@@ -1,6 +1,6 @@
-import { getDefaultSettings } from '../../../../../../shared/orca-profiles/constants'
+import { getDefaultSettings } from '#shared/orca-profiles/constants'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
-import type { NativeChatLiveLine } from '../../../../../../shared/native-chat/transcript/row-content/native-chat-live-line'
+import type { NativeChatLiveLine } from '#shared/native-chat/transcript/row-content/native-chat-live-line'
 import { NativeChatReasoningBody } from './NativeChatReasoningDisclosure'
 import { useNativeChatStartingActivity } from '../../session/status/use-native-chat-starting-activity'
 import { NativeChatTurnActivityLine } from './NativeChatTurnActivityLine'

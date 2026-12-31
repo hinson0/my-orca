@@ -1,4 +1,4 @@
-import { PRODUCT_NAME } from '../../shared/app-lifecycle/identity/product-identity'
+import { PRODUCT_NAME } from '#shared/app-lifecycle/identity/product-identity'
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { constants } from 'node:fs'
@@ -10,8 +10,8 @@ import {
   ORCA_APP_ID,
   parseLocalBuildCompatibility,
   type LocalBuildCompatibility
-} from '../../shared/remote-runtime/orcad-distribution/local-build-compatibility'
-import { isValidAppVersion } from '../../shared/app-lifecycle/identity/app-version'
+} from '#shared/remote-runtime/orcad-distribution/local-build-compatibility'
+import { isValidAppVersion } from '#shared/app-lifecycle/identity/app-version'
 
 const MAX_MANIFEST_BYTES = 256 * 1024
 const MAX_COMPATIBILITY_BYTES = 64 * 1024

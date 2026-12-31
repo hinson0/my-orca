@@ -3,11 +3,9 @@ import {
   assertStructuredAgentResolutionCurrent,
   type StructuredAgentResolutionOperation
 } from '../../native-chat/agent-launch/structured-agent-command-resolution'
-import {
-  compareAppVersions,
-  parseCliVersion
-} from '../../../shared/app-lifecycle/identity/app-version'
+import { compareAppVersions, parseCliVersion } from '#shared/app-lifecycle/identity/app-version'
 import { runProcess } from '@orca/process-host'
+import { parseAntigravityCliVersion } from '../../antigravity/antigravity-cli-version'
 import {
   agentCliMinimumVersion,
   type AgentCliMinimumVersionPolicy
@@ -18,7 +16,7 @@ import { windowsDiscovery } from '../../worker-thread-child-process/windows-disc
 import {
   isWindowsNoMemoryExitCode,
   windowsPathLength
-} from '../../../shared/shell/launch/windows-path-budget'
+} from '#shared/shell/launch/windows-path-budget'
 import {
   invalidateAgentCliVersionCache,
   readCachedVersionWithProbe,
@@ -40,6 +38,7 @@ export type AgentCliVersionCheck =
   | { status: 'unknown' | 'missing' | 'cwdAccessDenied'; version: null }
 
 export type AgentCliVersionInput = Pick<ProcessSpec, 'program' | 'cwd' | 'env'> & {
+  agent?: string
   operation?: StructuredAgentResolutionOperation
   timeoutMs?: number | null
   prefixArgs?: readonly string[]
@@ -59,7 +58,7 @@ export type AgentCliVersionReader = (
 
 export function readCachedAgentCliVersion(
   input: AgentCliVersionInput,
-  parseVersion: typeof parseCliVersion = parseCliVersion,
+  parseVersion: typeof parseCliVersion = versionParser(input.agent),
   shouldCache?: (version: string) => boolean
 ): Promise<AgentCliVersionProbeOutcome> {
   return readCachedVersionWithProbe(
@@ -83,7 +82,7 @@ export async function checkAgentCliVersion(
   }
   const { version, started, cwdAccessDenied } = await (read
     ? read(input)
-    : readCachedAgentCliVersion(input, parseCliVersion, isSupported))
+    : readCachedAgentCliVersion(input, undefined, isSupported))
   if (version === null) {
     if (cwdAccessDenied) {
       return { status: 'cwdAccessDenied', version: null }
@@ -111,12 +110,16 @@ async function cwdDenied(cwd: string | undefined, spawnError: unknown): Promise<
   return access(cwd, constants.X_OK).then(() => false, isPermissionError)
 }
 
+function versionParser(agent: string | undefined): typeof parseCliVersion {
+  return agent === 'antigravity' ? parseAntigravityCliVersion : parseCliVersion
+}
+
 export async function readAgentCliVersion(
   input: AgentCliVersionInput,
-  parseVersion: typeof parseCliVersion = parseCliVersion,
+  parseVersion?: typeof parseCliVersion,
   preResolved?: ReadyVersionProbeSpawn
-): Promise<AgentCliVersionProbeOutcome> {
-  const { prefixArgs = [], operation, timeoutMs = 5_000, ...launch } = input
+): ReturnType<AgentCliVersionReader> {
+  const { agent, prefixArgs = [], operation, timeoutMs = 5_000, ...launch } = input
   assertStructuredAgentResolutionCurrent(operation)
   const resolved = preResolved ?? (await resolveVersionProbeSpawn(launch, operation))
   if (resolved.kind === 'absent') {
@@ -189,7 +192,8 @@ export async function readAgentCliVersion(
       !isWindowsNoMemoryExitCode(result.code)
     return ranToFailure ? { version: null, refused: true } : { version: null }
   }
-  const version = parseVersion(output)
+  const parse = parseVersion ?? versionParser(agent)
+  const version = parse(output)
   if (version === null) {
     warn('printed no version', output)
     return { version: null }

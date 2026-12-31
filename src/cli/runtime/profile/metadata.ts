@@ -1,7 +1,7 @@
 import {
   getPlatformUserDataPath,
   userDataOverride
-} from '../../../shared/app-lifecycle/identity/product-user-data-path'
+} from '#shared/app-lifecycle/identity/product-user-data-path'
 import { homedir } from 'node:os'
 import { readFileSync, statSync } from 'node:fs'
 import {

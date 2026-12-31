@@ -1,7 +1,7 @@
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react'
 import { MessagesSquare } from 'lucide-react'
-import { aiVaultAgentLabel } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
-import { sessionMentionsAt } from '../../../../../../shared/native-chat/session-mention'
+import { aiVaultAgentLabel } from '#shared/ai-vault/contracts/ai-vault-types'
+import { sessionMentionsAt } from '#shared/native-chat/session-mention'
 import { NativeChatPromptPill } from './NativeChatPromptPill'
 
 export function NativeChatSessionMentionPill({ node, selected }: NodeViewProps) {

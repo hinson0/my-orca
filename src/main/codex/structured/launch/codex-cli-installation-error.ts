@@ -2,7 +2,7 @@ import { compareAppVersions } from '#shared/app-lifecycle/identity/app-version'
 import {
   CODEX_MINIMUM_SUPPORTED_VERSION,
   parseCodexCliVersion
-} from '../../../../shared/agent-launch/startup/codex-cli-installation'
+} from '#shared/agent-launch/startup/codex-cli-installation'
 import {
   checkAgentCliVersion,
   readAgentCliVersion,

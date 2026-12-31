@@ -3,8 +3,8 @@ import { selectFloatingWorkspaceEnabled } from '@/store/workspaces/floating/floa
 import {
   aiVaultScanNoticeIssues,
   blockingAiVaultScanIssue
-} from '../../../../../../shared/ai-vault/scanning/ai-vault-scan-issue-state'
-import { createNonSecureContextUuid } from '../../../../../../shared/identifiers/non-secure-context-uuid'
+} from '#shared/ai-vault/scanning/ai-vault-scan-issue-state'
+import { createNonSecureContextUuid } from '#shared/identifiers/non-secure-context-uuid'
 import {
   getActivityThreadInputs,
   readActivityInboxThreadSnapshot
@@ -17,21 +17,18 @@ import { getProjectHostSetupProjectionFromState } from '@/store/projects/project
 import { useAppStore } from '@/store'
 import { getIndexedAllWorktrees } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import { getTerminalTabOwnerWorktreeId } from '@/store/terminals/ownership/terminal-tab-owner-index'
-import { chatPaneKey } from '../../../../../../shared/agent-session/view/structured-agent-session-projection'
+import { chatPaneKey } from '#shared/agent-session/view/structured-agent-session-projection'
 import {
   aiVaultHistoryAgents,
   isAiVaultAgent,
   isAiVaultScanCancelledError,
   type AiVaultSession
-} from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
-import { warnSessionMentionFailure } from '../../../../../../shared/native-chat/session-mention-lookup'
-import { folderLabel } from '../../../../../../shared/ai-vault/session-display/ai-vault-session-filters'
-import { createAiVaultSessionWorktreeResolver } from '../../../../../../shared/ai-vault/session-display/ai-vault-session-worktree'
-import { toRuntimeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
-import {
-  sessionMentionKey,
-  type SessionMention
-} from '../../../../../../shared/native-chat/session-mention'
+} from '#shared/ai-vault/contracts/ai-vault-types'
+import { warnSessionMentionFailure } from '#shared/native-chat/session-mention-lookup'
+import { folderLabel } from '#shared/ai-vault/session-display/ai-vault-session-filters'
+import { createAiVaultSessionWorktreeResolver } from '#shared/ai-vault/session-display/ai-vault-session-worktree'
+import { toRuntimeExecutionHostId } from '#shared/execution-host/execution-host'
+import { sessionMentionKey, type SessionMention } from '#shared/native-chat/session-mention'
 
 export type SessionOption = SessionMention & { at: number }
 

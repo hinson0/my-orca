@@ -2,7 +2,8 @@ import type { AgentSessionExecutionLocation } from '#shared/agent-session/lifecy
 import { errnoCodeOrUnknown } from '#shared/errors/errno-code'
 import {
   THREAD_HOME_GROUP_PREFIX,
-  THREAD_HOME_REQUEST
+  THREAD_HOME_REQUEST,
+  isThreadWorkspaceId
 } from '#shared/folder-workspaces/thread-home'
 import type { RuntimeGroupFolderCreateInput } from '../workspaces/creation/runtime-group-folder-setup'
 import { randomUUID } from 'node:crypto'
@@ -59,9 +60,7 @@ export function isThreadHomeGroup(group: ProjectGroup) {
     (group.createdFrom === 'thread-home' ||
       (group.createdFrom === 'manual' && group.id.startsWith(THREAD_HOME_GROUP_PREFIX))) &&
     isRepoOnCatalogHost(group) &&
-    (group.parentPath === null ||
-      normalizeRuntimePathForComparison(group.parentPath) ===
-        normalizeRuntimePathForComparison(join(threadFoldersPath(), 'home')))
+    (group.parentPath === null || isLegacyThreadHomeFolder(group.parentPath))
   )
 }
 
@@ -117,9 +116,13 @@ export async function createThreadWorkspace(
 }
 
 export function isThreadFolder(workspaceId: string, folderPath: string) {
+  return isThreadWorkspaceId(workspaceId) && folderPath === join(threadFoldersPath(), workspaceId)
+}
+
+export function isLegacyThreadHomeFolder(folderPath: string) {
   return (
-    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(workspaceId) &&
-    folderPath === join(threadFoldersPath(), workspaceId)
+    normalizeRuntimePathForComparison(folderPath) ===
+    normalizeRuntimePathForComparison(join(threadFoldersPath(), 'home'))
   )
 }
 

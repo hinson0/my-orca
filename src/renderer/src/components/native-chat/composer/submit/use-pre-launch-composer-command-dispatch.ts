@@ -1,23 +1,23 @@
 import { useCallback, useState } from 'react'
-import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
-import type { AgentType } from '../../../../../../shared/agent-status/contracts/agent-status-types'
-import { structuredAgentSessionSeedCatalog } from '../../../../../../shared/agent-session/options/model-catalog/structured-agent-session-seed-catalog'
-import { encodeStructuredAgentSessionOptionValue } from '../../../../../../shared/agent-session/options/selection/structured-agent-session-option-codec'
+import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
+import type { AgentType } from '#shared/agent-status/contracts/agent-status-types'
+import { structuredAgentSessionSeedCatalog } from '#shared/agent-session/options/model-catalog/structured-agent-session-seed-catalog'
+import { encodeStructuredAgentSessionOptionValue } from '#shared/agent-session/options/selection/structured-agent-session-option-codec'
 import {
   settleStructuredAgentSessionBuiltinCatalog,
   type StructuredAgentSessionOptionState
-} from '../../../../../../shared/agent-session/options/structured-agent-session-options'
-import { structuredAgentSessionFirstFrameOptionState } from '../../../../../../shared/agent-session/options/view/structured-agent-session-first-frame'
-import { canSetStructuredAgentSessionOption } from '../../../../../../shared/agent-session/options/view/structured-agent-session-option-snapshot'
+} from '#shared/agent-session/options/structured-agent-session-options'
+import { structuredAgentSessionFirstFrameOptionState } from '#shared/agent-session/options/view/structured-agent-session-first-frame'
+import { canSetStructuredAgentSessionOption } from '#shared/agent-session/options/view/structured-agent-session-option-snapshot'
 import {
   dispatchStructuredAgentSessionComposerCommand,
   type StructuredAgentSessionComposerOptions
-} from '../../../../../../shared/agent-session/view/structured-agent-session-composer'
+} from '#shared/agent-session/view/structured-agent-session-composer'
 import type {
   SessionOptionDescriptor,
   SessionOptionValue,
   SessionOptionsSurface
-} from '../../../../../../shared/native-chat/input/native-chat-session-options'
+} from '#shared/native-chat/input/native-chat-session-options'
 import type { NativeChatOptionPickerRequest } from '../../session/options/controls/native-chat-option-picker-request'
 import { localizeStructuredComposerOutcome } from './structured-composer-command-error-text'
 import type { NativeChatStructuredComposerTransport } from './native-chat-structured-composer-transport'

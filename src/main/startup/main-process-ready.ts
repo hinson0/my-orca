@@ -1,5 +1,5 @@
-import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '../../shared/app-lifecycle/identity/product-identity'
-import { isDesktopCoreOwnerBackend } from '../../shared/backend/desktop-core-owner-switch'
+import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '#shared/app-lifecycle/identity/product-identity'
+import { isDesktopCoreOwnerBackend } from '#shared/backend/desktop-core-owner-switch'
 import { BrowserHubClosedError } from '../browser/hub/browser-hub-loader'
 import { mainProcessState as state } from './main-process-state'
 import { markHostShuttingDown } from '../host/host-shutdown-state'

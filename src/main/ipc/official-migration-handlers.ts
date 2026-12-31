@@ -1,10 +1,10 @@
 import { app, ipcMain, type IpcMainInvokeEvent } from 'electron'
-import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '../../shared/app-lifecycle/identity/product-identity'
+import { IS_OFFICIAL_ORCA_DISTRIBUTION } from '#shared/app-lifecycle/identity/product-identity'
 import type {
   MigrationMode,
   MigrationModule,
   MigrationStartResult
-} from '../../shared/official-migration'
+} from '#shared/official-migration'
 import { officialMigration, migrationProblem, MigrationError } from '../official-migration'
 import { mainProcessState } from '../startup/main-process-state'
 import { quitForRegisteredRelaunch, relaunchApp } from '../startup/quit/app-relaunch'

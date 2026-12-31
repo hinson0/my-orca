@@ -139,8 +139,8 @@ export function AnnotationPins({ messageId }: { messageId: string }): React.JSX.
             key={item.kind === 'saved' ? item.annotation.id : 'draft'}
             type="button"
             variant="media-note"
-            size="icon-xs"
-            className="pointer-events-auto absolute z-10 h-4 min-w-4 w-auto rounded-full px-1 text-3xs font-semibold tabular-nums shadow-xs focus-visible:ring-2 focus-visible:ring-ring"
+            size="annotation-pin"
+            className="pointer-events-auto absolute z-10"
             aria-label={t('components.native-chat.annotation.edit', 'Edit annotation {{number}}', {
               number: index + 1
             })}

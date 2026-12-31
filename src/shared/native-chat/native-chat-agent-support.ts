@@ -1,13 +1,10 @@
 import type { TuiAgent } from '../agent-launch/catalog/tui-agent'
+import { resolveNativeChatTranscriptAgent } from '../agent-status/identity/agent-transcript'
 
-export type NativeChatTranscriptAgent =
-  | 'claude'
-  | 'codex'
-  | 'copilot'
-  | 'grok'
-  | 'muse'
-  | 'omp'
-  | 'opencode'
+export {
+  resolveNativeChatTranscriptAgent,
+  type NativeChatTranscriptAgent
+} from '../agent-status/identity/agent-transcript'
 
 /** Agents whose transcripts the native chat view can parse and render. */
 export const NATIVE_CHAT_SUPPORTED_AGENT_LIST: readonly TuiAgent[] = [
@@ -62,28 +59,6 @@ export function nativeChatAskRequiresTerminal(agent: string | null | undefined):
 /** OpenCode confirms an interrupt with a second Escape; Claude Code and Codex read Esc-Esc at an idle prompt as rewind. */
 export function nativeChatStopSendsSecondEscape(agent: string | null | undefined): boolean {
   return resolveNativeChatTranscriptAgent(agent) === 'opencode'
-}
-
-export function resolveNativeChatTranscriptAgent(
-  agent: string | null | undefined
-): NativeChatTranscriptAgent | null {
-  // OpenClaude writes Claude transcripts but retains distinct launch/UI identity.
-  if (agent === 'claude' || agent === 'openclaude') {
-    return 'claude'
-  }
-  if (agent === 'opencode' || agent === 'opencode2' || agent === 'zcode') {
-    return 'opencode'
-  }
-  if (
-    agent === 'codex' ||
-    agent === 'copilot' ||
-    agent === 'grok' ||
-    agent === 'muse' ||
-    agent === 'omp'
-  ) {
-    return agent
-  }
-  return null
 }
 
 export function nativeChatApprovalAcceptKey(agent: string | null | undefined): string {

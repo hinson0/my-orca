@@ -1,82 +1,80 @@
-import type { ActivityMarkPatch } from '../../../shared/agent-status/activity-marks/activity-mark-patch'
+import type { PtyManagementApi } from '../terminal/pty-management-api'
+import type { ActivityMarkPatch } from '#shared/agent-status/activity-marks/activity-mark-patch'
 import type { SleepingMailUiApi } from './ui-sleeping-mail-api'
 import type { WslMoveTypingLockUiApi } from './ui-wsl-move-typing-lock-api'
 import type {
   RuntimeEditorTabReveal,
   RuntimeFileOpenPosition
-} from '../../../shared/file-access/runtime-editor-file-open'
-import type { JiraQuickFilterState } from '../../../shared/jira/jira-quick-filters'
-import type {
-  JiraSavedFilterState,
-  JiraSavedFilterMutation
-} from '../../../shared/jira/jira-saved-filters'
-import type { BrowserTabCreateRequest } from '../../../shared/browser/workspaces/browser-tab-create-request'
-import type { MarkdownDocument } from '../../../shared/file-listing/file-document'
-import type { PersistedUIState } from '../../../shared/orca-profiles/persisted-ui-state-types'
-import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
+} from '#shared/file-access/runtime-editor-file-open'
+import type { JiraQuickFilterState } from '#shared/jira/jira-quick-filters'
+import type { JiraSavedFilterState, JiraSavedFilterMutation } from '#shared/jira/jira-saved-filters'
+import type { BrowserTabCreateRequest } from '#shared/browser/workspaces/browser-tab-create-request'
+import type { MarkdownDocument } from '#shared/file-listing/file-document'
+import type { PersistedUIState } from '#shared/orca-profiles/persisted-ui-state-types'
+import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
 import type {
   AgentLaunchTabPublishReply,
   AgentLaunchTabViewerRule,
   AgentLaunchTabPublishRequest
-} from '../../../shared/agent-launch/contracts/agent-launch-tab-publication'
+} from '#shared/agent-launch/contracts/agent-launch-tab-publication'
 import type { UiActivateWorktreePayload } from './ui-activate-worktree-payload'
-import type { AgentLaunchPaneVerdictEvent } from '../../../shared/agent-launch/contracts/agent-launch-pane-verdict'
-import type { PaneLaunchRecipe } from '../../../shared/terminal/pty/lifecycle/terminal-attachment-launch-result'
+import type { AgentLaunchPaneVerdictEvent } from '#shared/agent-launch/contracts/agent-launch-pane-verdict'
+import type { PaneLaunchRecipe } from '#shared/terminal/pty/lifecycle/terminal-attachment-launch-result'
 import type {
   TerminalPaneMoveToNewTabReply,
   TerminalPaneMoveToNewTabRequest
-} from '../../../shared/workspace-layout/terminal-topology/terminal-leaf-move'
+} from '#shared/workspace-layout/terminal-topology/terminal-leaf-move'
 import type {
   TerminalPaneRevealReply,
   TerminalPaneRevealRequest
-} from '../../../shared/workspace-layout/terminal-surfaces/terminal-pane-reveal'
+} from '#shared/workspace-layout/terminal-surfaces/terminal-pane-reveal'
 import type {
   AgentPaneActivityReply,
   AgentPaneActivityRequest
-} from '../../../shared/agent-status/presentation/agent-list-status'
-import type { RuntimeNavigationTarget } from '../../../shared/remote-runtime/session-graph/runtime-navigation'
+} from '#shared/agent-status/presentation/agent-list-status'
+import type { RuntimeNavigationTarget } from '#shared/remote-runtime/session-graph/runtime-navigation'
 import type {
   ProjectMovePauseMessage,
   ProjectMovePauseResponse
-} from '../../../shared/project/move/project-move-pause'
+} from '#shared/project/move/project-move-pause'
 import type { TerminalSurfaceCloseNotice } from '#shared/workspace-layout/terminal-surfaces/terminal-surface-close-target'
-import type { FeatureInteractionId } from '../../../shared/feature-education/interactions/feature-interaction-catalog'
-import type { KeybindingActionId } from '../../../shared/keybindings/types'
-import type { AppMenuSelectionAction } from '../../../shared/ui-chrome/app-menu-selection-action'
-import type { BrowserFindSource } from '../../../shared/browser/guest-lifecycle/browser-find-source'
+import type { FeatureInteractionId } from '#shared/feature-education/interactions/feature-interaction-catalog'
+import type { KeybindingActionId } from '#shared/keybindings/types'
+import type { AppMenuSelectionAction } from '#shared/ui-chrome/app-menu-selection-action'
+import type { BrowserFindSource } from '#shared/browser/guest-lifecycle/browser-find-source'
 import type {
   BrowserHistoryNavigateCommand,
   BrowserPageCommandTarget,
   BrowserPageTabShortcut
-} from '../../../shared/browser/guest-lifecycle/browser-page-command-target'
-import type { BrowserPageZoomCommand } from '../../../shared/browser/site-settings/browser-page-zoom'
+} from '#shared/browser/guest-lifecycle/browser-page-command-target'
+import type { BrowserPageZoomCommand } from '#shared/browser/site-settings/browser-page-zoom'
 import type {
   AgentProviderSessionMetadata,
   SleepingAgentLaunchConfig
-} from '../../../shared/agent-session/lifecycle/agent-session-resume'
-import type { TerminalPaneSplitSource } from '../../../shared/feature-education/feature-education-telemetry'
-import type { RendererTerminalSplitRequest } from '../../../shared/workspace-layout/terminal-topology/renderer-terminal-split-request'
-import type { RuntimeMobileSessionTabMove } from '../../../shared/remote-runtime/session-graph/runtime-session-contracts'
+} from '#shared/agent-session/lifecycle/agent-session-resume'
+import type { TerminalPaneSplitSource } from '#shared/feature-education/feature-education-telemetry'
+import type { RendererTerminalSplitRequest } from '#shared/workspace-layout/terminal-topology/renderer-terminal-split-request'
+import type { RuntimeMobileSessionTabMove } from '#shared/remote-runtime/session-graph/runtime-session-contracts'
 import type {
   RuntimeTerminalCreateRequestPayload,
   RuntimeTerminalPresentation
-} from '../../../shared/terminal/runtime/runtime-terminal-contracts'
-import type { TerminalTabCreateReply } from '../../../shared/workspace-layout/terminal-surfaces/terminal-reveal-identity'
+} from '#shared/terminal/runtime/runtime-terminal-contracts'
+import type { TerminalTabCreateReply } from '#shared/workspace-layout/terminal-surfaces/terminal-reveal-identity'
 import type {
   TerminalTabCloseRequest,
   TerminalTabCloseResponse
-} from '../../../shared/workspace-layout/terminal-surfaces/terminal-tab-close'
+} from '#shared/workspace-layout/terminal-surfaces/terminal-tab-close'
 import type {
   SessionTabCloseRequest,
   SessionTabCloseResponse
-} from '../../../shared/workspace-layout/client-views/session-tab-close'
-import type { WorkspaceSleepNotice } from '../../../shared/workspace/lifecycle/workspace-sleep'
+} from '#shared/workspace-layout/client-views/session-tab-close'
+import type { WorkspaceSleepNotice } from '#shared/workspace/lifecycle/workspace-sleep'
 import type {
   RemoteCliBrowserScopeQuery,
   RemoteCliBrowserScopeReply
-} from '../../../shared/browser/client-hosting/desktop-browser-bridge-protocol'
-import type { OpenInMainWindowRequest } from '../../../shared/window-ownership/main-window-view-request'
-import type { AgentHeldForUnsentTextEvent } from '../../../shared/agent-accounts/usage-limited-switch'
+} from '#shared/browser/client-hosting/desktop-browser-bridge-protocol'
+import type { OpenInMainWindowRequest } from '#shared/window-ownership/main-window-view-request'
+import type { AgentHeldForUnsentTextEvent } from '#shared/agent-accounts/usage-limited-switch'
 
 export type CloseActiveTabPayload = { sourceId: string }
 
@@ -103,10 +101,14 @@ export type UiCommandEventApi = {
   consumePendingOpenMainView?: () => Promise<OpenInMainWindowRequest | null>
   /** Main confirmed Quit Completely; consume the request before acting. */
   onQuitAndStopAllSessions: (callback: () => void) => () => void
-  /** Consumes the one-shot Quit Completely request; true at most once per request. */
-  consumePendingQuitAndStopAllSessions: () => Promise<boolean>
+  /** False when empty, true for local ownership, or the backend that was confirmed. */
+  consumePendingQuitAndStopAllSessions: () => Promise<boolean | { backendIncarnation: string }>
+  stopDaemonSessionsForQuit?: (
+    backendIncarnation: string
+  ) => ReturnType<PtyManagementApi['killAll']>
+  stopPtyForQuit?: (backendIncarnation: string, id: string) => Promise<void | false>
   /** Tells main every session stopped; false when main still lists one and stays open. The web client never gets a request. */
-  quitAfterStoppingAllSessions?: () => Promise<boolean>
+  quitAfterStoppingAllSessions?: (backendIncarnation?: string) => Promise<boolean>
   onOpenSkillShare: (callback: (shareId: string) => void) => () => void
   consumePendingSkillShare: () => Promise<string | null>
   /** Raw `orca://plugins/...` link; the renderer validates it. */
@@ -133,7 +135,7 @@ export type UiCommandEventApi = {
   ) => () => void
   onToggleQuickOpen: (callback: () => void) => () => void
   onToggleQuickCommandsMenu: (callback: () => void) => () => void
-  onOpenNewWorkspace: (callback: () => void) => () => void
+  onOpenNewWorkspace: (callback: (startInChat: boolean) => void) => () => void
   onOpenQuickComposer: (callback: () => void) => () => void
   onOpenWorkspaceBoard: (callback: () => void) => () => void
   onOpenTasks: (callback: () => void) => () => void

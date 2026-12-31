@@ -28,6 +28,9 @@ import {
   structuredAgentSessionShownSnapshot
 } from '#shared/agent-session/options/view/structured-agent-session-option-view'
 
+import type { SessionOptionDescriptor } from '#shared/native-chat/input/native-chat-session-options'
+import type { AgentSessionUnavailable } from '#shared/agent-session/failures/agent-session-availability'
+
 type LaunchSeedSettings = Parameters<typeof structuredLaunchSeedOptions>[0]
 
 function createLaunchSeedSelector(agent: TuiAgent | null) {
@@ -40,6 +43,19 @@ function createLaunchSeedSelector(agent: TuiAgent | null) {
     }
     return seed
   }
+}
+
+/** What a new chat shows. Its create replaces the saved selection once a pick names a model, so the picks alone count then. */
+function newChatOptionDescriptors(
+  state: StructuredAgentSessionOptionState,
+  seed: Readonly<Record<string, string>> | undefined,
+  picks: Readonly<Record<string, string>> | undefined
+): SessionOptionDescriptor[] {
+  return structuredAgentSessionShownSnapshot(
+    picks?.model
+      ? structuredAgentSessionOptionView(state, seed, {}, picks)
+      : structuredAgentSessionOptionView(state, seed, picks ?? {})
+  )
 }
 
 /** The model and options a chat that has no session yet would start with, from its host's listing. */
@@ -70,9 +86,12 @@ export function useNewChatOptionSnapshot({
   // A view the user left stops waiting for the host, and asks again once it is back.
   const shown = useAppStateViewActive()
   const key = JSON.stringify([scope, executionHostId, agent, worktreeId])
+  // Empty names no worktree, as the snapshots key such a chat.
+  const worktree = worktreeId ? toRuntimeWorktreeSelector(worktreeId) : ''
   const [catalog, setCatalog] = useState<{
     key: string
     state: StructuredAgentSessionOptionState
+    unavailable?: AgentSessionUnavailable
   } | null>(null)
   const [demand, setDemand] = useState(0)
   // A local chat seeds the saved selection and permission default, as its launch will; a paired host names its own.
@@ -90,13 +109,13 @@ export function useNewChatOptionSnapshot({
       agent && target
         ? firstFrameOptionState(agent, target, {
             newLaunch: true,
-            ...(worktreeId ? { worktree: toRuntimeWorktreeSelector(worktreeId) } : {}),
+            worktree,
             seedsModel
           })
         : agent
           ? unhostedPreLaunchOptionState(agent)
           : null,
-    [agent, seedsModel, target, worktreeId]
+    [agent, seedsModel, target, worktree]
   )
   const canDiscoverEfforts =
     useStructuredAgentSessionHostCapabilityState(
@@ -139,17 +158,18 @@ export function useNewChatOptionSnapshot({
             baseState.attempted.add(initialModel)
           }
         }
-        if (answer && worktreeId) {
-          // The worktree's chat opens from this answer instead of waiting for its own read.
-          recordHostModelCatalogSnapshot(
-            target,
-            agent,
-            toRuntimeWorktreeSelector(worktreeId),
-            answer
-          )
+        if (answer) {
+          // The next new chat there opens from this answer instead of waiting for its own read.
+          recordHostModelCatalogSnapshot(target, agent, worktree, answer)
         }
         setCatalog((previous) => ({
           key,
+          // A failed re-read says nothing about whether the agent can start.
+          unavailable: answer
+            ? answer.unavailable
+            : previous?.key === key
+              ? previous.unavailable
+              : undefined,
           state: answer
             ? applyStructuredAgentSessionModelCatalog(
                 seed,
@@ -165,7 +185,7 @@ export function useNewChatOptionSnapshot({
         }))
       }
     )
-  }, [agent, demand, key, seed, shown, target, worktreeId])
+  }, [agent, demand, key, seed, shown, target, worktree, worktreeId])
   const currentCatalog = catalog?.key === key ? catalog.state : null
   const demandedModel =
     canDiscoverEfforts &&
@@ -207,16 +227,10 @@ export function useNewChatOptionSnapshot({
         if (answer.origin === 'unknown') {
           return
         }
-        if (worktreeId) {
-          recordHostModelCatalogSnapshot(
-            target,
-            agent,
-            toRuntimeWorktreeSelector(worktreeId),
-            answer
-          )
-        }
+        recordHostModelCatalogSnapshot(target, agent, worktree, answer)
         setCatalog({
           key,
+          unavailable: answer.unavailable,
           state: applyStructuredAgentSessionModelCatalog(
             seed,
             structuredAgentSessionSeedCatalog(agent),
@@ -226,14 +240,12 @@ export function useNewChatOptionSnapshot({
         })
       }
     )
-  }, [agent, currentCatalog, demand, demandedModel, key, seed, shown, target, worktreeId])
+  }, [agent, currentCatalog, demand, demandedModel, key, seed, shown, target, worktree, worktreeId])
   const state = currentCatalog ?? seed
   const snapshot = useMemo(
     () =>
       state
-        ? structuredAgentSessionShownSnapshot(
-            structuredAgentSessionOptionView(state, launchSeed, picks ?? {})
-          ).map((option) => ({
+        ? newChatOptionDescriptors(state, launchSeed, picks).map((option) => ({
             ...option,
             settable: option.settable && !locked
           }))
@@ -246,6 +258,11 @@ export function useNewChatOptionSnapshot({
     state,
     snapshot,
     demandModelCatalog,
-    chosenModel: picks?.model ?? launchSeed?.model
+    launchSeed,
+    chosenModel: picks?.model ?? launchSeed?.model,
+    catalog: state?.catalog,
+    /** Until the host's list arrives a model is named from its id alone. */
+    listed: state?.catalogSource !== 'seed',
+    unavailable: catalog?.key === key ? catalog.unavailable : undefined
   }
 }

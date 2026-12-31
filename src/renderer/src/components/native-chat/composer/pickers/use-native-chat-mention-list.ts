@@ -10,7 +10,7 @@ import {
 import {
   nativeChatRoomNameMatches,
   rankNativeChatRoomMembers
-} from '../../../../../../shared/native-chat/input/native-chat-room-mentions'
+} from '#shared/native-chat/input/native-chat-room-mentions'
 import {
   NativeChatBotChatRoomContext,
   type NativeChatBotChatRoom

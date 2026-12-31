@@ -28,6 +28,7 @@ const consumerPreventedWheelEvents = new WeakSet<WheelEvent>()
 type PopoverTone =
   | 'translucent'
   | 'default'
+  | 'pill'
   | 'inverted'
   | 'menu'
   | 'security'
@@ -47,6 +48,7 @@ const popoverToneVariants = cva('', {
   variants: {
     tone: {
       default: FLOATING_SURFACE,
+      pill: cn(FLOATING_SURFACE, 'rounded-full'),
       translucent: cn(FLOATING_SURFACE, TRANSLUCENT_MENU_SURFACE),
       search: cn(
         'overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground backdrop-blur-none',
@@ -83,6 +85,10 @@ function PopoverTrigger(props: React.ComponentProps<typeof PopoverPrimitive.Trig
 
 function PopoverAnchor(props: React.ComponentProps<typeof PopoverPrimitive.Anchor>) {
   return <PopoverPrimitive.Anchor data-slot="popover-anchor" {...props} />
+}
+
+function PopoverClose(props: React.ComponentProps<typeof PopoverPrimitive.Close>) {
+  return <PopoverPrimitive.Close data-slot="popover-close" {...props} />
 }
 
 /** Find the nearest scrollable element from the wheel target through popover content, inclusive. */
@@ -300,4 +306,4 @@ function PopoverArrow({
   )
 }
 
-export { Popover, PopoverAnchor, PopoverArrow, PopoverContent, PopoverTrigger }
+export { Popover, PopoverAnchor, PopoverArrow, PopoverClose, PopoverContent, PopoverTrigger }
