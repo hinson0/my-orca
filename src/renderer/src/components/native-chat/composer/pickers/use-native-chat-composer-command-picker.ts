@@ -5,7 +5,6 @@ import { isStructuredAgentId } from '#shared/agent-session/lifecycle/provider-ha
 import { preSessionSlashCommandAvailable } from '#shared/native-chat/input/commands/pre-session-slash-commands'
 import { prepareQueuedMessageEditText } from '#shared/native-chat/input/queued-messages/queued-message-edit-command'
 import { structuredAgentSessionTargetForHost } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
-import type { NativeChatSkillLaunchScope } from './native-chat-skill-discovery-context'
 import { useNativeChatPickedAgentCommands } from './use-native-chat-picked-agent-commands'
 import { useNativeChatComposerCatalog } from './use-native-chat-composer-catalog'
 import {
@@ -39,7 +38,9 @@ export function useNativeChatComposerCommandPicker(
     | 'onPickerDemand'
     | 'skillsChecking'
     | 'persistSkillOrigin'
-    | 'launchScope'
+    | 'launchWorktreeId'
+    | 'launchHostId'
+    | 'launchRepoId'
     | 'mentionNameMatches'
     | keyof ResumeArgs['editor']
   > &
@@ -133,15 +134,11 @@ export function useNativeChatComposerCommandPicker(
     )
     return (text: string) => available(text.replace(/^\//, ''))
   }, [mode, optionSnapshot, acceptsText])
-  const skillHostId = structuredTransport?.skillHostId ?? launchExecutionHostId
-  const repoId = structuredTransport?.skillRepoId
-  const launchScope: NativeChatSkillLaunchScope | undefined = !preLaunch
-    ? undefined
-    : worktreeId !== undefined
-      ? { worktreeId, executionHostId: skillHostId, repoId }
-      : skillHostId
-        ? { executionHostId: skillHostId, repoId }
-        : undefined
+  const launchWorktreeId = preLaunch ? worktreeId : undefined
+  const launchHostId = preLaunch
+    ? (structuredTransport?.skillHostId ?? launchExecutionHostId)
+    : undefined
+  const launchRepoId = preLaunch ? structuredTransport?.skillRepoId : undefined
   const onPickerDemand = usesQueriedCommands
     ? queriedCommands.setOpen
     : structuredTransport?.setCommandsMenuOpen
@@ -149,7 +146,9 @@ export function useNativeChatComposerCommandPicker(
   const listed = useNativeChatPickerState({
     ...pickerArgs,
     agent: menuAgent,
-    ...(launchScope ? { launchScope } : {}),
+    ...(launchWorktreeId ? { launchWorktreeId } : {}),
+    ...(launchHostId ? { launchHostId } : {}),
+    ...(launchRepoId ? { launchRepoId } : {}),
     ...editor,
     agentCommands,
     // Not wrapped in a closure here: its scope would keep every earlier chat's picker reachable.

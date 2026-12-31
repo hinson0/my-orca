@@ -1,6 +1,5 @@
 import { openNativeChatAccountUsageModal } from '@/components/native-chat/usage/native-chat-account-usage-modal'
 import { useNativeChatMcpTray } from '@/components/native-chat/mcp/use-native-chat-mcp-tray'
-import { useQuickNewChatTransport } from './use-quick-new-chat-transport'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import { AGENT_SESSION_MCP_RUNTIME_CAPABILITY } from '../../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
 import { useMemo, type Dispatch, type SetStateAction } from 'react'
@@ -143,7 +142,7 @@ export function useNativeChatStructuredComposerTransport(args: {
   const showsPromptSuggestions = useAppStoreKey('settings', (settings) =>
     nativeChatShowsPromptSuggestions(settings)
   )
-  const baseTransport = useMemo((): NativeChatStructuredComposerTransport => {
+  return useMemo((): NativeChatStructuredComposerTransport => {
     const threadGoal = controller.threadGoal
     const mcpPanel = managesMcp
       ? { ...mcpTray, agent: props.agent, agentLabel: structuredAgentLabel(props.agent) }
@@ -310,20 +309,4 @@ export function useNativeChatStructuredComposerTransport(args: {
     starting,
     transportEnabled
   ])
-  const hasConversation =
-    controller.messages.length > 0 ||
-    controller.journalItems.length > 0 ||
-    controller.submissions.length > 0 ||
-    controller.hasOlder ||
-    controller.turnId !== null ||
-    controller.isWorking
-  return useQuickNewChatTransport({
-    sessionId: props.sessionId,
-    agent: props.agent,
-    baseTransport,
-    optionSnapshot: controller.optionSnapshot,
-    isEmptyPreWork: !hasConversation,
-    historyKnown: controller.status === 'ready' || !controller.readable,
-    onError
-  })
 }

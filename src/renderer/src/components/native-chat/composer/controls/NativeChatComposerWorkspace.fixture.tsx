@@ -18,8 +18,7 @@ function workspaceFixture({
   isMainWorktree = true,
   openBranchPicker = false,
   machineName = '',
-  fontSize,
-  newWorktreeToggle
+  fontSize
 }: {
   branch?: string
   width?: number
@@ -32,7 +31,6 @@ function workspaceFixture({
   openBranchPicker?: boolean
   machineName?: string
   fontSize?: number
-  newWorktreeToggle?: { armed: boolean; onToggle: () => void }
 } = {}) {
   const repo: Repo = {
     id: 'composer-preview',
@@ -102,10 +100,7 @@ function workspaceFixture({
           fontSize ? nativeChatAppearanceStyle({ nativeChatAppearance: { fontSize } }) : undefined
         }
       >
-        <NativeChatComposerWorkspace
-          terminalTabId="composer-preview-tab"
-          newWorktreeToggle={newWorktreeToggle}
-        />
+        <NativeChatComposerWorkspace terminalTabId="composer-preview-tab" />
       </div>
     ),
     interact: async (frame) => {
@@ -157,22 +152,6 @@ function workspaceFixture({
           .find((candidate) => candidate.getAttribute('aria-pressed') === null)
       if (!button) {
         throw new Error('The workspace identity control must be present')
-      }
-      if (newWorktreeToggle) {
-        const toggle = frame.querySelector<HTMLButtonElement>('button[aria-label="New worktree"]')
-        const row = toggle?.closest<HTMLElement>('[class~="@container"]')
-        if (!toggle || !row) {
-          throw new Error('The New worktree toggle must be rendered beside the branch picker')
-        }
-        if (toggle.getAttribute('aria-pressed') !== String(newWorktreeToggle.armed)) {
-          throw new Error('The New worktree toggle aria-pressed must reflect its armed state')
-        }
-        if (button && button.getBoundingClientRect().right > toggle.getBoundingClientRect().left) {
-          throw new Error('The New worktree toggle must sit to the right of the branch picker')
-        }
-        if (toggle.getBoundingClientRect().right > row.getBoundingClientRect().right + 1) {
-          throw new Error('The New worktree toggle must fit inside the composer footer')
-        }
       }
       if (button) {
         const expectedAction = !branch
@@ -317,20 +296,4 @@ export const narrowLongFolder = workspaceFixture({
   folder: true,
   width: 260,
   directoryName: 'quarterly-planning-notes-and-research-for-the-design-team'
-})
-export const quickNewChatArmed = workspaceFixture({
-  branch: 'main',
-  checkout: 'orca',
-  directoryName: 'orca',
-  machineName: 'Fixture Mac',
-  isMainWorktree: true,
-  newWorktreeToggle: { armed: true, onToggle: () => {} }
-})
-export const quickNewChatDisarmed = workspaceFixture({
-  branch: 'main',
-  checkout: 'orca',
-  directoryName: 'orca',
-  machineName: 'Fixture Mac',
-  isMainWorktree: true,
-  newWorktreeToggle: { armed: false, onToggle: () => {} }
 })

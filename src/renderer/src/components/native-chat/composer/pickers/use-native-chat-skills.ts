@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { useShallow } from '@/store/shallow'
 import { useAppStore } from '../../../../store/index'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 import type { AgentType } from '#shared/agent-status/contracts/agent-status-types'
 import type { DiscoveredSkill, SkillDiscoveryResult } from '#shared/skills/discovery/skills'
 import { getNativeChatAgentProfile } from '#shared/native-chat/input/commands/native-chat-agent-profiles'
@@ -19,8 +20,7 @@ import {
   isNativeChatSkillDiscoveryAwaitingDirectory,
   resolveNativeChatSkillDiscoveryContext,
   selectNativeChatSkillStateInputs,
-  type NativeChatSkillDiscoveryContext,
-  type NativeChatSkillLaunchScope
+  type NativeChatSkillDiscoveryContext
 } from './native-chat-skill-discovery-context'
 
 // The host scan budget honored by runtime targets that respect timeoutMs.
@@ -75,30 +75,27 @@ export function useNativeChatSkills(
   agent: AgentType,
   terminalTabId: string,
   enabled = false,
-  launchScope?: NativeChatSkillLaunchScope
+  launchWorktreeId?: string,
+  launchHostId?: ExecutionHostId,
+  launchRepoId?: string
 ): NativeChatSkillDiscovery {
   // Closed is the common state, so the tab-map subscription only runs while the picker is open.
   const inputs = useAppStore(
     useShallow(enabled ? selectNativeChatSkillStateInputs : selectNoSkillStateInputs)
   )
-  const launchWorktreeId = launchScope?.worktreeId
-  const launchExecutionHostId = launchScope?.executionHostId
-  const repoId = launchScope?.repoId
-  const normalizedScope = useMemo<NativeChatSkillLaunchScope | undefined>(
-    () =>
-      launchWorktreeId !== undefined
-        ? { worktreeId: launchWorktreeId, executionHostId: launchExecutionHostId, repoId }
-        : launchExecutionHostId
-          ? { executionHostId: launchExecutionHostId, repoId }
-          : undefined,
-    [launchExecutionHostId, launchWorktreeId, repoId]
-  )
   const resolvedContext = useMemo(
     () =>
       inputs
-        ? resolveNativeChatSkillDiscoveryContext(inputs, terminalTabId, normalizedScope)
+        ? resolveNativeChatSkillDiscoveryContext(
+            inputs,
+            terminalTabId,
+            launchWorktreeId,
+            launchHostId || launchRepoId
+              ? { hostId: launchHostId, repoId: launchRepoId }
+              : undefined
+          )
         : null,
-    [inputs, normalizedScope, terminalTabId]
+    [inputs, terminalTabId, launchWorktreeId, launchHostId, launchRepoId]
   )
   const contextKey = resolvedContext?.key ?? null
   const executionHostKind = resolvedContext?.executionHostKind ?? null
@@ -261,7 +258,7 @@ export function useNativeChatSkills(
 }
 
 function getOrStartDiscovery(
-  context: Extract<NativeChatSkillDiscoveryContext, { executionHostKind: 'local' | 'runtime' }>,
+  context: NativeChatSkillDiscoveryContext,
   refresh = false
 ): Promise<SkillDiscoveryResult> {
   const existing = inFlightDiscovery.get(context.key)

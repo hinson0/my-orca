@@ -25288,9 +25288,6 @@
         "copyIdentity": "Copy {{value0}}",
         "detachedCommit": "Commit {{head}} (not a branch)",
         "turnWorking": "Wait for this chat's turn to finish.",
-        "newWorktree": "New worktree",
-        "newWorktreeArmedTip": "Sending your first message creates a new worktree and switches into it. Click to chat here instead.",
-        "newWorktreeDisarmedTip": "Click to create a new worktree when you send your first message.",
         "openDirectory": "Open {{name}} in {{manager}}",
         "openDirectoryFailed": "Could not open the workspace folder.",
         "openDirectoryUnconfirmed": "The folder may still be opening. Wait a moment."
@@ -30948,8 +30945,7 @@
       "pageSearch": "Search this page",
       "editorNavigateBack": "Navigate back",
       "editorNavigateForward": "Navigate forward",
-      "editorGoToSymbolInWorkspace": "Go to symbol in workspace",
-      "composerQuickNew": "Quick New Chat"
+      "editorGoToSymbolInWorkspace": "Go to symbol in workspace"
     },
     "group": {
       "global": "Global",
@@ -37992,10 +37988,5 @@
     "title": "Migrate from official Orca",
     "workspaceDetails": "Repositories, folders, SSH, automations, preferences, themes and threads",
     "workspaces": "Workspaces and settings"
-  },
-  "quickNewChat": {
-    "openFailed": "Could not open Quick New Chat.",
-    "projectMissing": "Selected project is no longer available.",
-    "retireFailed": "Could not close the previous blank chat tab."
   }
 }
