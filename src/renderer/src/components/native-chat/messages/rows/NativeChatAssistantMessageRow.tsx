@@ -124,23 +124,23 @@ export function NativeChatAssistantMessageRow({
         enablePreview={runtimeContext !== undefined}
       />
       {shownWords ? (
-        <div className="grid grid-cols-[minmax(0,1fr)_auto]">
-          <NativeChatPacedMarkdown
-            rowKey={message.id}
-            data-native-chat-find-entry={isSystem ? undefined : message.id}
-            savedRevision={message.journalRevision}
-            content={shownWords}
-            variant="document"
-            className="text-sm"
-            renderCodeBlock={isSystem ? NativeChatPlainCodeBlock : NativeChatCodeBlock}
-            linkifyFilePaths
-            {...(isSystem ? {} : NATIVE_CHAT_QUOTE_SOURCE_PROPS)}
-            visualMessageId={message.role === 'assistant' ? message.id : undefined}
-            // Only the live turn’s prose frontier can be mid-sentence; structured rows have no per-row streaming flag.
-            streaming={streaming}
-          />
-          {message.role === 'assistant' ? <AnnotationPins messageId={message.id} /> : null}
-        </div>
+        <NativeChatPacedMarkdown
+          rowKey={message.id}
+          data-native-chat-find-entry={isSystem ? undefined : message.id}
+          savedRevision={message.journalRevision}
+          content={shownWords}
+          variant="document"
+          className="text-sm"
+          renderCodeBlock={isSystem ? NativeChatPlainCodeBlock : NativeChatCodeBlock}
+          linkifyFilePaths
+          {...(isSystem ? {} : NATIVE_CHAT_QUOTE_SOURCE_PROPS)}
+          visualMessageId={message.role === 'assistant' ? message.id : undefined}
+          // Only the live turn’s prose frontier can be mid-sentence; structured rows have no per-row streaming flag.
+          streaming={streaming}
+        />
+      ) : null}
+      {shownWords && message.role === 'assistant' ? (
+        <AnnotationPins messageId={message.id} />
       ) : null}
       {quiet.nothingToReport ? (
         <p className="text-sm leading-(--chat-prose-line-height) text-chat-foreground-faint">
