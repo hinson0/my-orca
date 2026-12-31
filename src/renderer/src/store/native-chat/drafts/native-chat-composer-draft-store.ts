@@ -33,7 +33,7 @@ import { currentDraftScope, retainLaunchDraftSource } from './native-chat-launch
 
 import { nativeChatPastedTextToken } from './native-chat-pasted-text-reference'
 import { isNativeChatDocumentPickedSkill } from './native-chat-prompt-skill-offset'
-import { sameInlineAnnotations } from '@/lib/annotations/inline-annotation'
+import { sameInlineAnnotation, sameInlineAnnotations } from '@/lib/annotations/inline-annotation'
 import {
   sameNativeChatComposerDraftDocument,
   sameNativeChatComposerDraftImages,
@@ -285,16 +285,39 @@ export function appendToNativeChatComposerDraft(
 /** Clear only the sent draft’s unchanged portion so late acceptance cannot erase newer typing or attachments. */
 export function clearNativeChatComposerDraftIfUnchanged(
   scopeKey: string,
-  sent: NativeChatComposerDraft
+  sent: NativeChatComposerDraft,
+  options?: { includeAnnotations: boolean }
 ): boolean {
   const current = readNativeChatComposerDraft(scopeKey)
+  let remainingAnnotations: NativeChatComposerDraft['annotations']
+  if (options?.includeAnnotations && sent.annotations?.length && current.annotations?.length) {
+    const submitted = new Map(sent.annotations.map((item) => [item.id, item]))
+    const next = current.annotations.filter(
+      (item) => !sameInlineAnnotation(item, submitted.get(item.id))
+    )
+    if (next.length !== current.annotations.length) {
+      remainingAnnotations = next
+    }
+  }
   if (
     current.text !== sent.text ||
     !sameNativeChatComposerDraftImages(current.images, sent.images)
   ) {
+    if (remainingAnnotations) {
+      updateNativeChatComposerDraft(scopeKey, { annotations: remainingAnnotations }, 'immediate')
+    }
     return false
   }
-  updateNativeChatComposerDraft(scopeKey, { text: '', images: [] }, 'immediate')
+  updateNativeChatComposerDraft(
+    scopeKey,
+    {
+      text: '',
+      images: [],
+      document: undefined,
+      ...(remainingAnnotations ? { annotations: remainingAnnotations } : {})
+    },
+    'immediate'
+  )
   return true
 }
 

@@ -37,6 +37,21 @@ export function isValidAnnotationAnchor(value: unknown): value is AnnotationAnch
   return isPlainRecord(value) && isValidAnchorFields(value)
 }
 
+export function sameInlineAnnotation(
+  item: InlineAnnotation,
+  other: InlineAnnotation | undefined
+): boolean {
+  return (
+    item.id === other?.id &&
+    item.messageId === other.messageId &&
+    item.startOffset === other.startOffset &&
+    item.endOffset === other.endOffset &&
+    item.quote === other.quote &&
+    item.anchorText === other.anchorText &&
+    item.comment === other.comment
+  )
+}
+
 export function sameInlineAnnotations(
   left: readonly InlineAnnotation[] | undefined,
   right: readonly InlineAnnotation[] | undefined
@@ -46,19 +61,7 @@ export function sameInlineAnnotations(
   }
   const a = left ?? []
   const b = right ?? []
-  if (a.length !== b.length) {
-    return false
-  }
-  return a.every(
-    (item, index) =>
-      item.id === b[index].id &&
-      item.messageId === b[index].messageId &&
-      item.startOffset === b[index].startOffset &&
-      item.endOffset === b[index].endOffset &&
-      item.quote === b[index].quote &&
-      item.anchorText === b[index].anchorText &&
-      item.comment === b[index].comment
-  )
+  return a.length === b.length && a.every((item, index) => sameInlineAnnotation(item, b[index]))
 }
 
 export function parseInlineAnnotations(value: unknown): InlineAnnotation[] {

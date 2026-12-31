@@ -65,6 +65,7 @@ const annotationCards = (
       { id: 'c', comment: 'Mention the limit', quote: 'Export all pages' }
     ]}
     onOpen={() => {}}
+    onRemove={() => {}}
     onClear={() => {}}
   />
 )

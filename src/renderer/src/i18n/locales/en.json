@@ -26149,6 +26149,7 @@
         "cancel": "Cancel",
         "clearAll": "Clear all annotations",
         "delete": "Delete annotation",
+        "deleteNumbered": "Delete annotation {{number}}",
         "edit": "Edit annotation {{number}}",
         "prompt": "Add a comment…",
         "save": "Save",
