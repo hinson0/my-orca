@@ -58,6 +58,7 @@ export type AppRelaunchReason =
   | 'official-migration'
   | 'profile-switch'
   | 'profile-transfer'
+  | 'renderer-crash-loop'
   | 'renderer-launch-failed'
   | 'renderer-request'
   | 'windows-administrator'

@@ -1,3 +1,4 @@
+import { withInputOffer } from '../../../native-chat/agent-session-wire/delivery/structured-agent-session-input-admission'
 import { CodexSharedServerLease } from '../../app-server/shared-servers/codex-shared-server-lease'
 import { mapSettledWithConcurrency } from '#shared/concurrency/map-with-concurrency'
 import type { AgentSessionCloseObserver } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-stop'
@@ -49,7 +50,10 @@ import { CodexComposerPredictions } from '../turns/codex-composer-predictions'
 import { codexHoldsLiveProviderProcess } from './codex-live-provider-process'
 import { prepareCodexSessionDelete } from './codex-structured-session-close'
 import * as cliFreshness from '../launch/codex-launched-cli-freshness'
-import { isCodexSessionAuthRetired } from '../launch/codex-auth-retirement'
+import {
+  isCodexSessionAuthRetired,
+  isCodexSessionAuthSwitched
+} from '../launch/codex-auth-retirement'
 
 export class CodexStructuredSessionAdapter implements SessionAdapter {
   private readonly sessions = new Map<string, CodexSession>()
@@ -195,8 +199,9 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
   queueBoundaryState = (sessionId: string) => codexQueueBoundaryState(this.sessions.get(sessionId))
   holdsLiveProviderProcess = codexHoldsLiveProviderProcess(this.sessions, this.acquisitions)
   requiresCliUpgradeRestart = cliFreshness.codexCliUpgradeRestart(this.sessions)
-  launchAuthRetired: NonNullable<SessionAdapter['launchAuthRetired']> = (sessionId) =>
-    isCodexSessionAuthRetired(this.sessions.get(sessionId))
+  launchAuthRetired = (id: string) => isCodexSessionAuthRetired(this.sessions.get(id))
+  launchAuthSwitched = (id: string) => isCodexSessionAuthSwitched(this.sessions.get(id))
+
   backgroundTaskStops: NonNullable<SessionAdapter['backgroundTaskStops']> = (sessionId) =>
     backgroundStops.codexBackgroundTaskStops(this.sessions.get(sessionId))
   stopBackgroundTasks: NonNullable<SessionAdapter['stopBackgroundTasks']> = (input) =>
@@ -218,8 +223,9 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
         turnId
       )
 
-  dispatch: SessionAdapter['dispatch'] = (input) =>
+  dispatch = withInputOffer((input) =>
     runCodexSessionDispatch(this.sessions, this.deps, this.session(input.sessionId), input)
+  )
 
   cancelTurn: SessionAdapter['cancelTurn'] = (request) =>
     prompts.cancelCodexStructuredTurn({
@@ -231,7 +237,7 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
     prompts.interruptCodexStructuredTurn(request, this.sessions, this.deps.requestTimeoutMs)
   awaitStoppedRequestEnd = requestEndWait.codexStoppedRequestEndWait(this.sessions)
   rewindSupport: NonNullable<SessionAdapter['rewindSupport']> = (sessionId) =>
-    this.sessions.get(sessionId)?.historyMode === 'legacy'
+    this.teardown.hasLegacyHistory(sessionId)
       ? { supported: false, reason: 'history-not-paginated' }
       : { supported: true }
   prepareRewind: NonNullable<SessionAdapter['prepareRewind']> = (input) =>
@@ -328,7 +334,10 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
   }
   releaseAcquisition = (input: { sessionId: string }): Promise<boolean> =>
     this.closeSession(input.sessionId)
-  acknowledgeSessionRelease = (sessionId: string): void => this.releaseAtRestPrewarm(sessionId)
+  acknowledgeSessionRelease = (sessionId: string): void => {
+    this.releaseAtRestPrewarm(sessionId)
+    this.teardown.acknowledgeRelease(sessionId)
+  }
   hasOwnedAcquisition = (sessionId: string): boolean =>
     this.acquisitions.get(sessionId) !== undefined || this.sessions.has(sessionId)
 

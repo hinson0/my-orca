@@ -1,3 +1,4 @@
+import { outcomeUnknownText } from '@/runtime/errors/ipc-error'
 import React from 'react'
 import { Loader2 } from 'lucide-react'
 import { useAppStore } from '@/store/index'
@@ -108,6 +109,7 @@ export default function PendingNativeChatCreation({
   const composerRef = React.useRef<NativeChatComposerHandle>(null)
   const { composerError, reportComposerError } = useNativeChatComposerError(NO_COMMAND_CAUSES)
   const status = entry?.status
+  const outcomeUnknown = entry?.outcomeUnknown === true
   const handedOff = entry?.chatInputHandedOff === true
   const heldMessage = entry ? pendingCreationHeldChatMessage(entry) : null
   const held = heldMessage !== null
@@ -131,10 +133,12 @@ export default function PendingNativeChatCreation({
             'Opening chat…'
           )
         : status === 'error'
-          ? t(
-              'auto.components.worktree.creation.PendingNativeChatCreation.sendBlockedFailed',
-              'Retry creating the worktree to send'
-            )
+          ? outcomeUnknown
+            ? outcomeUnknownText(t)
+            : t(
+                'auto.components.worktree.creation.PendingNativeChatCreation.sendBlockedFailed',
+                'Retry creating the worktree to send'
+              )
           : undefined
     return {
       capturePresentation: () => () => true,
@@ -199,6 +203,7 @@ export default function PendingNativeChatCreation({
     options.harnessSwitch,
     options.snapshot,
     options.surface,
+    outcomeUnknown,
     reportComposerError,
     runtimeTarget,
     sourceWorktreeId,
@@ -243,10 +248,14 @@ export default function PendingNativeChatCreation({
         agentLabel={agentLabel}
         error={isError ? (repair.message ?? failureText(entry, t)) : null}
         errorHelp={repair.state ? undefined : entry.errorHelp}
-        onRetry={() => {
-          setRetriedId(creationId)
-          retryBackgroundWorktreeCreation(creationId)
-        }}
+        onRetry={
+          entry.outcomeUnknown
+            ? undefined
+            : () => {
+                setRetriedId(creationId)
+                retryBackgroundWorktreeCreation(creationId)
+              }
+        }
         onRepair={repair.state === 'rejected' ? repair.openRepair : undefined}
         onSkipSetup={
           !repair.state && needsSetupDecision(entry)
@@ -319,8 +328,8 @@ export default function PendingNativeChatCreation({
                                     'Opening chat…'
                                   )
                                 : getCreationProgressLabel(entry, t)}
-                              <span aria-hidden className="opacity-70">
-                                {formatElapsedTime(elapsedMs)}
+                              <span aria-hidden className="whitespace-nowrap opacity-70">
+                                {formatElapsedTime(elapsedMs, t)}
                               </span>
                             </>
                           ) : null}

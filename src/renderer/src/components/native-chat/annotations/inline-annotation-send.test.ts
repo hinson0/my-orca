@@ -319,6 +319,7 @@ async function terminalComposer() {
           throw new Error('Annotated drafts retain their own recovery snapshot')
         },
         reject: () => {},
+        rejectUncertain: () => {},
         holdUnconfirmed: () => {},
         holdUnanswered: () => {}
       },

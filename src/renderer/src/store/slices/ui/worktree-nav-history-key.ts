@@ -7,7 +7,7 @@ import {
   type AutomationsPageLocation
 } from './automations-page-location'
 
-type HistorySimpleView = 'tasks' | 'automations' | 'artifacts' | 'skills'
+type HistorySimpleView = 'tasks' | 'automations' | 'artifacts' | 'skills' | 'plugins'
 
 type HistoryEntryLike =
   | (string & {})
@@ -38,9 +38,10 @@ type HistoryEntryLike =
       sourceContext?: TaskSourceContext | null
     }
   | { kind: 'start-page'; id: number }
+  | { kind: 'plugin-page'; tabKey: string }
   | { kind: 'automations-page'; location: AutomationsPageLocation }
 
-const SIMPLE_VIEW_SET = new Set<string>(['tasks', 'automations', 'artifacts', 'skills'])
+const SIMPLE_VIEW_SET = new Set<string>(['tasks', 'automations', 'artifacts', 'skills', 'plugins'])
 
 export function getWorktreeNavHistoryEntryKey(entry: HistoryEntryLike): string {
   if (typeof entry === 'string') {
@@ -48,6 +49,9 @@ export function getWorktreeNavHistoryEntryKey(entry: HistoryEntryLike): string {
   }
   if (entry.kind === 'start-page') {
     return `view:start-page:${entry.id}`
+  }
+  if (entry.kind === 'plugin-page') {
+    return `view:plugin-page:${entry.tabKey}`
   }
   if (entry.kind === 'automations-page') {
     return `view:automations-page:${automationsPageLocationKey(entry.location)}`

@@ -1,10 +1,15 @@
 import { copiesOnlyFiles } from '@/lib/clipboard/copied-file-labels'
 import { isMacPlatform } from '@/lib/keyboard/native-chat-shortcut'
+import type { NativeChatAttachmentOwner } from '@/store/native-chat/attachments/native-chat-attachment-owner'
 import {
   clipboardEventImageFile,
   clipboardEventPromptText
 } from '#shared/native-chat/input/composer/native-chat-clipboard-event'
 import type { ClipboardPasteImageProbe } from '#shared/clipboard/clipboard-paste-content'
+import {
+  nativeChatLocalAttachmentUnsupportedNotice,
+  nativeChatWorktreeNotReadyNotice
+} from '../attachments/intake/native-chat-attachment-notices'
 import { withPastedLinks } from './native-chat-pasted-links'
 
 /** Accept native pane clipboard events and React synthetic events. */
@@ -43,16 +48,67 @@ export function clipboardEventCopiedFilePaths(event: ClipboardEventLike): string
   return copiesOnlyFiles(event.clipboardData?.getData('text/plain') ?? '', paths) ? paths : []
 }
 
-/** Files attach on their own. Only prose keeps rich-text links as Markdown. */
-export function clipboardEventPayload(event: ClipboardEventLike, plain: boolean) {
-  const copiedFilePaths = clipboardEventCopiedFilePaths(event)
-  const copiesFiles = copiedFilePaths.length > 0
-  const imageFile = copiesFiles ? null : clipboardEventImageFile(event)
-  const finderImage = copiesFiles && isMacPlatform() && clipboardEventImageFile(event) !== null
-  const source = copiesFiles ? '' : clipboardEventPromptText(event, imageFile !== null)
+function webClipboardImages(data: DataTransfer | null): File | File[] | null {
+  if (!data) {
+    return null
+  }
+  let first: File | null = null
+  let batch: File[] | undefined
+  for (const item of data.items) {
+    const file = item.type.startsWith('image/') ? item.getAsFile() : null
+    if (!file) {
+      continue
+    }
+    if (first) {
+      batch ??= [first]
+      batch.push(file)
+    } else {
+      first = file
+    }
+  }
+  return batch ?? first
+}
+
+export function clipboardEventPasteContent(event: ClipboardEventLike, web: boolean, plain = false) {
+  const images = web ? webClipboardImages(event.clipboardData) : clipboardEventImageFile(event)
+  const source = clipboardEventPromptText(event, images !== null)
   const text =
     plain || !source ? source : withPastedLinks(source, event.clipboardData?.getData('text/html'))
-  return { copiedFilePaths, copiesFiles, imageFile, text, finderImage }
+  // Rich-text copies can include multiple renditions of the same content.
+  return { images: text && Array.isArray(images) ? images[0] : images, text }
+}
+
+export function selectClipboardImagePaste(
+  owner: NativeChatAttachmentOwner,
+  images: File | File[]
+):
+  | { kind: 'notice'; notice: string }
+  | { kind: 'files'; files: File[] }
+  | { kind: 'clipboard'; images: File | File[] } {
+  if (owner.kind === 'not-ready') {
+    return { kind: 'notice', notice: owner.notice ?? nativeChatWorktreeNotReadyNotice() }
+  }
+  if (Array.isArray(images)) {
+    if (owner.kind !== 'remote' || owner.staging) {
+      return { kind: 'files', files: images }
+    }
+    // Web terminals can save pictures on their host without staging client files.
+    if (!owner.clipboardImageEnvironmentId) {
+      return { kind: 'notice', notice: nativeChatLocalAttachmentUnsupportedNotice() }
+    }
+  }
+  return { kind: 'clipboard', images }
+}
+
+/** Finder can send file names and a picture of the same selection together. */
+export function clipboardEventPayload(event: ClipboardEventLike, web: boolean, plain: boolean) {
+  const copiedFilePaths = clipboardEventCopiedFilePaths(event)
+  const copiesFiles = copiedFilePaths.length > 0
+  const finderImage = copiesFiles && isMacPlatform() && clipboardEventImageFile(event) !== null
+  const content = copiesFiles
+    ? { images: null, text: '' }
+    : clipboardEventPasteContent(event, web, plain)
+  return { copiedFilePaths, copiesFiles, finderImage, ...content }
 }
 
 /** Separate copied-file labels from prompt text; reuse eventFilePaths when the event already resolved them. */

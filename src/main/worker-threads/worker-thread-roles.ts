@@ -24,6 +24,7 @@ export type WorkerThreadRole =
   | 'orca-main-thread-hang-watchdog'
   | 'orca-official-migration'
   | 'orca-markdown-account-home'
+  | 'orca-missing-path-look'
   | 'orca-opencode-sqlite-reader'
   | 'orca-orchestration-checkpoint'
   | 'orca-orchestration-reader'

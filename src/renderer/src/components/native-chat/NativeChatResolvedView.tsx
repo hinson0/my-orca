@@ -418,6 +418,7 @@ export function NativeChatResolvedView({
               optimisticSendOutcome={{
                 cancel: delivery.cancel,
                 reject: delivery.reject,
+                rejectUncertain: delivery.rejectUncertain,
                 holdUnconfirmed: delivery.holdUnconfirmed,
                 holdUnanswered: delivery.holdUnanswered,
                 returnToComposer: delivery.returnToComposer

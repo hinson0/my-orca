@@ -13,10 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as fs from '../../filesystem/asar-transparent-fs'
 import * as windows from '../../filesystem/windows-entry-name'
 import * as mounts from '../../wsl/filesystem/wsl-drive-unc-mounts'
-import {
-  LINUX_OPEN_PATH_UNCONFIRMED,
-  openPathWithSystemDefault
-} from '../../system-default-open-path'
+import { SYSTEM_OPEN_UNCONFIRMED, openPathWithSystemDefault } from '../../system-default-open-path'
 import { openDirectoryInFileManager as openOwnedDirectory } from './shell-open-directory'
 
 vi.mock('electron', () => ({ app: { getPath: () => '' } }))
@@ -239,7 +236,7 @@ describe('openDirectoryInFileManager', () => {
 
   it('distinguishes an unconfirmed Linux launch from an explicit failure', async () => {
     Object.defineProperty(process, 'platform', { value: 'linux' })
-    launch.mockResolvedValueOnce(LINUX_OPEN_PATH_UNCONFIRMED)
+    launch.mockResolvedValueOnce(SYSTEM_OPEN_UNCONFIRMED)
     await expect(openDirectoryInFileManager(directory, 'local')).resolves.toEqual({
       ok: false,
       reason: 'launch-unconfirmed'

@@ -13,7 +13,6 @@ import {
   useNativeChatRewindConfirm,
   useNativeChatSlackMirrorContext
 } from '../../slack-mirror/native-chat-slack-mirror'
-import { startNativeChatReply } from '../../composer/reply/native-chat-reply-context'
 import { DropdownMenuItem, DropdownMenuShortcut } from '@/components/ui/dropdown-menu'
 import { formatOptionalPrimaryShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
@@ -56,11 +55,13 @@ export function NativeChatContextMenuTargetItems({
   target,
   composerRef,
   close,
+  onReply,
   rewind
 }: {
   target: NativeChatContextMenuTarget
   composerRef: React.RefObject<NativeChatQuoteTarget | null>
   close: () => void
+  onReply: (replyTo: NonNullable<NativeChatContextMenuTarget['replyTo']>) => void
   rewind: NativeChatRewindSurface | undefined
 }): React.JSX.Element {
   const t = useTranslate()
@@ -121,7 +122,7 @@ export function NativeChatContextMenuTargetItems({
         </DropdownMenuItem>
       ) : null}
       {replyTo ? (
-        <DropdownMenuItem onSelect={() => startNativeChatReply(replyTo.from, replyTo.source)}>
+        <DropdownMenuItem onSelect={() => onReply(replyTo)}>
           <Reply />
           {t('components.native-chat.reply.action', 'Reply')}
         </DropdownMenuItem>

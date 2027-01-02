@@ -26,6 +26,7 @@ import {
   insertPromptMention,
   NativeChatFileReference,
   pastePromptContent,
+  promptMentionContent,
   promptText,
   promptTextOffset,
   promptTextPosition,
@@ -33,8 +34,7 @@ import {
 } from './native-chat-prompt-document'
 import {
   IMAGE_REFERENCE_NODE,
-  openingPromptContent,
-  promptTextContent
+  openingPromptContent
 } from '@/store/native-chat/drafts/native-chat-prompt-document-text'
 import {
   pillLeadingSideChatCommand,
@@ -51,6 +51,7 @@ type CreateNativeChatPromptInputArgs = {
   scopeKey: string | undefined
   adopted: RefObject<NativeChatComposerDraft | undefined>
   applyPosition: (previousRange?: { from: number; to: number }) => void
+  readMentionHost: () => string | null | undefined
   textPositions: TextPositions
 }
 
@@ -59,6 +60,7 @@ export function createNativeChatPromptInput({
   scopeKey,
   adopted,
   applyPosition,
+  readMentionHost,
   textPositions
 }: CreateNativeChatPromptInputArgs): NativeChatComposerInput {
   const whenLive =
@@ -162,7 +164,10 @@ export function createNativeChatPromptInput({
     insertAgentReferences: whenLive((references) => insertAgentReferences(editor, references)),
     // Pastes and dictation come through here; each undoes on its own.
     insertText: whenLive((text) =>
-      pastePromptContent(editor.view, editor.schema.nodeFromJSON(promptTextContent(text)))
+      pastePromptContent(
+        editor.view,
+        editor.schema.nodeFromJSON(promptMentionContent(text, readMentionHost()))
+      )
     ),
     clearValueAndResetUndoHistory: whenLive(() => {
       input.value = ''
@@ -217,7 +222,7 @@ export function createNativeChatPromptInput({
       start = promptTextOffset(doc, from)
       end = old.length - promptTextOffset(doc, to)
       const content = editor.schema.nodeFromJSON(
-        promptTextContent(value.slice(start, value.length - end))
+        promptMentionContent(value.slice(start, value.length - end), readMentionHost())
       )
       editor.commands.command(({ tr }) => {
         tr.replaceRange(from, to, new Slice(content.content, 1, 1))
@@ -280,7 +285,7 @@ export function createNativeChatPromptInput({
       editor.view.dispatch(closeHistory(editor.state.tr))
     }),
     insertMention: whenLive((from, to, token, agent, lead) =>
-      insertPromptMention(editor, from, to, token, agent, lead)
+      insertPromptMention(editor, from, to, token, agent, lead, readMentionHost())
     ),
     pillSideChatCommand: whenLive(() => {
       const tr = pillLeadingSideChatCommand(editor)
