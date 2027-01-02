@@ -127,7 +127,9 @@ export function useNativeChatSideChatCommand(args: {
       }
       const matchesSubmitted = draft === submitted.text
       const annotations = matchesSubmitted ? submitted.annotations : undefined
-      const question = withInlineAnnotations(command.question, annotations)
+      const selectionQuote =
+        matchesSubmitted && command.question ? submitted.selectionQuote : undefined
+      const question = withInlineAnnotations(command.question, annotations, selectionQuote)
       if (question && harnessSwitch?.pickedTargetSelection) {
         const agent = structuredAgentLabel(harnessSwitch.activeAgent)
         const model = structuredTransport.optionSnapshot.find((row) => row.id === 'model')
@@ -151,7 +153,7 @@ export function useNativeChatSideChatCommand(args: {
       if (own) {
         setSentDraft(own)
       }
-      const sentSnapshot = matchesSubmitted ? submitted : { ...submitted, text: draft, annotations }
+      const sentSnapshot = { ...submitted, text: draft, annotations, selectionQuote }
       void sideChat
         .open(question)
         .catch((error: unknown) => {

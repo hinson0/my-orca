@@ -7,6 +7,7 @@ import {
   indexAnnotationText,
   resolveAnnotationRange
 } from './inline-annotation'
+import { parseSelectionMessage } from '@/lib/annotations/selection-message'
 import { parseInlineAnnotations, withInlineAnnotations } from '@/lib/annotations/inline-annotation'
 import {
   SkillRefLimitError,
@@ -183,11 +184,95 @@ it('matches and limits picked files across the prompt and all submitted annotati
 
 it('never lets a line break put quoted text in the comment', () => {
   const quote = 'one\rtwo\r\nthree\u2028four\u2029five'
+  expect(withInlineAnnotations('body', [{ quote, comment: 'check' }])).toBe(
+    '::: Inline annotation 1\n> one\n> two\n> three\n> four\n> five\n\ncheck\n\n::: Additional message\nbody'
+  )
+})
+
+it('round-trips nested quotes, fences, blank lines and sections that look like the wire format', () => {
+  const annotations = [
+    {
+      quote: '  indented\n\n- list\n> inner\n```ts\n  f()\n```',
+      comment: '**why?**\n\n::: Inline annotation 2\n> example\n\nstill my comment'
+    },
+    { quote: 'second', comment: '> quoted reply\n\n1. Keep\n2. Change' }
+  ]
+  const text = '  body\n\n:::: Additional message\n\nmore'
+  const message = withInlineAnnotations(text, annotations)
+  expect(parseSelectionMessage(message)).toEqual({ kind: 'annotations', annotations, text })
+  expect(parseSelectionMessage(message.replaceAll('\n', '\r\n'))).toEqual({
+    kind: 'annotations',
+    annotations,
+    text
+  })
   expect(
-    withInlineAnnotations('body', [
-      { quote, messageId: 'm', id: 'x', startOffset: 0, endOffset: quote.length, comment: 'check' }
-    ])
-  ).toBe('1.\n> one\n> two\n> three\n> four\n> five\ncheck\n\nbody')
+    parseSelectionMessage(withInlineAnnotations('why?', annotations, 'side\n\n> selection'))
+  ).toEqual({
+    kind: 'side-question',
+    annotations,
+    selectionQuote: 'side\n\n> selection',
+    text: 'why?'
+  })
+  const sideWithMarker = withInlineAnnotations('why?\n\n::: Side question', [], 'quoted')
+  expect(parseSelectionMessage(sideWithMarker)).toEqual({
+    kind: 'side-question',
+    annotations: [],
+    selectionQuote: 'quoted',
+    text: 'why?\n\n::: Side question'
+  })
+  expect(withInlineAnnotations('', [], 'quoted')).toBe('')
+})
+
+it('reads a side question without interpreting its own Markdown as another selection', () => {
+  expect(
+    parseSelectionMessage('::: Side question\n> one\n>\n> > two\n\n> context\n\nwhy?')
+  ).toEqual({
+    kind: 'side-question',
+    annotations: [],
+    selectionQuote: 'one\n\n> two',
+    text: '> context\n\nwhy?'
+  })
+  expect(parseSelectionMessage('::: Inline annotation 1\n> passage\n\nexplain')).toEqual({
+    kind: 'annotations',
+    annotations: [{ quote: 'passage', comment: 'explain' }],
+    text: ''
+  })
+  // Delivered messages with an image-only body lose `[Image #1]` before reply/meta extraction.
+  expect(
+    parseSelectionMessage('::: Inline annotation 1\n> passage\n\nexplain\n\n::: Additional message')
+  ).toEqual({
+    kind: 'annotations',
+    annotations: [{ quote: 'passage', comment: 'explain' }],
+    text: ''
+  })
+})
+
+it('recovers only numbered legacy notes with a single newline before the comment', () => {
+  expect(parseSelectionMessage('1.\n> A\n> B\nwhy?')).toEqual({
+    kind: 'annotations',
+    annotations: [{ quote: 'A\nB', comment: 'why?' }],
+    text: ''
+  })
+  expect(
+    parseSelectionMessage(
+      '1.\r\n> A\r\n>\r\n> B\r\none\r\nline two\r\n\r\n2.\r\n> C\r\ntwo\r\n\r\nmore'
+    )
+  ).toEqual({
+    kind: 'annotations',
+    annotations: [
+      { quote: 'A\n\nB', comment: 'one\nline two' },
+      { quote: 'C', comment: 'two' }
+    ],
+    text: 'more'
+  })
+  expect(parseSelectionMessage('> passage\n\nmy words')).toBeNull()
+  expect(parseSelectionMessage('1.\n> passage\n\nmy words')).toBeNull()
+  expect(parseSelectionMessage('::: Inline annotation 1\n> passage\nno gap')).toBeNull()
+  expect(parseSelectionMessage('::: note\n> quote\n\nbody')).toBeNull()
+  expect(parseSelectionMessage('::: Additional message\nbody')).toBeNull()
+  expect(parseSelectionMessage('::: Side question\n> A\n\n   ')).toBeNull()
+  expect(parseSelectionMessage('1.\n> A\n> B')).toBeNull()
+  expect(parseSelectionMessage('1.\n> A\nfoo\n\n3.\n> B\nbar')).toBeNull()
 })
 
 it('keeps the comment when stored skill spans are stale, overlapping or malformed', () => {

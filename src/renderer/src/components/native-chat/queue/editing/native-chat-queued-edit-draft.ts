@@ -7,6 +7,7 @@ import {
   setNativeChatReplyTarget
 } from '@/store/native-chat/replies/native-chat-reply-target'
 import { withNativeChatReplyContext } from '@/store/native-chat/replies/native-chat-reply-quote'
+import { parseLoneSideQuestion, withInlineAnnotations } from '@/lib/annotations/selection-message'
 import { nativeChatQuotedPromptDocument } from './native-chat-queued-edit-quote'
 import type { AgentJournalMessageItem } from '../../../../../../shared/agent-session/journal/agent-session-journal-types'
 import { withoutImageReference } from '../../../../../../shared/native-chat/attachments/native-chat-image-reference'
@@ -81,12 +82,14 @@ export function createNativeChatQueuedEditDraft(
   if (reply) {
     setNativeChatReplyTarget(scopeKey, reply, { ephemeral: true })
   }
+  const side = parseLoneSideQuestion(rest)
   const text = promptMarkersToImageReferences(
-    rest,
+    side ? side.text : rest,
     kept.map(({ id }) => id)
   )
   const initial: NativeChatComposerDraft = {
     text,
+    ...(side ? { selectionQuote: side.selectionQuote } : {}),
     document: seedPromptSkillReferences(promptTextContent(text), body.skills),
     images: kept.map(({ id, block }) => ({ id, path: block.path ?? block.url ?? '' }))
   }
@@ -107,9 +110,13 @@ export function nativeChatQueuedEditInput(
   skillsCapable: boolean
 ): QueuedMessageEdit {
   const draft = readNativeChatComposerDraft(edit.scopeKey)
-  const words = imageReferencesToPromptMarkers(
-    resolveNativeChatPastedText(edit.scopeKey, draft.text),
-    draft.images.map(({ id }) => id)
+  const words = withInlineAnnotations(
+    imageReferencesToPromptMarkers(
+      resolveNativeChatPastedText(edit.scopeKey, draft.text),
+      draft.images.map(({ id }) => id)
+    ),
+    undefined,
+    draft.selectionQuote
   )
   const reply = readNativeChatReplyTarget(edit.scopeKey)
   const text = withNativeChatReplyContext(words, reply, 'the agent')
@@ -190,6 +197,7 @@ export function handBackNativeChatQueuedEdit(
   const pending = nativeChatPendingAttachmentSnapshot(edit.scopeKey)
   const stored = appendToNativeChatComposerDraft(edit.destination, {
     text,
+    ...(dirty && draft.selectionQuote ? { selectionQuote: draft.selectionQuote } : {}),
     document,
     images,
     pastedTextFiles: draft.pastedTextFiles

@@ -24,6 +24,7 @@ import {
 // Read composer/AGENTS.md before changing the composer or anything above or below it.
 type Scene = {
   annotations?: boolean
+  selectionQuote?: string
   /** The worker island's list open instead of its folded pill. */
   open?: boolean
   /** A question card stands in for the composer, as a chat's does. */
@@ -210,6 +211,7 @@ function scene(
     endedShares = false,
     zh = false,
     annotations = false,
+    selectionQuote,
     trayRows
   }: Scene
 ) {
@@ -249,6 +251,7 @@ function scene(
                   composer: (
                     <RealComposer
                       annotationCards={annotations && annotationCards}
+                      selectionQuote={selectionQuote}
                       escapeStopArmed={escapeToast}
                       notices={endedShares ? endedShareNotices : undefined}
                     />
@@ -274,6 +277,11 @@ export const limit720 = scene(720, { usage: limitHit })
 export const annotations320 = scene(320, { usage: limitHit, annotations: true })
 export const annotations390 = scene(390, { usage: limitHit, annotations: true })
 export const annotations720 = scene(720, { usage: limitHit, annotations: true })
+const selectionQuote =
+  'The draft belongs to the conversation.\nIt survives a reload and is restored after a refused send.'
+export const selection320 = scene(320, { usage: limitHit, annotations: true, selectionQuote })
+export const selection390 = scene(390, { usage: back, stopped: false, bare: true, selectionQuote })
+export const selection720 = scene(720, { usage: limitHit, selectionQuote })
 export const auto320 = scene(320, { usage: autoOn })
 export const auto390 = scene(390, { usage: autoOn })
 export const auto720 = scene(720, { usage: autoOn })

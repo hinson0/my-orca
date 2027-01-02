@@ -141,10 +141,12 @@ const ime = { isComposing: () => false, ownsKeyDown: () => false, reset: noop, s
 /** The real message box, so row edges are measured against what a chat draws. */
 export function RealComposer({
   annotationCards,
+  selectionQuote,
   escapeStopArmed = false,
   notices = noNotices
 }: {
   annotationCards?: React.ReactNode
+  selectionQuote?: string
   escapeStopArmed?: boolean
   notices?: NativeChatComposerNotice[]
 }) {
@@ -153,6 +155,7 @@ export function RealComposer({
       <NativeChatComposerField
         draftScopeKey="fixture:dock-alignment"
         annotationCards={annotationCards}
+        selectionQuote={selectionQuote}
         textareaRef={{ current: null }}
         draft=""
         disabled={false}
@@ -163,7 +166,7 @@ export function RealComposer({
         activeSuggestion={0}
         notices={notices}
         imageAttachments={[]}
-        sendButtonDisabled={false}
+        sendButtonDisabled={Boolean(selectionQuote)}
         isWorking={escapeStopArmed}
         escapeStopArmed={escapeStopArmed}
         hasDraft={false}

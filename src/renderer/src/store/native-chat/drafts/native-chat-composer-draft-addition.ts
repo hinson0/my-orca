@@ -5,10 +5,12 @@ import { promptTextContent, appendPromptDocumentText } from './native-chat-promp
 import { appendReturnedDraftText } from '#shared/native-chat/input/drafts/returned-draft-text'
 import { isLoneStructuredAgentSessionConversationCommand } from '#shared/agent-session/view/structured-agent-session-composer'
 import { basename } from '@/lib/path'
-import type {
-  NativeChatComposerDraft,
-  NativeChatComposerDraftImage,
-  NativeChatComposerDraftOwner
+import { formatNativeChatQuote } from '#shared/native-chat/input/quotes/native-chat-quote-selection'
+import {
+  normalizeSelectionQuote,
+  type NativeChatComposerDraft,
+  type NativeChatComposerDraftImage,
+  type NativeChatComposerDraftOwner
 } from './native-chat-composer-draft-storage'
 
 import {
@@ -51,6 +53,7 @@ export type NativeChatComposerDraftAddition = {
   readonly transferId?: string
   readonly targetSelection?: NativeChatComposerDraft['targetSelection']
   readonly annotations?: Annotations
+  readonly selectionQuote?: string
   readonly text?: string
   readonly document?: JSONContent
   readonly skillOrigin?: string
@@ -114,13 +117,36 @@ export function hasReturnedDraftPrefix(
   return JSON.stringify(held.slice(0, blocks.length)) === JSON.stringify(blocks)
 }
 
+function resolveIncomingSelectionQuote(
+  baseQuoteRaw: string | undefined,
+  incoming: Pick<NativeChatComposerDraftAddition, 'selectionQuote' | 'text' | 'document'>
+) {
+  const baseQuote = normalizeSelectionQuote(baseQuoteRaw)
+  const incomingQuote = normalizeSelectionQuote(incoming.selectionQuote)
+  const conflictingQuote =
+    baseQuote && incomingQuote && baseQuote !== incomingQuote ? incomingQuote : undefined
+  return {
+    selectionQuote: baseQuote ?? incomingQuote,
+    returned: conflictingQuote
+      ? `${formatNativeChatQuote(conflictingQuote)}${incoming.text ?? ''}`
+      : (incoming.text ?? ''),
+    incomingDocument: conflictingQuote ? undefined : incoming.document
+  }
+}
+
 /** Deduplicate returned text and image identities so replay after a crash applies the addition once. */
 export function withNativeChatComposerDraftAddition(
   draft: NativeChatComposerDraft,
   addition: NativeChatComposerDraftAddition
 ): Pick<
   NativeChatComposerDraft,
-  'text' | 'images' | 'annotations' | 'document' | 'skillOrigin' | 'pastedTextFiles'
+  | 'text'
+  | 'images'
+  | 'annotations'
+  | 'selectionQuote'
+  | 'document'
+  | 'skillOrigin'
+  | 'pastedTextFiles'
 > {
   // Launch moves are deduplicated by their receipt, including when joinPaneDrafts passes the source.
   if (addition.transferId || addition.launchMoveTarget) {
@@ -134,21 +160,25 @@ export function withNativeChatComposerDraftAddition(
     return {
       text: draft.text,
       annotations: draft.annotations,
+      selectionQuote: draft.selectionQuote,
       images: draft.images,
       document: draft.document,
       skillOrigin: draft.skillOrigin,
       pastedTextFiles: draft.pastedTextFiles
     }
   }
-  const returned = addition.text ?? ''
+  const { selectionQuote, returned, incomingDocument } = resolveIncomingSelectionQuote(
+    draft.selectionQuote,
+    addition
+  )
   const kept = draft.text.trimEnd()
   const replaces = kept === '' || isLoneStructuredAgentSessionConversationCommand(kept)
   let text = appendReturnedDraftText(draft.text, returned)
-  const returnedBlocks = addition.document?.content ?? []
+  const returnedBlocks = incomingDocument?.content ?? []
   const heldBlocks = draft.document?.content ?? promptTextContent(draft.text).content ?? []
   // Equal visible tokens do not establish equal selected files.
   if (
-    addition.document &&
+    incomingDocument &&
     returned.trim() &&
     text === draft.text &&
     JSON.stringify(heldBlocks.slice(-returnedBlocks.length)) !== JSON.stringify(returnedBlocks)
@@ -173,9 +203,9 @@ export function withNativeChatComposerDraftAddition(
   const document =
     text === draft.text
       ? draft.document
-      : addition.document
+      : incomingDocument
         ? replaces
-          ? addition.document
+          ? incomingDocument
           : {
               type: 'doc',
               content: [
@@ -194,6 +224,7 @@ export function withNativeChatComposerDraftAddition(
   return {
     text,
     annotations: mergeAnnotations(draft.annotations, addition.annotations),
+    selectionQuote,
     images,
     document,
     skillOrigin: replaces ? addition.skillOrigin : draft.skillOrigin,
@@ -207,16 +238,19 @@ export function withIndependentNativeChatComposerDraft(
   contribution: NativeChatComposerDraftAddition
 ): NativeChatComposerDraft {
   const held = new Set(base.images.map((image) => image.id))
-  const returned = contribution.text ?? ''
+  const { selectionQuote, returned, incomingDocument } = resolveIncomingSelectionQuote(
+    base.selectionQuote,
+    contribution
+  )
   const kept = base.text.trimEnd()
   const replaces = kept === '' || isLoneStructuredAgentSessionConversationCommand(kept)
   const text = returned.trim() === '' ? base.text : replaces ? returned : `${kept}\n\n${returned}`
   const document =
     text === base.text ||
-    (!base.document && !contribution.document && !base.skillOrigin && !contribution.skillOrigin)
+    (!base.document && !incomingDocument && !base.skillOrigin && !contribution.skillOrigin)
       ? base.document
       : replaces
-        ? (contribution.document ?? promptTextContent(returned))
+        ? (incomingDocument ?? promptTextContent(returned))
         : {
             type: 'doc',
             content: [
@@ -226,12 +260,13 @@ export function withIndependentNativeChatComposerDraft(
                 kept
               )?.content ?? []),
               { type: 'paragraph' },
-              ...((contribution.document ?? promptTextContent(returned)).content ?? [])
+              ...((incomingDocument ?? promptTextContent(returned)).content ?? [])
             ]
           }
   return {
     text,
     annotations: mergeAnnotations(base.annotations, contribution.annotations, true),
+    selectionQuote,
     document,
     skillOrigin: replaces ? contribution.skillOrigin : base.skillOrigin,
     images: [...base.images, ...(contribution.images ?? []).filter((image) => !held.has(image.id))],

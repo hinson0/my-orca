@@ -1,5 +1,6 @@
 import { toAnnotatedHandBackDraft } from '@/lib/agent-session/messaging/structured-delivery/structured-agent-session-message-hand-back'
 import { takeSubmittedAnnotations } from '../../annotations/use-inline-annotations'
+import { replaceImageReferences } from '#shared/native-chat/attachments/native-chat-image-reference'
 import { withInlineAnnotations } from '@/lib/annotations/inline-annotation'
 import { serializeNativeChatAgentReferences } from '../pickers/native-chat-agent-reference-send'
 import {
@@ -168,10 +169,15 @@ export function useNativeChatStructuredComposerSend({
       // the agent's, such as /review) and a picked mode skill go without it, keeping it for the next
       // message: words that merely start like one, such as a path or $HOME, are a message.
       const command = hostCommand || classifySend(text) === 'command'
-      const annotations =
-        command || submittedText !== submitted.text ? undefined : submitted.annotations
+      const carried =
+        command || submittedText !== submitted.text
+          ? undefined
+          : toAnnotatedHandBackDraft(submitted)
+      if (carried?.selectionQuote && !replaceImageReferences(text, () => '').trim()) {
+        return false
+      }
       const quoted = addressNativeChatReply(structuredTransport, {
-        text: withInlineAnnotations(text, annotations),
+        text: withInlineAnnotations(text, carried?.annotations, carried?.selectionQuote),
         target: pickedModeSkill ? null : readNativeChatReplyTarget(draftScopeKey),
         command,
         hasAttachments: attachments.length > 0,
@@ -210,7 +216,7 @@ export function useNativeChatStructuredComposerSend({
           return
         }
         consumed = true
-        takeSubmittedAnnotations(submission, annotations)
+        takeSubmittedAnnotations(submission, carried?.annotations, carried?.selectionQuote)
         // Only the reply this send captured; a newer Reply picked meanwhile stays.
         // Custody only if this send really took its reply; one picked meanwhile stays the user's.
         if (settleNativeChatReplySend(draftScopeKey, reply?.id) && reply) {
@@ -267,10 +273,10 @@ export function useNativeChatStructuredComposerSend({
         structuredTransport,
         text,
         attachments,
-        promptSkillRefs(submitted.document, annotations),
+        promptSkillRefs(submitted.document, carried?.annotations),
         {
           ...intent,
-          annotatedDraft: toAnnotatedHandBackDraft(submitted, annotations),
+          annotatedDraft: carried,
           ...(structuredTransport.sessionPending ? { onLaunchAbandoned: recover } : {}),
           ...(interactionPrefix ? { interactionModeCommand: interactionPrefix.token } : {}),
           targetSelection: structuredTransport.harnessSwitch?.targetSelection,

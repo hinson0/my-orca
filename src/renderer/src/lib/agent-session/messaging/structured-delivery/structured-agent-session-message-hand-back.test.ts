@@ -60,6 +60,64 @@ describe('returnMessageToComposer file chip restoration', () => {
     ])
   })
 
+  it('recovers a side quote and editable question from a rewound message without a draft snapshot', () => {
+    const scope = 'agent-session:rewound-side'
+    returnMessageToComposer(scope, 'rewound', [
+      { type: 'text', text: '::: Side question\n> A\n>\n> B\n\nwhy?' }
+    ])
+    expect(readNativeChatComposerDraft(scope)).toMatchObject({
+      text: 'why?',
+      selectionQuote: 'A\n\nB'
+    })
+
+    // A conflicting second side-question rewind preserves the existing quote card and degrades to plain quote text.
+    returnMessageToComposer(scope, 'rewound-2', [
+      { type: 'text', text: '::: Side question\n> C\n\nsecond?' }
+    ])
+    expect(readNativeChatComposerDraft(scope)).toMatchObject({
+      selectionQuote: 'A\n\nB',
+      text: 'why?\n\n> C\n\nsecond?'
+    })
+
+    // A reply + side-question rewind still recovers the side quote card even when a newer reply occupies the reply slot.
+    const scopeWithReply = 'agent-session:rewound-reply-side'
+    setNativeChatReplyTarget(
+      scopeWithReply,
+      createNativeChatReplyTarget({ messageId: 'newer', author: 'agent', text: 'newer' })
+    )
+    returnMessageToComposer(scopeWithReply, 'rewound-3', [
+      {
+        type: 'text',
+        text: '> Replying to the earlier message from Claude:\n> old reply\n\n::: Side question\n> Q\n\nask?'
+      }
+    ])
+    expect(readNativeChatComposerDraft(scopeWithReply)).toMatchObject({
+      selectionQuote: 'Q',
+      text: '> Replying to the earlier message from Claude:\n> old reply\n\nask?'
+    })
+
+    // A refused annotatedDraft with a different selectionQuote never drops the returned quote.
+    const scopeConflict = 'agent-session:hand-back-quote-conflict'
+    returnMessageToComposer(scopeConflict, 'first', [
+      { type: 'text', text: '::: Side question\n> existing\n\nkeep' }
+    ])
+    returnMessageToComposer(
+      scopeConflict,
+      'refused',
+      [{ type: 'text', text: '::: Side question\n> returned\n\nlost?' }],
+      undefined,
+      undefined,
+      undefined,
+      { independent: true },
+      undefined,
+      { text: 'lost?', images: [], selectionQuote: 'returned' }
+    )
+    expect(readNativeChatComposerDraft(scopeConflict)).toMatchObject({
+      selectionQuote: 'existing',
+      text: 'keep\n\n> returned\n\nlost?'
+    })
+  })
+
   it('preserves annotations while marking expired images and keeping a displaced reply quote', () => {
     const scope = 'agent-session:hand-back-annotated'
     const newerReply = createNativeChatReplyTarget({

@@ -6,7 +6,10 @@ import {
 } from '@/store/native-chat/drafts/native-chat-composer-draft-store'
 import { structuredAgentSessionDraftScopeKey } from '@/store/native-chat/drafts/native-chat-draft-scope'
 import { moveNativeChatComposerDraft } from '@/store/native-chat/drafts/native-chat-composer-draft-move'
-import type { NativeChatComposerDraftChange } from '@/store/native-chat/drafts/native-chat-composer-draft-storage'
+import {
+  normalizeSelectionQuote,
+  type NativeChatComposerDraftChange
+} from '@/store/native-chat/drafts/native-chat-composer-draft-storage'
 import { promptTextContent } from '@/store/native-chat/drafts/native-chat-prompt-document-text'
 import type { StructuredAgentLaunchOptions } from './structured-agent-session-launch-callers'
 import type { StructuredLaunchState } from './structured-agent-session-launch-state-store'
@@ -44,13 +47,21 @@ export function moveStructuredAgentLaunchDraft(
 }
 
 export function seedStructuredAgentLaunchDraft(
-  state: StructuredLaunchState,
+  state: { intent: DraftDestination },
   options: StructuredAgentLaunchOptions
 ): void {
   if (options.draftFromScope) {
     moveStructuredAgentLaunchDraft(state.intent, options.draftFromScope)
   }
-  if (options.promptDelivery !== 'draft' || !options.prompt) {
+  if (options.promptDelivery !== 'draft') {
+    return
+  }
+  const selectionQuote = normalizeSelectionQuote(options.selectionQuote)
+  if (selectionQuote) {
+    seedEmptyLaunchDraft(state.intent, { selectionQuote })
+    return
+  }
+  if (!options.prompt) {
     return
   }
   seedEmptyLaunchDraft(state.intent, {
@@ -66,7 +77,7 @@ function seedEmptyLaunchDraft(
   const { sessionId, worktreeId, executionHostId } = destination
   const scopeKey = structuredAgentSessionDraftScopeKey(sessionId)
   const current = readNativeChatComposerDraft(scopeKey)
-  if (current.text !== '' || current.document) {
+  if (current.text !== '' || current.document || current.selectionQuote) {
     return false
   }
   updateNativeChatComposerDraft(

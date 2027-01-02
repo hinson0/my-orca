@@ -10,13 +10,19 @@ import {
   type ChatAttachmentSpan
 } from '../../../../../../shared/native-chat/attachments/native-chat-text-attachment-references'
 import type { AgentJournalMessageItem } from '../../../../../../shared/agent-session/journal/agent-session-journal-types'
+import { formatNativeChatQuote } from '#shared/native-chat/input/quotes/native-chat-quote-selection'
 import type { InlineAnnotation } from '@/lib/annotations/inline-annotation'
-import type {
-  NativeChatComposerDraft,
-  NativeChatComposerDraftImage,
-  NativeChatComposerDraftOwner
+import {
+  normalizeSelectionQuote,
+  type NativeChatComposerDraft,
+  type NativeChatComposerDraftImage,
+  type NativeChatComposerDraftOwner
 } from '@/store/native-chat/drafts/native-chat-composer-draft-storage'
-import { appendToNativeChatComposerDraft } from '@/store/native-chat/drafts/native-chat-composer-draft-store'
+import { parseLoneSideQuestion } from '@/lib/annotations/selection-message'
+import {
+  appendToNativeChatComposerDraft,
+  readNativeChatComposerDraft
+} from '@/store/native-chat/drafts/native-chat-composer-draft-store'
 import { isNativeChatStagedUploadPath } from '@/store/native-chat/drafts/native-chat-draft-attachment-staging'
 import { structuredAgentSessionDraftScopeKey } from '@/store/native-chat/drafts/native-chat-draft-scope'
 import { unavailableNativeChatComposerDraftImage } from '@/store/native-chat/drafts/native-chat-composer-draft-persistence'
@@ -28,28 +34,38 @@ import {
   seedPromptSkillReferences
 } from '@/store/native-chat/drafts/native-chat-prompt-document-text'
 
-export type AnnotatedComposerHandBackDraft = Pick<
+type HandBackDraftBase = Pick<
   NativeChatComposerDraft,
   'text' | 'document' | 'skillOrigin' | 'pastedTextFiles' | 'images'
-> & {
-  readonly annotations: readonly [InlineAnnotation, ...InlineAnnotation[]]
-}
+>
+type NonEmptyAnnotations = readonly [InlineAnnotation, ...InlineAnnotation[]]
+
+export type AnnotatedComposerHandBackDraft = HandBackDraftBase &
+  (
+    | { readonly annotations: NonEmptyAnnotations; readonly selectionQuote?: string }
+    | { readonly annotations?: undefined; readonly selectionQuote: string }
+  )
 
 export function toAnnotatedHandBackDraft(
-  draft: NativeChatComposerDraft,
-  annotations: readonly InlineAnnotation[] | undefined
+  draft: NativeChatComposerDraft
 ): AnnotatedComposerHandBackDraft | undefined {
-  if (!annotations?.length) {
+  const selectionQuote = normalizeSelectionQuote(draft.selectionQuote)
+  const annotations: NonEmptyAnnotations | undefined = draft.annotations?.length
+    ? [draft.annotations[0], ...draft.annotations.slice(1)]
+    : undefined
+  if (!annotations && !selectionQuote) {
     return undefined
   }
-  return {
+  const base: HandBackDraftBase = {
     text: draft.text,
     ...(draft.document !== undefined ? { document: draft.document } : {}),
     ...(draft.skillOrigin !== undefined ? { skillOrigin: draft.skillOrigin } : {}),
     ...(draft.pastedTextFiles !== undefined ? { pastedTextFiles: draft.pastedTextFiles } : {}),
-    images: draft.images,
-    annotations: [annotations[0], ...annotations.slice(1)]
+    images: draft.images
   }
+  return annotations
+    ? { ...base, annotations, ...(selectionQuote ? { selectionQuote } : {}) }
+    : { ...base, selectionQuote: selectionQuote! }
 }
 
 function seedPromptFileReferences(
@@ -169,29 +185,29 @@ export function returnMessageToComposer(
     reply !== null &&
     replyCustody !== null &&
     restoreNativeChatReplyTarget(composerScopeKey, reply, replyCustody)
+  const replyPrefix = reply && !restored ? sent.slice(0, sent.length - rest.length) : ''
   // The packed prompt cannot recover annotation IDs, offsets, or the original editor document.
   if (annotatedDraft) {
     const draftImages = annotatedDraft.images.map((image, index) =>
       images[index]?.unavailableName ? unavailableNativeChatComposerDraftImage(image) : image
     )
-    const quote = reply && !restored ? sent.slice(0, sent.length - rest.length) : ''
     return appendToNativeChatComposerDraft(
       composerScopeKey,
       {
         ...annotatedDraft,
         images: draftImages,
-        ...(quote && {
-          text: quote + annotatedDraft.text,
+        ...(replyPrefix && {
+          text: replyPrefix + annotatedDraft.text,
           document:
-            annotatedDraft.document?.content && quote.endsWith('\n')
+            annotatedDraft.document?.content && replyPrefix.endsWith('\n')
               ? {
                   type: 'doc',
                   content: [
-                    ...(promptTextContent(quote.slice(0, -1)).content ?? []),
+                    ...(promptTextContent(replyPrefix.slice(0, -1)).content ?? []),
                     ...annotatedDraft.document.content
                   ]
                 }
-              : promptTextContent(quote + annotatedDraft.text)
+              : promptTextContent(replyPrefix + annotatedDraft.text)
         })
       },
       owner,
@@ -199,8 +215,16 @@ export function returnMessageToComposer(
       true
     )
   }
-  const sentText = reply && !restored ? sent : rest
-  const text = promptMarkersToImageReferences(sentText, imageIds)
+  // A rewind has no draft snapshot. A side quote needs no transcript anchor to be restored.
+  const side = parseLoneSideQuestion(rest)
+  const restoreSideCard =
+    side !== null && !readNativeChatComposerDraft(composerScopeKey).selectionQuote
+  const bodyText = side
+    ? restoreSideCard
+      ? side.text
+      : `${formatNativeChatQuote(side.selectionQuote)}${side.text}`
+    : rest
+  const text = promptMarkersToImageReferences(replyPrefix + bodyText, imageIds)
   if (text === '' && images.length === 0) {
     return true
   }
@@ -222,6 +246,7 @@ export function returnMessageToComposer(
     {
       text,
       images,
+      ...(restoreSideCard ? { selectionQuote: side.selectionQuote } : {}),
       ...(document ? { document } : {})
     },
     owner,

@@ -80,7 +80,7 @@ export function NativeChatSelectionQuote({
               const throughItemId =
                 selected && fork.forkableItemIds.has(selected) ? selected : chat.finishedForkItemId
               if (throughItemId) {
-                void fork.request(throughItemId, { draft: formatNativeChatQuote(text) })
+                void fork.request(throughItemId, { draft: { selectionQuote: text } })
               }
             }
           }

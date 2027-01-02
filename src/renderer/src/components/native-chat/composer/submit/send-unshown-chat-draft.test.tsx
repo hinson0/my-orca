@@ -210,6 +210,18 @@ it('a message whose image is still attaching stays a draft', async () => {
   expect(toast.message).toHaveBeenCalledTimes(1)
 })
 
+it('a message carrying a selection quote stays a draft', async () => {
+  hostAnswers(true)
+  updateNativeChatComposerDraft(A, { text: 'Please', selectionQuote: 'quoted line' }, 'immediate')
+  await pressEnterThenShow([B], 'review this')
+  expect(sends).toEqual([])
+  expect(readNativeChatComposerDraft(A)).toMatchObject({
+    text: 'Please review this',
+    selectionQuote: 'quoted line'
+  })
+  expect(toast.message).toHaveBeenCalledTimes(1)
+})
+
 it('back in the chat before the words land, its composer alone sends them', async () => {
   hostAnswers(true)
   await pressEnterThenShow([B, A], 'review this')

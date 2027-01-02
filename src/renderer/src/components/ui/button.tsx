@@ -96,6 +96,7 @@ const buttonVariants = cva(
         disclosure:
           'text-xs focus-visible:ring-inset hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50',
         'annotation-card': `border bg-card text-card-foreground hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 transition-colors ${insetFocusRingClasses}`,
+        'selection-quote': `${mutedGhostButtonClasses} font-normal disabled:opacity-100 ${insetFocusRingClasses}`,
         'selection-action':
           'hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 aria-disabled:cursor-default aria-disabled:hover:bg-transparent',
         'ghost-inset': `hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 transition-colors ${insetFocusRingClasses}`,

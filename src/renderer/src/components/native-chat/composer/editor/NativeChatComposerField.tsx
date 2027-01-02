@@ -11,6 +11,7 @@ import { NativeChatComposerMenus } from '../pickers/NativeChatComposerMenus'
 import { NativeChatComposerActions } from '../controls/NativeChatComposerActions'
 import { NativeChatComposerNotices } from '../controls/NativeChatComposerNotices'
 import { NativeChatEscapeStopToast } from '../controls/NativeChatEscapeStopToast'
+import { SelectionQuoteCard } from '../../selection-quotes/SelectionQuoteCard'
 import { NativeChatReplyStrip } from '../reply/NativeChatReplyStrip'
 import { NativeChatImageAttachmentPreview } from '../../attachments/chips/NativeChatImageAttachmentPreview'
 import {
@@ -92,6 +93,7 @@ export function NativeChatComposerField({
   activeSuggestion: pickerIndex,
   notices,
   annotationCards,
+  selectionQuote,
   imageAttachments,
   numberImages = false,
   acceptsImages = true,
@@ -256,7 +258,7 @@ export function NativeChatComposerField({
   const oneRow = launch && !launchPrompt.toolbar
   // A queued-message edit sits inside its queue row, so it skips the dock's strip, gutter and column.
   const docked = !launch && !editSession
-  const hasAttachments = imageAttachments.length > 0 || Boolean(annotationCards)
+  const hasAttachments = imageAttachments.length > 0 || Boolean(annotationCards || selectionQuote)
   const card = useRef<HTMLDivElement>(null)
   const removeAttachment = useLatestHandler((id: string) => {
     removeComposerAttachment(card.current, () => onRemoveImageAttachment(id))
@@ -344,6 +346,13 @@ export function NativeChatComposerField({
               <p className="px-1.5 pt-1 text-xs text-chat-foreground-faint">{placeholderHint}</p>
             ) : null}
             {docked && annotationCards}
+            {docked && selectionQuote ? (
+              <SelectionQuoteCard
+                scopeKey={draftScopeKey}
+                quote={selectionQuote}
+                onRemoved={focusComposer}
+              />
+            ) : null}
             <NativeChatReplyStrip scopeKey={draftScopeKey} agent={agent} onDone={focusComposer} />
             <ComposerAttachmentRow
               hasImages={imageAttachments.length > 0}

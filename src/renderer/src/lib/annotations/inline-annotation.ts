@@ -1,6 +1,6 @@
 import { isPlainRecord } from '#shared/validation/plain-record'
 import { isTokenSafe } from '#shared/native-chat/input/composer/native-chat-reported-skill'
-import { formatNativeChatQuote } from '#shared/native-chat/input/quotes/native-chat-quote-selection'
+export { withInlineAnnotations } from './selection-message'
 
 export type AnnotationAnchor = {
   readonly messageId: string
@@ -159,21 +159,4 @@ export function parseInlineAnnotations(value: unknown): InlineAnnotation[] {
     }
   }
   return [...annotations.values()]
-}
-
-export function withInlineAnnotations(
-  text: string,
-  annotations?: readonly InlineAnnotation[]
-): string {
-  if (!annotations?.length) {
-    return text
-  }
-  const parts = annotations.map(
-    ({ quote, comment }, index) =>
-      `${index + 1}.\n${formatNativeChatQuote(quote).trimEnd()}\n${comment}`
-  )
-  if (text.trim()) {
-    parts.push(text)
-  }
-  return parts.join('\n\n')
 }

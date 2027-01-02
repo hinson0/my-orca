@@ -22,7 +22,8 @@ export function NativeChatUserMessageFold({
   className?: string
   /** After the reader folded the prompt again, once its new height is laid out. */
   onRefolded?: () => void
-  children: React.ReactNode
+  /** Receives `reveal` only while folded; children may treat its presence as folded state. */
+  children: React.ReactNode | ((reveal?: () => void) => React.ReactNode)
 }): React.JSX.Element {
   const t = useTranslate()
   const { open, setOpen } = useNativeChatDisclosure(`user-message:${messageId}`, false)
@@ -85,7 +86,9 @@ export function NativeChatUserMessageFold({
           }
         }}
       >
-        {children}
+        {typeof children === 'function'
+          ? children(folded ? () => setOpen(true) : undefined)
+          : children}
       </div>
       {folds ? (
         <div className="-mr-1.5 -mb-1 mt-1 flex select-none justify-end">

@@ -60,6 +60,7 @@ export type ChatMoveReconciler = {
   set: (d: D) => unknown
   span: (d: StoredNativeChatComposerDraft) => readonly [number, number]
   ownImg: (x: StoredNativeChatComposerDraft['images'][number]) => boolean
+  ownSelectionQuote: (q: string) => boolean
   write: (s: D, d: D, more?: readonly R[], must?: boolean, rev?: number) => D | undefined
   live: (d: D, s: D, n?: D, m?: D, more?: readonly R[], rev?: [number, number]) => D | undefined
 }

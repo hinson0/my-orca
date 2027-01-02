@@ -3,6 +3,7 @@ import {
   NativeChatReplyQuoteChip,
   nativeChatReplySummaryOmits
 } from '../composer/reply/NativeChatReplyQuoteChip'
+import { selectionMessageWords } from '@/lib/annotations/selection-message'
 import { nativeChatReplyQuoteOf } from '@/store/native-chat/replies/native-chat-reply-quote'
 import type { QueuedMessageDragPresentation } from '@/components/native-chat/queue/NativeChatQueuedMessageRows'
 import { useId, useState } from 'react'
@@ -165,6 +166,7 @@ export function NativeChatQueuedMessageCard({
   // in full so the user can check what the agent will read.
   const replyQuote = nativeChatReplyQuoteOf(cardText)
   const line = replyQuote ? replyQuote.rest.trim() : cardText
+  const preview = selectionMessageWords(line) ?? line
   const returned = card.state === 'returned'
   const attention = queuedMessageCardNeedsAttention(card)
   const failed = attention && caption !== null
@@ -265,8 +267,8 @@ export function NativeChatQueuedMessageCard({
           ) : (
             <>
               {line ? (
-                <p ref={measureLine} className="truncate text-sm text-foreground" title={line}>
-                  {line}
+                <p ref={measureLine} className="truncate text-sm text-foreground" title={preview}>
+                  {preview}
                 </p>
               ) : null}
               {replyQuote ? (
@@ -323,6 +325,7 @@ export function NativeChatQueuedMessageCard({
           ) : null}
           {expanded ||
           clipped ||
+          preview !== line ||
           (replyQuote && (quoteClipped || nativeChatReplySummaryOmits(replyQuote))) ? (
             <QueuedMessageExpandToggle
               expanded={expanded}

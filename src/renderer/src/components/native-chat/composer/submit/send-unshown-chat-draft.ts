@@ -15,14 +15,15 @@ import { promptSkillRefs } from '../editor/native-chat-prompt-document'
 import { readNativeChatReplyTarget } from '@/store/native-chat/replies/native-chat-reply-target'
 import type { NativeChatStructuredComposerTransport } from './native-chat-structured-composer-transport'
 
-/** Annotations, commands, mentions, files, skills and agent picks need the chat's own composer to send. */
+/** Commands, mentions, files, skills, annotations, selection quotes and agent picks need the chat's own composer to send. */
 function isPlainMessage(draft: NativeChatComposerDraft): boolean {
   const text = draft.text.trim()
   return (
     text !== '' &&
     !/^[/$]|@/.test(text) &&
-    draft.images.length === 0 &&
     !draft.annotations?.length &&
+    !draft.selectionQuote &&
+    draft.images.length === 0 &&
     !draft.pastedTextFiles &&
     !draft.targetSelection &&
     promptSkillRefs(draft.document).length === 0

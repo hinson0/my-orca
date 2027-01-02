@@ -66,6 +66,21 @@ describe('reply quotes', () => {
     expect(nativeChatReplyQuoteOf(sent)).toMatchObject({ excerpt, rest: 'Why?' })
   })
 
+  it('extracts only user words from selection-quoted and legacy annotated messages in reply excerpts', () => {
+    expect(nativeChatReplyExcerpt('::: Side question\n> quoted passage\n\nwhy?')).toBe('why?')
+    expect(
+      nativeChatReplyExcerpt(
+        '::: Inline annotation 1\n> first quote\n\nfix one\n\n::: Additional message\nsummary'
+      )
+    ).toBe('fix one\n\nsummary')
+    expect(nativeChatReplyExcerpt('1.\n> old quote\nlegacy comment')).toBe('legacy comment')
+    expect(
+      nativeChatReplyExcerpt(
+        '> Replying to the earlier message from Claude:\n> prev\n\n::: Side question\n> q\n\nmy question'
+      )
+    ).toBe('my question')
+  })
+
   it('splits a sent reply back into the words and a reply that keeps its quote but names no message', () => {
     const sent = withNativeChatReplyContext(
       'Why blue?',

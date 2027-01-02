@@ -1,3 +1,4 @@
+import { hasNativeChatComposerDraftContent } from './native-chat-composer-draft-comparison'
 import { basename } from '@/lib/path'
 import { isNativeChatKeptPastePath } from './native-chat-image-paste'
 import { isNativeChatPastedImagePath } from '#shared/native-chat/attachments/native-chat-image-label'
@@ -33,7 +34,7 @@ export function savedForm(record: DraftRecord): StoredNativeChatComposerDraft | 
       : image
   )
   const text = saved.text === unsavedText ? '' : saved.text
-  if (text === '' && images.length === 0 && !saved.annotations?.length && !saved.targetSelection) {
+  if (!hasNativeChatComposerDraftContent({ ...saved, text, images })) {
     return null
   }
   return {

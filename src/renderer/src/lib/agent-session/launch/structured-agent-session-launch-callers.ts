@@ -16,7 +16,19 @@ import type { StructuredLaunchAttempt } from './structured-agent-session-launch-
 import type { StructuredAgentSessionCreateGate } from './structured-agent-session-launch-errors'
 import type { VerifiedHostLaunchAdmission } from './structured-agent-session-verified-admission'
 
-export type StructuredAgentLaunchOptions = StructuredLaunchPromptOptions & {
+type NeverPromptOptions = Readonly<
+  Partial<Record<Exclude<keyof StructuredLaunchPromptOptions, 'promptDelivery'>, never>>
+>
+
+type StructuredLaunchInputOptions =
+  | (StructuredLaunchPromptOptions & { readonly selectionQuote?: never })
+  | (NeverPromptOptions & {
+      /** A selected passage attached to an empty side-chat composer, never a launch prompt. */
+      readonly selectionQuote: string
+      readonly promptDelivery: 'draft'
+    })
+
+export type StructuredAgentLaunchOptions = StructuredLaunchInputOptions & {
   /** The user action this start serves; only a re-delivery of it joins its chat. */
   requestId: string
   /** Background launches never ask host publication to select their tab. */
@@ -157,6 +169,9 @@ export function joinLaunchDelivery(
   options: StructuredAgentLaunchOptions,
   established: StructuredAgentLaunchOptions['promptDelivery']
 ): StructuredAgentLaunchOptions {
+  if (options.selectionQuote !== undefined) {
+    return options
+  }
   // First caller fixes mode; without one, default submit would send a joiner’s draft without consent.
   const mode = established ?? options.promptDelivery
   const { promptDelivery: _joinerMode, ...rest } = options
