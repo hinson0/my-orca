@@ -1,10 +1,7 @@
 import type { ShellOpenDirectoryResult } from '#shared/shell/opening/shell-open-types'
 import { stat } from '../../filesystem/asar-transparent-fs'
 import type { ShellCorePort } from './shell-core-port'
-import {
-  LINUX_OPEN_PATH_UNCONFIRMED,
-  openPathWithSystemDefault
-} from '../../system-default-open-path'
+import { SYSTEM_OPEN_UNCONFIRMED, openPathWithSystemDefault } from '../../system-default-open-path'
 import { resolveBrowsableMacDirectory } from './linked-file-inspection'
 import { resolveOwnedPathTarget } from './shell-owned-path-target'
 
@@ -76,7 +73,7 @@ export async function openDirectoryInFileManager(
     }
     return failure(
       stage,
-      process.platform === 'linux' && error === LINUX_OPEN_PATH_UNCONFIRMED
+      process.platform === 'linux' && error === SYSTEM_OPEN_UNCONFIRMED
         ? 'launch-unconfirmed'
         : 'launch-failed'
     )

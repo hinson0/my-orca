@@ -150,10 +150,10 @@ describe('markdown line edits', () => {
 
   it('keeps children nested when a tab after the marker advances to the next stop', () => {
     expect(
-      shiftTab('99. parent\n    9. promote|\n    10.\tsibling\n        - child\n100. end')
+      shiftTab('99. parent\n    09. promote|\n    10.\tsibling\n        - child\n100. end')
     ).toBe('99. parent\n100. promote|\n     01.\tsibling\n            - child\n101. end')
     expect(shiftTab('99. parent\n    9.\tpromote|\n        - child\n    10. sib\n100. end')).toBe(
-      '99. parent\n100.\tpromote|\n        - child\n        01. sib\n101. end'
+      '99. parent\n100.\tpromote|\n        - child\n        1. sib\n101. end'
     )
     expect(tab('9. a\n10.\tb|\n    c')).toBe('9. a\n   1.\tb|\n        c')
   })

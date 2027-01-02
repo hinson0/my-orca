@@ -1,5 +1,8 @@
 import { structuredAgentSessionSettledSends } from '../../../../../shared/agent-session/requests/structured-agent-session-send-settlement'
+import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '#shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
 import {
+  AGENT_SESSION_CREATE_MESSAGE_RUNTIME_CAPABILITY,
+  AGENT_SESSION_CREATE_OPTIONS_MODE_RUNTIME_CAPABILITY,
   AGENT_SESSION_SEND_SELECTION_RUNTIME_CAPABILITY,
   AGENT_SESSION_SEND_SKILLS_RUNTIME_CAPABILITY
 } from '../../../../../shared/agent-session/lifecycle/operations/agent-session-create-capabilities'
@@ -15,9 +18,8 @@ import { callStructuredAgentSession } from '@/runtime/native-chat/requests/struc
 import { useAppStore } from '@/store/index'
 import { isAgentCliUpdateAgent } from '../../../../../shared/agent-launch/installation/agent-cli-update'
 import {
-  supportsStructuredAgentSessionCreateOptionsMode,
-  structuredAgentSessionHostSupports,
-  supportsStructuredAgentSessionCreateMessage
+  structuredAgentSessionHostCapabilityState,
+  structuredAgentSessionHostSupports
 } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-support'
 import { withFrameDrawnChatTabPlacement } from '../../../store/workspace-layout/frames/frame-drawn-chat-tab-placement'
 import { publishStructuredAgentSessionCreateHydration } from './structured-agent-session-create-hydration'
@@ -102,6 +104,13 @@ function evaluateHostCreateSupport(
 /** Refuse paired hosts that would grant more access than requested; the chat permission gate owns the explanation. */
 const STRUCTURED_LAUNCH_HOST_PERMISSION_REFUSAL = 'structured_agent_session_host_permission'
 
+function hostAccessUnknownError(): StructuredAgentSessionCreateUnknownOutcomeError {
+  return new StructuredAgentSessionCreateUnknownOutcomeError(
+    'The host could not say what access the chat would run with.',
+    'runtime_unavailable'
+  )
+}
+
 function evaluateHostPermission(
   intent: StructuredAgentSessionLaunchIntent,
   permission: Awaited<ReturnType<typeof readStructuredChatHostPermissionVerdict>>
@@ -110,10 +119,7 @@ function evaluateHostPermission(
     return
   }
   if (permission.kind === 'unverified' || permission.kind === 'unreachable') {
-    throw new StructuredAgentSessionCreateUnknownOutcomeError(
-      'The host could not say what access the chat would run with.',
-      'runtime_unavailable'
-    )
+    throw hostAccessUnknownError()
   }
   abandonStructuredAgentSessionLaunchIntent(intent)
   throw new StructuredAgentSessionCreateRefusalError(
@@ -132,10 +138,20 @@ function startHostCapabilityProbes(intent: StructuredAgentSessionLaunchIntent) {
     return null
   }
   return {
-    createMessage: backgroundQuery(supportsStructuredAgentSessionCreateMessage(intent.target)),
+    createMessage: backgroundQuery(
+      structuredAgentSessionHostCapabilityState(
+        intent.target,
+        AGENT_SESSION_CREATE_MESSAGE_RUNTIME_CAPABILITY
+      )
+    ),
     optionsMode:
       intent.explicitLaunchOptions !== undefined
-        ? backgroundQuery(supportsStructuredAgentSessionCreateOptionsMode(intent.target))
+        ? backgroundQuery(
+            structuredAgentSessionHostCapabilityState(
+              intent.target,
+              AGENT_SESSION_CREATE_OPTIONS_MODE_RUNTIME_CAPABILITY
+            )
+          )
         : undefined,
     sendSelection: backgroundQuery(
       structuredAgentSessionHostSupports(
@@ -209,12 +225,20 @@ export async function launchStructuredAgentSession(
   }
   evaluateHostPermission(intent, await permissionPromise)
   if (capabilities && !intent.createPrepared) {
-    let supported = false
-    let takesExplicitOptions = false
+    const { target, explicitLaunchOptions } = intent
+    const messageSupport = await capabilities.createMessage
+    const supported = messageSupport === 'supported'
+    const optionsSupport = supported ? await capabilities.optionsMode : undefined
+    const takesExplicitOptions = optionsSupport === 'supported'
+    // A failed read must not drop the requested access and still send the prompt.
+    if (
+      target.kind !== 'local' &&
+      explicitLaunchOptions?.[AGENT_CHAT_PERMISSION_MODE_OPTION_ID] !== undefined &&
+      (messageSupport === 'unknown' || optionsSupport === 'unknown')
+    ) {
+      throw hostAccessUnknownError()
+    }
     try {
-      supported = await capabilities.createMessage
-      takesExplicitOptions =
-        supported && capabilities.optionsMode !== undefined ? await capabilities.optionsMode : false
       intent.sendSelectionSupport = await capabilities.sendSelection
       intent.sendSkillsSupport = await capabilities.sendSkills
     } catch {

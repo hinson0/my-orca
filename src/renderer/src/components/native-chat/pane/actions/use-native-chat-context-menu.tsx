@@ -1,3 +1,4 @@
+import type { PaneEndActions } from '@/components/pane-header/PaneExpandAndClose'
 import {
   useCallback,
   useRef,
@@ -41,6 +42,8 @@ import { NativeChatPaneMenuItems } from './NativeChatPaneMenuItems'
 import { NativeChatStructuredPaneMenuItems } from './NativeChatStructuredPaneMenuItems'
 import type { NativeChatComposerHandle } from '@/store/native-chat/mounted-composers/native-chat-composer-handle'
 import { isPaneHeaderButtonsTarget } from '@/components/pane-header/PaneHeaderButtons'
+import { NativeChatHandOffMenuItem } from './NativeChatHandOffMenuItem'
+import type { NativeChatHandOff } from './use-native-chat-hand-off'
 import { AgentSessionContextCopyMenuItem } from '@/components/terminal-pane/clipboard/AgentSessionContextCopyMenuItem'
 import {
   noNativeChatContextMenuTarget,
@@ -55,6 +58,7 @@ import {
 } from './NativeChatContextMenuItems'
 import type { NativeChatFileLinkContext } from '../../links/actions/native-chat-file-link-context'
 import type { NativeChatMessageListHandle } from '../../messages/actions/use-native-chat-reveal-latest'
+import { startNativeChatReply } from '../../composer/reply/native-chat-reply-context'
 import type { NativeChatRewindSurface } from '../../messages/actions/use-native-chat-rewind-host'
 import { useNativeChatStandaloneMenu } from './use-native-chat-standalone-menu'
 import { useNativeChatShownChat } from '../ownership/use-native-chat-shown-chat'
@@ -84,6 +88,7 @@ export type UseNativeChatContextMenuArgs = {
   splitShortcutLabels?: { right: string; down: string }
   chatPane?: { tabId: string; worktreeId: string; groupId: string; sessionId: string }
   chatSession?: NativeChatSessionMenuSource
+  handOff?: NativeChatHandOff
   /** A structured chat tab's Orca session ID; a chat in a terminal pane is that terminal's agent. */
   resolveOrcaSessionId?: () => Promise<string | null>
 } & NativeChatContextMenuTargetArgs
@@ -98,22 +103,19 @@ type NativeChatContextMenuTargetArgs = {
   onFind?: (returnFocusTo: Element | null) => void
 }
 
-export type NativeChatContextMenuActions = {
+export type NativeChatContextMenuActions = PaneEndActions & {
   onPaste: () => void
   onSplitRight: () => void
   onSplitDown: () => void
   canEqualizePaneSizes: boolean
   onEqualizePaneSizes: () => void
-  canExpandPane: boolean
-  isPaneExpanded: boolean
-  onToggleExpand: () => void
+  /** A bridged chat's hand-off; a structured chat supplies `handOff` instead. */
+  onHandOff?: () => void
   onCopyAgentSessionContext: () => void
   onCopyTerminalId: () => void
   onCopyPaneId: () => void
   canCopyAgentSessionId: boolean
   onCopyAgentSessionId: () => void
-  canClosePane: boolean
-  onClosePane: () => void
 }
 
 export const emptyNativeChatContextMenuActions: Omit<NativeChatContextMenuActions, 'onPaste'> = {
@@ -121,16 +123,11 @@ export const emptyNativeChatContextMenuActions: Omit<NativeChatContextMenuAction
   onSplitDown: () => {},
   canEqualizePaneSizes: false,
   onEqualizePaneSizes: () => {},
-  canExpandPane: false,
-  isPaneExpanded: false,
-  onToggleExpand: () => {},
   onCopyAgentSessionContext: () => {},
   onCopyTerminalId: () => {},
   onCopyPaneId: () => {},
   canCopyAgentSessionId: false,
-  onCopyAgentSessionId: () => {},
-  canClosePane: false,
-  onClosePane: () => {}
+  onCopyAgentSessionId: () => {}
 }
 
 export function useNativeChatContextMenu({
@@ -144,6 +141,7 @@ export function useNativeChatContextMenu({
   splitShortcutLabels,
   chatPane,
   chatSession,
+  handOff,
   resolveOrcaSessionId,
   messageListRef,
   fileLinkContext = null,
@@ -237,6 +235,9 @@ export function useNativeChatContextMenu({
     setState((prev) => ({ ...prev, open }))
   }, [])
 
+  // The message box refuses focus while this menu is open.
+  const closeBeforeFocus = () => flushSync(() => setState((prev) => ({ ...prev, open: false })))
+
   const standaloneMenu = useNativeChatStandaloneMenu({
     pane: showTerminalPaneActions ? undefined : chatPane,
     source: showTerminalPaneActions ? undefined : chatSession,
@@ -287,7 +288,11 @@ export function useNativeChatContextMenu({
           <NativeChatContextMenuTargetItems
             target={target}
             composerRef={composerRef}
-            close={() => flushSync(() => setState((prev) => ({ ...prev, open: false })))}
+            close={closeBeforeFocus}
+            onReply={(replyTo) => {
+              closeBeforeFocus()
+              startNativeChatReply(replyTo.from, replyTo.source)
+            }}
             rewind={rewind}
           />
           {state.canPaste ? (
@@ -299,6 +304,7 @@ export function useNativeChatContextMenu({
           {hasEditItems && hasSessionItems ? <DropdownMenuSeparator /> : null}
           {onFind ? <NativeChatFindMenuItem onSelect={() => onFind(state.returnFocusTo)} /> : null}
           {standaloneMenu.quickCommands}
+          <NativeChatHandOffMenuItem handOff={handOff} onPaneHandOff={actions.onHandOff} />
           {standaloneMenu.sessionItems}
           {showTerminalPaneActions ? (
             <>

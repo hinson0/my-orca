@@ -1,5 +1,4 @@
 import { useCallback, useState } from 'react'
-import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
 import type { AgentType } from '#shared/agent-status/contracts/agent-status-types'
 import { structuredAgentSessionSeedCatalog } from '#shared/agent-session/options/model-catalog/structured-agent-session-seed-catalog'
 import { encodeStructuredAgentSessionOptionValue } from '#shared/agent-session/options/selection/structured-agent-session-option-codec'
@@ -22,7 +21,7 @@ import type { NativeChatOptionPickerRequest } from '../../session/options/contro
 import { localizeStructuredComposerOutcome } from './structured-composer-command-error-text'
 import type { NativeChatStructuredComposerTransport } from './native-chat-structured-composer-transport'
 
-export function unhostedPreLaunchOptionState(agent: TuiAgent): StructuredAgentSessionOptionState {
+export function unhostedPreLaunchOptionState(agent: string): StructuredAgentSessionOptionState {
   return {
     ...settleStructuredAgentSessionBuiltinCatalog(
       structuredAgentSessionFirstFrameOptionState(

@@ -73,7 +73,7 @@ export async function runCodexSessionDispatch(
   deps: CodexStructuredSessionAdapterDeps,
   session: CodexSession,
   input: Parameters<StructuredAgentSessionAdapter['dispatch']>[0]
-): ReturnType<StructuredAgentSessionAdapter['dispatch']> {
+): ReturnType<typeof dispatchCodexTurn> {
   session.dispatchPending = true
   try {
     const outcome = await dispatchCodexTurn(

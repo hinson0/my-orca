@@ -15,6 +15,7 @@ function promptInput(editor: Editor) {
     scopeKey: undefined,
     adopted: { current: undefined },
     applyPosition: () => {},
+    readMentionHost: () => undefined,
     textPositions: createPromptTextPositionTracking()
   })
 }

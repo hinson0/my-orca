@@ -77,16 +77,6 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
     refreshEnvironmentAfterMiss: context.environment.refreshAfterMissingProgram,
     ...(deps.resolveCodexCommand ? { resolveCommand: deps.resolveCodexCommand } : {})
   }
-  const codexPart = codexStructuredLaunchPart({
-    resolveLaunchArgs: () => deps.resolveLaunchArgs('codex'),
-    savedSession: savedProviderTurns(context),
-    ...(deps.prepareLaunchAccountHome
-      ? { prepareLaunchAccountHome: deps.prepareLaunchAccountHome }
-      : {}),
-    ...(deps.resolveCodexCommand ? { resolveCommand: deps.resolveCodexCommand } : {}),
-    ...(deps.sharedCodexServers ? { sharedServers: deps.sharedCodexServers } : {}),
-    ...optionalBackgroundCompaction(deps.nativeChatBackgroundCompaction)
-  })
   return new CodexStructuredSessionAdapter({
     providerInvocation,
     resolveAccountKind: deps.resolveCodexAccountKind,
@@ -101,7 +91,17 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
       composeStructuredLaunch(
         CODEX_STRUCTURED_AGENT,
         structuredAgentLaunchSources(context),
-        codexPart
+        codexStructuredLaunchPart({
+          resolveLaunchArgs: () => deps.resolveLaunchArgs('codex'),
+          savedSession: savedProviderTurns(context),
+          ...(deps.prepareLaunchAccountHome
+            ? { prepareLaunchAccountHome: deps.prepareLaunchAccountHome }
+            : {}),
+          ...(deps.resolveCodexCommand ? { resolveCommand: deps.resolveCodexCommand } : {}),
+          ...(deps.sharedCodexServers ? { sharedServers: deps.sharedCodexServers } : {}),
+          ...(deps.workspaceTrust ? { workspaceTrust: deps.workspaceTrust } : {}),
+          ...optionalBackgroundCompaction(deps.nativeChatBackgroundCompaction)
+        })
       ),
       deps.readCodexInstallation
     ),

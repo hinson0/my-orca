@@ -28,7 +28,7 @@ export function NativeChatToolRunMemberList({
   /** Every tool block of the run; `headerBlocks` is those minus its asks. */
   blocks: NativeChatBlock[]
   headerBlocks: NativeChatBlock[]
-  /** The settled run's lone command, which opens with the run. */
+  /** The call that opens with the run: the one its line named, or the run's one command. */
   openedCommand?: NativeChatToolCallBlock
   /** Rows the transcript draws among the calls, such as the thoughts between them. */
   asides?: NativeChatToolRunAsides
@@ -53,9 +53,15 @@ export function NativeChatToolRunMemberList({
     [asides, blocks, headerBlocks, previousTodoWrite, previousUpdatePlan]
   )
   const findOpenedRowKey = () =>
-    openedCommand === undefined
-      ? undefined
-      : rows.find((row) => row.kind === 'line' && row.block === openedCommand)?.key
+    rows.find(
+      (row) =>
+        row.kind === 'line' &&
+        openedCommand !== undefined &&
+        (row.block === openedCommand ||
+          (row.block.type === 'tool-call' &&
+            row.block.callId !== undefined &&
+            row.block.callId === openedCommand.callId))
+    )?.key
   // Kept per open session so a second call cannot close the first, yet reopening during the collapse animation refreshes it.
   const [openedState, setOpenedState] = useState(() => ({ open, key: findOpenedRowKey() }))
   if (open !== openedState.open) {
