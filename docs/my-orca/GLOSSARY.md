@@ -38,9 +38,13 @@ _Avoid_: Modal, toast
 A compact card shown in the horizontal strip at the top of the composer for each pending **Inline Annotation**, displaying its comment and quoted excerpt and opening its **Annotation Bubble** when clicked.
 _Avoid_: Attachment chip, reply bar
 
+**Selection Quote Card**:
+A compact removable quote strip shown at the top of a **Side Chat** composer above its text box for a selected transcript passage; once sent, both **Inline Annotations** and **Side Chat** selections render inside the user message bubble with the user's own words above and the muted, expandable quoted excerpt below.
+_Avoid_: Raw quote, blockquote
+
 **Side Chat**:
 An independent forked conversation tab opened in a split pane beside its source conversation to explore a tangent without polluting the main thread.
 _Avoid_: Right Sidebar, drawer panel
 
 **Draft-Seeded Fork**:
-Launching a **Side Chat** with a quoted selection pre-filled and focused in its composer as an unsent draft rather than immediately dispatching the first message.
+Launching a **Side Chat** with the selected passage attached as a removable **Selection Quote Card** at the top of an empty focused composer rather than pre-filling raw quote text or immediately dispatching the first message.

@@ -1,6 +1,7 @@
 import type { NativeChatFollowUpBehavior } from '#shared/native-chat/input/composer/native-chat-follow-up-behavior'
 import type { NativeChatComposerImageAttachment } from '@/store/native-chat/attachments/native-chat-image-attachment'
 import type { NativeChatStructuredComposerTransport } from './native-chat-structured-composer-transport'
+import { replaceImageReferences } from '#shared/native-chat/attachments/native-chat-image-reference'
 import type { AgentType } from '#shared/agent-status/contracts/agent-status-types'
 import { nativeChatImageSendBlock } from '../../attachments/chips/native-chat-image-reattach'
 import {
@@ -17,7 +18,7 @@ type NativeChatComposerSendState = {
   sendHeld: boolean
   /** This draft's Send was taken and is still going out (its side chat opening): Send shows it. */
   sendPending: boolean
-  /** The draft holds text, annotations or images: while the agent works, Send takes Stop's place. */
+  /** The draft holds sendable input (side-chat quotes require non-empty prose): while the agent works, Send takes Stop's place. */
   hasDraft: boolean
   sendButtonDisabled: boolean
   /** While the agent works: what Cmd/Ctrl+Enter would do instead of a plain send, when it differs. */
@@ -36,6 +37,7 @@ export function nativeChatComposerSendState(
     agent: AgentType
     draft: string
     hasAnnotations?: boolean
+    selectionQuote?: string
     messageDelivery: boolean
     imageAttachments: readonly NativeChatComposerImageAttachment[]
     pastedTextSaving: boolean
@@ -102,10 +104,13 @@ export function nativeChatComposerSendState(
       ) &&
       !structuredAgentSessionCommandChangesConversation(input.draft, input.agent))
   const draftHeld = localHold || (hostHold && !runsWhileHostHolds)
-  // A draft left in a read-only chat must not hide Stop.
+  // A draft left in a read-only chat must not hide Stop; a side quote requires non-empty prose beyond image chips.
+  const hasProse = replaceImageReferences(input.draft, () => '').trim() !== ''
   const hasDraft =
     !(transport && input.disabled) &&
-    (input.hasAnnotations || input.draft.trim() !== '' || input.imageAttachments.length > 0)
+    (hasProse ||
+      (!input.selectionQuote &&
+        (input.draft.trim() !== '' || input.hasAnnotations || input.imageAttachments.length > 0)))
   // Like Enter, a typed draft sends while the agent works; only an empty one offers Stop.
   const sendButtonDisabled = input.editSession
     ? sendHeld || !input.editSession.canSave
@@ -159,6 +164,7 @@ export function nativeChatComposerSendState(
     steerInterrupts: transport?.steerInterrupts === true,
     promptSuggestion:
       !input.hasAnnotations &&
+      !input.selectionQuote &&
       input.draft === '' &&
       input.imageAttachments.length === 0 &&
       !input.isWorking &&

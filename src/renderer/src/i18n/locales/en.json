@@ -25554,6 +25554,7 @@
       "splitRight": "Split Right",
       "splitDown": "Split Down",
       "sideChat": {
+        "removeSelection": "Remove selected quote",
         "description": "Ask a side question in a fork beside this chat",
         "argumentHint": "<question>",
         "pill": "Side chat",

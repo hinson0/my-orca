@@ -1,10 +1,11 @@
 import { canonicalExecutionHostId } from '#shared/execution-host/execution-host'
-import type {
-  NativeChatComposerDraft,
-  StoredNativeChatComposerDraft,
-  NativeChatComposerDraftChange,
-  NativeChatComposerDraftOwner,
-  NativeChatComposerTargetSelection
+import {
+  normalizeSelectionQuote,
+  type NativeChatComposerDraft,
+  type StoredNativeChatComposerDraft,
+  type NativeChatComposerDraftChange,
+  type NativeChatComposerDraftOwner,
+  type NativeChatComposerTargetSelection
 } from './native-chat-composer-draft-storage'
 import {
   ephemeralDrafts,
@@ -35,6 +36,7 @@ import { nativeChatPastedTextToken } from './native-chat-pasted-text-reference'
 import { isNativeChatDocumentPickedSkill } from './native-chat-prompt-skill-offset'
 import { sameInlineAnnotation, sameInlineAnnotations } from '@/lib/annotations/inline-annotation'
 import {
+  hasNativeChatComposerDraftContent,
   sameNativeChatComposerDraftDocument,
   sameNativeChatComposerDraftImages,
   samePastedTextFiles
@@ -138,6 +140,9 @@ export function updateNativeChatComposerDraft(
         Object.entries(sourcePasted).filter(([id]) => text.includes(nativeChatPastedTextToken(id)))
       )
     : undefined
+  const selectionQuote = normalizeSelectionQuote(
+    'selectionQuote' in change ? change.selectionQuote : current.selectionQuote
+  )
   const annotations = 'annotations' in change ? change.annotations : current.annotations
   const images = change.images ?? current.images
   const unsavedText = change.unsavedText ?? current.unsavedText
@@ -158,6 +163,7 @@ export function updateNativeChatComposerDraft(
     !change.launchReceipt &&
     targetSelection === current.targetSelection &&
     skillOrigin === current.skillOrigin &&
+    selectionQuote === current.selectionQuote &&
     sameInlineAnnotations(annotations, current.annotations) &&
     text === current.text &&
     unsavedText === current.unsavedText &&
@@ -170,7 +176,15 @@ export function updateNativeChatComposerDraft(
     }
     return
   }
-  if (text === '' && images.length === 0 && !annotations?.length && !targetSelection) {
+  if (
+    !hasNativeChatComposerDraftContent({
+      text,
+      images,
+      annotations,
+      selectionQuote,
+      targetSelection
+    })
+  ) {
     installNativeChatDraftRecord(scopeKey)
     reconcileRestoredImageChecks(scopeKey, [])
     notifyScope(scopeKey)
@@ -190,6 +204,7 @@ export function updateNativeChatComposerDraft(
     ...(launchReceipt ? { launchReceipt } : {}),
     text,
     ...(annotations?.length ? { annotations } : {}),
+    ...(selectionQuote ? { selectionQuote } : {}),
     ...(pastedTextFiles && Object.keys(pastedTextFiles).length ? { pastedTextFiles } : {}),
     ...(document ? { document } : {}),
     ...(skillOrigin ? { skillOrigin } : {}),
@@ -233,15 +248,17 @@ export function appendToNativeChatComposerDraft(
     ? withIndependentNativeChatComposerDraft
     : withNativeChatComposerDraftAddition
   const compose = (base: StoredNativeChatComposerDraft) => ({ ...base, ...add(base, placed) })
-  const { text, annotations, images, document, skillOrigin, pastedTextFiles } = compose({
-    ...current,
-    savedAt: 0
-  })
+  const { text, annotations, selectionQuote, images, document, skillOrigin, pastedTextFiles } =
+    compose({
+      ...current,
+      savedAt: 0
+    })
   updateNativeChatComposerDraft(
     scopeKey,
     {
       text,
       annotations,
+      selectionQuote,
       images,
       document,
       skillOrigin,
@@ -289,22 +306,29 @@ export function clearNativeChatComposerDraftIfUnchanged(
   options?: { includeAnnotations: boolean }
 ): boolean {
   const current = readNativeChatComposerDraft(scopeKey)
-  let remainingAnnotations: NativeChatComposerDraft['annotations']
+  const remaining: NativeChatComposerDraftChange = {}
+  if (
+    options?.includeAnnotations &&
+    sent.selectionQuote &&
+    sent.selectionQuote === current.selectionQuote
+  ) {
+    remaining.selectionQuote = undefined
+  }
   if (options?.includeAnnotations && sent.annotations?.length && current.annotations?.length) {
     const submitted = new Map(sent.annotations.map((item) => [item.id, item]))
     const next = current.annotations.filter(
       (item) => !sameInlineAnnotation(item, submitted.get(item.id))
     )
     if (next.length !== current.annotations.length) {
-      remainingAnnotations = next
+      remaining.annotations = next
     }
   }
   if (
     current.text !== sent.text ||
     !sameNativeChatComposerDraftImages(current.images, sent.images)
   ) {
-    if (remainingAnnotations) {
-      updateNativeChatComposerDraft(scopeKey, { annotations: remainingAnnotations }, 'immediate')
+    if (remaining.annotations || 'selectionQuote' in remaining) {
+      updateNativeChatComposerDraft(scopeKey, remaining, 'immediate')
     }
     return false
   }
@@ -314,7 +338,7 @@ export function clearNativeChatComposerDraftIfUnchanged(
       text: '',
       images: [],
       document: undefined,
-      ...(remainingAnnotations ? { annotations: remainingAnnotations } : {})
+      ...remaining
     },
     'immediate'
   )

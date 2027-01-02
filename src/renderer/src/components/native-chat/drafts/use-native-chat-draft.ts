@@ -37,6 +37,7 @@ export function useNativeChatDraft(
   isComposing: () => boolean
 ): {
   draft: string
+  selectionQuote?: string
   setDraft: (next: string | ((previous: string) => string), options?: DraftWriteOptions) => void
   /** Shows text appended during an IME composition, which owns the field until it settles. */
   flushDraftAppends: () => void
@@ -59,6 +60,10 @@ export function useNativeChatDraft(
     [scopeKey]
   )
   const stored = useSyncExternalStore(subscribe, () => readNativeChatDraftCache(scopeKey))
+  const selectionQuote = useSyncExternalStore(
+    subscribe,
+    () => readNativeChatComposerDraft(scopeKey).selectionQuote
+  )
   const [hold, setHold] = useState<CompositionHold | null>(null)
   const updateHold = useCallback((next: CompositionHold | null) => {
     holdRef.current = next
@@ -142,7 +147,7 @@ export function useNativeChatDraft(
         // A blank editor transaction starts an immediate deletion, so resave the return now.
         updateNativeChatComposerDraft(
           scopeKey,
-          { ...merged, annotations: current.annotations },
+          { ...merged, annotations: current.annotations, selectionQuote: current.selectionQuote },
           resolved === '' ? 'immediate' : 'deferred'
         )
       } else {
@@ -159,5 +164,10 @@ export function useNativeChatDraft(
   }, [scopeKey, updateHold])
 
   const shownHold = hold?.scopeKey === scopeKey ? hold : null
-  return { draft: shownHold ? shownHold.shown : stored, setDraft, flushDraftAppends }
+  return {
+    draft: shownHold ? shownHold.shown : stored,
+    selectionQuote,
+    setDraft,
+    flushDraftAppends
+  }
 }

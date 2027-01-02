@@ -103,6 +103,7 @@ function parseEntry(entry: unknown, pane: boolean): JournalEntry[] {
             text: parsed.text,
             images: parsed.images,
             annotations: parsed.annotations,
+            selectionQuote: parsed.selectionQuote,
             targetSelection: parsed.targetSelection,
             document: parsed.document,
             ...(parsed.skillOrigin ? { skillOrigin: parsed.skillOrigin } : {}),

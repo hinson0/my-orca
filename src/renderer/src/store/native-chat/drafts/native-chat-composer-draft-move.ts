@@ -1,3 +1,5 @@
+import { hasNativeChatComposerDraftContent } from './native-chat-composer-draft-comparison'
+import { formatNativeChatQuote } from '#shared/native-chat/input/quotes/native-chat-quote-selection'
 import { withInlineAnnotations } from '@/lib/annotations/inline-annotation'
 import {
   appendToNativeChatComposerDraft,
@@ -158,7 +160,15 @@ export function previousPaneDraftAction(to: string) {
   }
   if (held.copyOnly) {
     const { images, pastedTextFiles } = held.draft
-    const text = withInlineAnnotations(held.draft.text, held.draft.annotations)
+    const packed = withInlineAnnotations(
+      held.draft.text,
+      held.draft.annotations,
+      held.draft.selectionQuote
+    )
+    const text =
+      packed || !held.draft.selectionQuote
+        ? packed
+        : formatNativeChatQuote(held.draft.selectionQuote).trimEnd()
     if (!text && !images.length) {
       return
     }
@@ -280,11 +290,7 @@ export function moveNativeChatComposerDraft(
     return
   }
   const source = readNativeChatComposerDraft(sourceScope)
-  const nonempty =
-    source.text !== '' ||
-    source.images.length > 0 ||
-    Boolean(source.annotations?.length) ||
-    source.targetSelection
+  const nonempty = hasNativeChatComposerDraftContent(source)
   const launch = nonempty && pendingCreationId(sourceScope)
   if (launch) {
     owner ??= resolveNativeChatComposerDraftOwner(destinationScope) ?? source.owner
@@ -395,14 +401,18 @@ function chatMoveReconciler(to: string, added: string): R {
     const [all, saw] = [[self, ...more], Boolean(stored && before && stillHolds(stored, before))]
     const text = draft ? strip(draft, all) : ''
     const images = (draft?.images ?? []).filter((x) => !all.some((r) => r.ownImg(x)))
-    if (!draft || (!text && !images.length && !draft.targetSelection)) {
+    const selectionQuote =
+      draft?.selectionQuote && all.some((r) => r.ownSelectionQuote(draft.selectionQuote!))
+        ? undefined
+        : draft?.selectionQuote
+    if (!draft || !hasNativeChatComposerDraftContent({ ...draft, text, images, selectionQuote })) {
       return saw && stored ? null : must ? stored : undefined
     }
     const { document, skillOrigin } =
       (text === draft.text ? draft : !more.length && text === prev ? before : undefined) ?? {}
     const paste = Object.entries(draft.pastedTextFiles ?? {}).filter(([id]) => text.includes(id))
     const pastedTextFiles = paste.length ? Object.fromEntries(paste) : undefined
-    const clean = { ...draft, text, images, pastedTextFiles, document, skillOrigin }
+    const clean = { ...draft, text, images, selectionQuote, pastedTextFiles, document, skillOrigin }
     if (!stored || saw) {
       return savedForm(clean) ?? (stored || must ? null : undefined)
     }
@@ -425,6 +435,7 @@ function chatMoveReconciler(to: string, added: string): R {
     set: observe,
     span: (d) => (observe(d), byAt.get(d.savedAt) ?? shiftSpan(shown?.text ?? '', d.text, init)),
     ownImg: (x) => hasImg(shown, imgKey(x)) && !hasImg(before, imgKey(x)),
+    ownSelectionQuote: (q) => shown?.selectionQuote === q && before?.selectionQuote !== q,
     write: (s, d, more, must, rev = -1) =>
       synced && !must && rev >= 0 && rev < syncedRev ? undefined : apply(baseFor(s), d, more, must),
     live: (d, seen, next, m, more, [r, l] = [-1, d?.savedAt ?? -1]) => {

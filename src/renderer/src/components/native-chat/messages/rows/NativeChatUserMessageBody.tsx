@@ -2,6 +2,8 @@
 import { useMemo, type ReactNode } from 'react'
 import type { NativeChatBlock } from '#shared/native-chat/native-chat-types'
 import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
+import { parseSelectionMessage } from '@/lib/annotations/selection-message'
+import { SelectionMessageBody } from './SelectionMessageBody'
 import { NativeChatMarkdown } from '../../markdown/NativeChatMarkdown'
 import { NativeChatCodeBlock } from '../../markdown/code/NativeChatCodeBlock'
 import { NativeChatImageAttachments } from '../../media/images/NativeChatImageAttachments'
@@ -39,14 +41,20 @@ export function NativeChatUserMessageBody({
   onRefolded?: () => void
 }): React.JSX.Element {
   const content = drawnMarkdown ?? markdown
+  const selection = useMemo(
+    () => (drawnMarkdown === undefined ? parseSelectionMessage(markdown) : null),
+    [drawnMarkdown, markdown]
+  )
   // A launch prompt is text only, so its images arrive as `@` paths.
   const drawsImages = structuredAttachments && runtimeContext !== undefined
   const imagePaths = useMemo(
     () =>
       drawsImages
-        ? new Set(nativeChatAttachmentPaths(content).filter(isAgentInlineImagePath))
+        ? new Set(
+            nativeChatAttachmentPaths(selection?.text ?? content).filter(isAgentInlineImagePath)
+          )
         : undefined,
-    [content, drawsImages]
+    [content, drawsImages, selection]
   )
   // One group keeps the message viewer and annotation numbering shared across both sources.
   const blocks = useMemo(() => {
@@ -66,6 +74,30 @@ export function NativeChatUserMessageBody({
   }, [imagePaths, prose])
   const imageCount =
     blocks?.reduce((count, block) => (block.type === 'image-ref' ? count + 1 : count), 0) ?? 0
+  const renderWords = (words: string, rowKey: string) => (
+    <NativeChatTextAttachments
+      content={words}
+      hiddenCardPaths={imagePaths}
+      structured={structuredAttachments}
+      runtimeContext={runtimeContext}
+      stagedScope={stagedScope}
+      showFileType={false}
+      renderText={(text) => (
+        <NativeChatMarkdown
+          rowKey={rowKey}
+          data-native-chat-find-entry={messageId}
+          content={text}
+          imageCount={imageCount && text.includes('[Image #') ? imageCount : 0}
+          variant="document"
+          slackMentions={drawnMarkdown !== undefined}
+          chipInvocations
+          className="text-sm"
+          renderCodeBlock={NativeChatCodeBlock}
+          linkifyFilePaths={text.length <= MAX_PATH_LINK_TEXT_LENGTH}
+        />
+      )}
+    />
+  )
   return (
     <>
       {blocks && imageCount > 0 ? (
@@ -93,28 +125,16 @@ export function NativeChatUserMessageBody({
         // List numbers hang into the bubble's padding; clipping at the text edge cut them off.
         className="-mx-3.5 space-y-2 px-3.5"
       >
-        <NativeChatTextAttachments
-          content={content}
-          hiddenCardPaths={imagePaths}
-          structured={structuredAttachments}
-          runtimeContext={runtimeContext}
-          stagedScope={stagedScope}
-          showFileType={false}
-          renderText={(text) => (
-            <NativeChatMarkdown
-              rowKey={messageId}
-              data-native-chat-find-entry={messageId}
-              content={text}
-              imageCount={imageCount && text.includes('[Image #') ? imageCount : 0}
-              variant="document"
-              slackMentions={drawnMarkdown !== undefined}
-              chipInvocations
-              className="text-sm"
-              renderCodeBlock={NativeChatCodeBlock}
-              linkifyFilePaths={text.length <= MAX_PATH_LINK_TEXT_LENGTH}
-            />
-          )}
-        />
+        {selection
+          ? (reveal) => (
+              <SelectionMessageBody
+                messageId={messageId}
+                selection={selection}
+                renderWords={renderWords}
+                reveal={reveal}
+              />
+            )
+          : renderWords(content, messageId)}
       </NativeChatUserMessageFold>
     </>
   )

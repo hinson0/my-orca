@@ -63,8 +63,8 @@ function executionHostIdFor(target: RuntimeClientTarget): ExecutionHostId {
 
 /** Only an explicit /btw question may be sent. Selections remain editable drafts. */
 export type NativeChatSideChatRequest =
-  | { question?: string; draft?: never }
-  | { draft: string; question?: never }
+  | { readonly question?: string; readonly draft?: never }
+  | { readonly draft: { readonly selectionQuote: string }; readonly question?: never }
 
 /** Whether a side question reached the fork; `unconfirmed` may have. */
 type NativeChatSideQuestionDelivery = 'sent' | 'failed' | 'unconfirmed'
@@ -92,7 +92,7 @@ export async function launchNativeChatFork(
       activate: request.side === undefined,
       surfaceAddress: request.surfaceAddress,
       ...(draft !== undefined
-        ? { prompt: draft, promptDelivery: 'draft' as const }
+        ? { selectionQuote: draft.selectionQuote, promptDelivery: 'draft' as const }
         : question
           ? { prompt: question, promptKeptByCaller: true as const }
           : {})

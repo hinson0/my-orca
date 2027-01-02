@@ -83,22 +83,33 @@ export function clearInlineAnnotations(scopeKey: string): void {
   changeAnnotations(scopeKey, () => empty)
 }
 
-/** Only take unchanged comments; a refusal can then return exactly the ones this send removed. */
+/** A refusal can return only the comments and selection this send actually took. */
 export function takeSubmittedAnnotations(
   submission: DraftSubmission,
-  sent: readonly InlineAnnotation[] | undefined
+  sent: readonly InlineAnnotation[] | undefined,
+  selectionQuote?: string
 ): void {
   const { scopeKey, draft } = submission
-  if (!draft?.annotations?.length) {
+  if (!draft || (!draft.annotations?.length && !draft.selectionQuote)) {
     return
   }
-  const current = readNativeChatComposerDraft(scopeKey).annotations ?? []
+  const latest = readNativeChatComposerDraft(scopeKey)
+  const current = latest.annotations ?? []
+  const takenQuote = selectionQuote === latest.selectionQuote ? selectionQuote : undefined
   const submitted = new Map(sent?.map((item) => [item.id, item]))
   const unchanged = (item: InlineAnnotation) => sameInlineAnnotation(item, submitted.get(item.id))
   const taken = current.filter(unchanged)
-  setNativeChatComposerSubmissionDraft(submission, { ...draft, annotations: taken })
-  if (taken.length) {
+  setNativeChatComposerSubmissionDraft(submission, {
+    ...draft,
+    annotations: taken,
+    selectionQuote: takenQuote
+  })
+  if (taken.length || takenQuote) {
     const annotations = current.filter((item) => !unchanged(item))
-    updateNativeChatComposerDraft(scopeKey, { annotations }, 'immediate')
+    updateNativeChatComposerDraft(
+      scopeKey,
+      { annotations, ...(takenQuote && { selectionQuote: undefined }) },
+      'immediate'
+    )
   }
 }

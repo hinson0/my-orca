@@ -40,6 +40,7 @@ export type NativeChatComposerTargetSelection = StructuredAgentSessionTargetSele
 
 export type NativeChatComposerDraft = {
   readonly annotations?: readonly InlineAnnotation[]
+  readonly selectionQuote?: string
   readonly text: string
   readonly pastedTextFiles?: Readonly<Record<string, string>>
   /** The editor's document for exactly `text`; dropped when the text changes without one. */
@@ -305,9 +306,11 @@ export function parseStoredNativeChatComposerDraft(
   const targetSelection = isAgentSessionProviderSwitchReleased()
     ? parseTargetSelection(value.targetSelection)
     : undefined
+  const selectionQuote = normalizeSelectionQuote(value.selectionQuote)
   return {
     text,
     ...(annotations.length ? { annotations } : {}),
+    ...(selectionQuote ? { selectionQuote } : {}),
     ...(pastedTextFiles ? { pastedTextFiles } : {}),
     ...(parsedDocument ? { document: parsedDocument } : {}),
     ...(skillOrigin ? { skillOrigin } : {}),
@@ -324,6 +327,10 @@ export function parseStoredNativeChatComposerDraft(
       : {}),
     ...(targetSelection ? { targetSelection } : {})
   }
+}
+
+export function normalizeSelectionQuote(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value : undefined
 }
 
 const LEGACY_LOCAL_STORAGE_PREFIX = 'orca:nativeChatComposerDraft:v1:'
@@ -347,7 +354,10 @@ export function removeLegacyLocalStorageNativeChatComposerDrafts(): void {
 }
 
 export type NativeChatComposerDraftChange = {
+  /** Present, even as undefined, to replace pending inline annotations. */
   annotations?: readonly InlineAnnotation[]
+  /** Present, even as undefined, to replace or clear the attached side-chat selection quote. */
+  selectionQuote?: string
   launchReceipt?: string
   text?: string
   pastedTextFiles?: Readonly<Record<string, string>>

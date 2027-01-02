@@ -37,7 +37,8 @@ afterEach(() => {
 async function sideQuestion(
   text: string,
   comments: string[],
-  state: 'ready' | 'refused' | 'switching' = 'ready'
+  state: 'ready' | 'refused' | 'switching' = 'ready',
+  selectionQuote?: string
 ) {
   await hydrateNativeChatComposerDrafts()
   const sessionId = 'side-question'
@@ -46,6 +47,7 @@ async function sideQuestion(
     scope,
     {
       text,
+      selectionQuote,
       document: {
         type: 'doc',
         content: [{ type: 'paragraph', content: [{ type: 'text', text }] }]
@@ -129,7 +131,7 @@ async function sideQuestion(
 
 it('sends an annotation-only /btw as the first side question and clears the accepted draft', async () => {
   const { questions, scope, finish } = await sideQuestion('/btw', ['explain'])
-  expect(questions).toEqual(['1.\n> A\n> B\nexplain'])
+  expect(questions).toEqual(['::: Inline annotation 1\n> A\n> B\n\nexplain'])
   expect(readNativeChatComposerDraft(scope)).toMatchObject({
     text: '/btw',
     annotations: [{ comment: 'explain' }]
@@ -139,13 +141,52 @@ it('sends an annotation-only /btw as the first side question and clears the acce
   expect(readNativeChatComposerDraft(scope).annotations).toBeUndefined()
 })
 
+it('keeps the side quote on refusal and consumes only the sent quote after /btw', async () => {
+  const first = await sideQuestion('/btw explain', [], 'ready', 'first')
+  expect(first.questions).toEqual(['::: Side question\n> first\n\nexplain'])
+  await first.finish('failed')
+  expect(readNativeChatComposerDraft(first.scope)).toEqual(first.submitted)
+
+  // Unchanged side quote is cleared after delivery succeeds.
+  const delivered = await sideQuestion('/btw explain', [], 'ready', 'first')
+  await delivered.finish('sent')
+  expect(readNativeChatComposerDraft(delivered.scope).text).toBe('')
+  expect(readNativeChatComposerDraft(delivered.scope).selectionQuote).toBeUndefined()
+
+  // Concurrent text edit keeps new text while still clearing the unchanged sent quote.
+  const editedText = await sideQuestion('/btw explain', [], 'ready', 'first')
+  updateNativeChatComposerDraft(editedText.scope, { text: 'next' }, 'immediate')
+  await editedText.finish('sent')
+  expect(readNativeChatComposerDraft(editedText.scope).text).toBe('next')
+  expect(readNativeChatComposerDraft(editedText.scope).selectionQuote).toBeUndefined()
+
+  // Replaced side quote is preserved after the earlier quote sends.
+  const second = await sideQuestion('/btw explain', [], 'ready', 'first')
+  updateNativeChatComposerDraft(
+    second.scope,
+    { text: 'next', selectionQuote: 'second' },
+    'immediate'
+  )
+  await second.finish('sent')
+  expect(readNativeChatComposerDraft(second.scope)).toMatchObject({
+    text: 'next',
+    selectionQuote: 'second'
+  })
+
+  // Bare /btw with annotations does not emit a blank Side question or consume the quote.
+  const bare = await sideQuestion('/btw', ['note'], 'ready', 'first')
+  expect(bare.questions).toEqual(['::: Inline annotation 1\n> A\n> B\n\nnote'])
+  await bare.finish('sent')
+  expect(readNativeChatComposerDraft(bare.scope).selectionQuote).toBe('first')
+})
+
 it('sends /side in order and removes only unchanged annotations when the fork accepts', async () => {
   const { questions, scope, submitted, anchor, finish } = await sideQuestion(
     '> context\n\n/side why?',
     ['one', 'two', 'three']
   )
   expect(questions).toEqual([
-    '1.\n> A\n> B\none\n\n2.\n> A\n> B\ntwo\n\n3.\n> A\n> B\nthree\n\n> context\n\nwhy?'
+    '::: Inline annotation 1\n> A\n> B\n\none\n\n::: Inline annotation 2\n> A\n> B\n\ntwo\n\n::: Inline annotation 3\n> A\n> B\n\nthree\n\n::: Additional message\n> context\n\nwhy?'
   ])
   const [, edited, deleted] = submitted.annotations!
   editInlineAnnotation(scope, edited.id, 'changed')
@@ -177,7 +218,7 @@ it.each(['failed', 'unconfirmed', 'rejected'] as const)(
   async (outcome) => {
     const { scope, questions, errors, submitted, finish } = await sideQuestion('/btw', ['retry'])
     await finish(outcome)
-    expect(questions).toEqual(['1.\n> A\n> B\nretry'])
+    expect(questions).toEqual(['::: Inline annotation 1\n> A\n> B\n\nretry'])
     expect(readNativeChatComposerDraft(scope)).toEqual(submitted)
     if (outcome === 'rejected') {
       expect(errors).toHaveLength(1)
@@ -198,18 +239,14 @@ it.each(['refused', 'switching'] as const)(
   }
 )
 
-it('restores an annotation-only send refused after hand-off, keeping newer feedback for the retry', async () => {
-  await hydrateNativeChatComposerDrafts()
-  const scope = 'agent-session:review'
+function structuredComposer(sessionId: string) {
+  const scope = structuredAgentSessionDraftScopeKey(sessionId)
   let pendingSlot: ReturnType<typeof takeStructuredAgentSessionSendSlot>
-  const anchor = { messageId: 'one', quote: 'A\nB', startOffset: 0, endOffset: 3 }
-  const picked = { offset: 0, token: '$revise', path: '/revise', filePath: '/revise/SKILL.md' }
-  addInlineAnnotation(scope, anchor, '$revise', [picked])
   const sent: string[] = []
   const admission = Promise.withResolvers<boolean>()
   const transport: NativeChatStructuredComposerTransport = {
     runtime: 'local',
-    sessionId: scope,
+    sessionId,
     runtimeEnvironmentId: null,
     optionSnapshot: [],
     optionsSurface: {
@@ -226,7 +263,10 @@ it('restores an annotation-only send refused after hand-off, keeping newer feedb
       if (sent.length === 1) {
         return admission.promise
       }
-      pendingSlot = takeStructuredAgentSessionSendSlot({ ...request, text, sessionId: 'review' })
+      if (!request?.annotatedDraft) {
+        return true
+      }
+      pendingSlot = takeStructuredAgentSessionSendSlot({ ...request, text, sessionId })
       return !!pendingSlot
     }
   }
@@ -245,11 +285,27 @@ it('restores an annotation-only send refused after hand-off, keeping newer feedb
     })
     return { send, setDraft }
   })
+  return {
+    result,
+    sent,
+    admission,
+    pendingSlot: () => pendingSlot,
+    refuse: () => handBackRefused(pendingSlot!, { kind: 'refused', code: 'agent_session_conflict' })
+  }
+}
+
+it('restores an annotation-only send refused after hand-off, keeping newer feedback for the retry', async () => {
+  await hydrateNativeChatComposerDrafts()
+  const scope = 'agent-session:review'
+  const anchor = { messageId: 'one', quote: 'A\nB', startOffset: 0, endOffset: 3 }
+  const picked = { offset: 0, token: '$revise', path: '/revise', filePath: '/revise/SKILL.md' }
+  addInlineAnnotation(scope, anchor, '$revise', [picked])
+  const { result, sent, admission, pendingSlot, refuse } = structuredComposer('review')
   let pending!: Promise<boolean>
   await act(async () => {
     pending = result.current.send('')
   })
-  expect(sent).toEqual(['1.\n> A\n> B\n$revise'])
+  expect(sent).toEqual(['::: Inline annotation 1\n> A\n> B\n\n$revise'])
   expect(readNativeChatComposerDraft(scope).annotations).toBeUndefined()
   await act(async () => {
     addInlineAnnotation(scope, { ...anchor, messageId: 'two', quote: 'XYZ' }, 'simplify')
@@ -264,13 +320,15 @@ it('restores an annotation-only send refused after hand-off, keeping newer feedb
   await act(async () => {
     expect(await result.current.send('  please\nnow  ')).toBe(true)
   })
-  expect(sent[1]).toBe('1.\n> A\n> B\n$revise\n\n2.\n> XYZ\nsimplify\n\n  please\nnow  ')
+  expect(sent[1]).toBe(
+    '::: Inline annotation 1\n> A\n> B\n\n$revise\n\n::: Inline annotation 2\n> XYZ\n\nsimplify\n\n::: Additional message\n  please\nnow  '
+  )
   expect(readNativeChatComposerDraft(scope).annotations).toBeUndefined()
   expect(readNativeChatComposerDraft(scope).text).toBe('')
   await act(async () => {
     addInlineAnnotation(scope, { ...anchor, messageId: 'three' }, 'later')
-    expect(pendingSlot?.body.skills).toEqual([{ name: 'revise', path: '/revise' }])
-    handBackRefused(pendingSlot!, { kind: 'refused', code: 'agent_session_conflict' })
+    expect(pendingSlot()?.body.skills).toEqual([{ name: 'revise', path: '/revise' }])
+    refuse()
   })
   expect(readNativeChatComposerDraft(scope)).toMatchObject({
     text: '  please\nnow  ',
@@ -280,6 +338,42 @@ it('restores an annotation-only send refused after hand-off, keeping newer feedb
       { messageId: 'three', comment: 'later' }
     ]
   })
+})
+
+it('restores the original side question and card on refusal before and after hand-off', async () => {
+  await hydrateNativeChatComposerDrafts()
+  const scope = structuredAgentSessionDraftScopeKey('selection')
+  updateNativeChatComposerDraft(scope, { selectionQuote: 'A\nB' }, 'immediate')
+  const { result, sent, admission, refuse } = structuredComposer('selection')
+  await act(async () => {
+    expect(await result.current.send('')).toBe(false)
+    result.current.setDraft('why?')
+    admission.resolve(false)
+    expect(await result.current.send('why?')).toBe(false)
+  })
+  expect(readNativeChatComposerDraft(scope)).toMatchObject({ text: 'why?', selectionQuote: 'A\nB' })
+  await act(async () => {
+    expect(await result.current.send('why?')).toBe(true)
+  })
+  expect(sent).toEqual([
+    '::: Side question\n> A\n> B\n\nwhy?',
+    '::: Side question\n> A\n> B\n\nwhy?'
+  ])
+  expect(readNativeChatComposerDraft(scope).text).toBe('')
+  expect(readNativeChatComposerDraft(scope).selectionQuote).toBeUndefined()
+  await act(async () => {
+    result.current.setDraft('next')
+    refuse()
+  })
+  expect(readNativeChatComposerDraft(scope)).toMatchObject({
+    text: 'next\n\nwhy?',
+    selectionQuote: 'A\nB'
+  })
+  await act(async () => {
+    updateNativeChatComposerDraft(scope, { selectionQuote: undefined }, 'immediate')
+    expect(await result.current.send('next\n\nwhy?')).toBe(true)
+  })
+  expect(sent.at(-1)).toBe('next\n\nwhy?')
 })
 
 const terminal = vi.hoisted(() =>
@@ -369,7 +463,7 @@ it.each(['rejected', 'cancelled'] as const)(
     terminal.mockResolvedValueOnce(reason === 'cancelled')
     await send(undefined, reason === 'cancelled')
     expect(terminal.mock.calls.map(([, data]) => data)).toEqual([
-      '\x1b[200~1.\r> A\rcheck\x1b[201~'
+      '\x1b[200~::: Inline annotation 1\r> A\r\rcheck\x1b[201~'
     ])
     expect(readNativeChatComposerDraft(scope).annotations?.[0].comment).toBe('check')
     expect(echoes.size).toBe(0)
@@ -400,7 +494,7 @@ it('sends annotations in order and keeps new ones out of a retry', async () => {
   await send({ text: 'old' })
   expect(readNativeChatComposerDraft(scope).annotations?.[0].comment).toBe('later')
   expect(terminal.mock.calls.map(([, data]) => data)).toEqual([
-    '\x1b[200~1.\r> A\rcheck\r\r2.\r> B\rsecond\r\rbody\x1b[201~',
+    '\x1b[200~::: Inline annotation 1\r> A\r\rcheck\r\r::: Inline annotation 2\r> B\r\rsecond\r\r::: Additional message\rbody\x1b[201~',
     '\r',
     'old',
     '\r'
@@ -417,6 +511,40 @@ it('does not restore the draft after a lost Enter acknowledgment', async () => {
     })
   await send()
   expect(readNativeChatComposerDraft(scope).annotations).toBeUndefined()
+})
+
+it('packs, blocks empty text, restores on refusal, and excludes retries for PTY selection quotes', async () => {
+  const { scope, send } = await terminalComposer()
+  act(() => {
+    updateNativeChatComposerDraft(scope, { annotations: [], selectionQuote: 'A' }, 'immediate')
+  })
+  terminal.mockResolvedValueOnce(false)
+  await act(async () => {
+    expect(await send().catch(() => false)).toBe(false)
+  })
+  act(() => {
+    updateNativeChatComposerDraft(scope, { text: 'why?' }, 'immediate')
+  })
+  await send()
+  expect(readNativeChatComposerDraft(scope)).toMatchObject({ text: 'why?', selectionQuote: 'A' })
+  expect(terminal.mock.calls.map(([, data]) => data)).toEqual([
+    '\x1b[200~::: Side question\r> A\r\rwhy?\x1b[201~'
+  ])
+  terminal.mockClear()
+  await send()
+  expect(readNativeChatComposerDraft(scope).selectionQuote).toBeUndefined()
+  expect(readNativeChatComposerDraft(scope).text).toBe('')
+  act(() => {
+    updateNativeChatComposerDraft(scope, { selectionQuote: 'later' }, 'immediate')
+  })
+  await send({ text: 'old' })
+  expect(readNativeChatComposerDraft(scope).selectionQuote).toBe('later')
+  expect(terminal.mock.calls.map(([, data]) => data)).toEqual([
+    '\x1b[200~::: Side question\r> A\r\rwhy?\x1b[201~',
+    '\r',
+    'old',
+    '\r'
+  ])
 })
 
 it('keeps annotations out of slash commands and preserves concurrent edits across rejection', async () => {

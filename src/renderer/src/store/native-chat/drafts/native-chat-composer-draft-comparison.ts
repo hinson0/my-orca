@@ -7,6 +7,16 @@ import type {
   NativeChatComposerTargetSelection
 } from './native-chat-composer-draft-storage'
 
+export function hasNativeChatComposerDraftContent(draft: NativeChatComposerDraft): boolean {
+  return Boolean(
+    draft.text ||
+    draft.images.length ||
+    draft.annotations?.length ||
+    draft.selectionQuote ||
+    draft.targetSelection
+  )
+}
+
 export function samePastedTextFiles(
   left: Readonly<Record<string, string>> | undefined,
   right: Readonly<Record<string, string>> | undefined
@@ -54,6 +64,7 @@ export function sameNativeChatComposerDraftContent(
 ): boolean {
   return (
     left.text === right.text &&
+    left.selectionQuote === right.selectionQuote &&
     left.skillOrigin === right.skillOrigin &&
     sameNativeChatComposerDraftImages(left.images, right.images) &&
     samePastedTextFiles(left.pastedTextFiles, right.pastedTextFiles) &&

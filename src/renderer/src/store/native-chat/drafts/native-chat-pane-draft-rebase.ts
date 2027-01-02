@@ -5,13 +5,15 @@ import { textLeftAfterSubmission } from '#shared/native-chat/input/drafts/submit
 import { promptTextContent, slicePromptDocument } from './native-chat-prompt-document-text'
 import { withNativeChatComposerDraftAddition } from './native-chat-composer-draft-addition'
 import {
+  hasNativeChatComposerDraftContent,
   sameNativeChatComposerDraftDocument,
   sameNativeChatComposerDraftImages,
   samePastedTextFiles
 } from './native-chat-composer-draft-comparison'
-import type {
-  NativeChatComposerDraftImage as Image,
-  StoredNativeChatComposerDraft as Draft
+import {
+  normalizeSelectionQuote,
+  type NativeChatComposerDraftImage as Image,
+  type StoredNativeChatComposerDraft as Draft
 } from './native-chat-composer-draft-storage'
 
 const EMPTY: Draft = { text: '', images: [], savedAt: 0 }
@@ -184,6 +186,7 @@ export function rebasePaneDraft(
   const latest = stored ?? EMPTY
   if (
     sameText(base, latest) &&
+    base.selectionQuote === latest.selectionQuote &&
     sameInlineAnnotations(base.annotations, latest.annotations) &&
     samePastedTextFiles(base.pastedTextFiles, latest.pastedTextFiles) &&
     sameNativeChatComposerDraftImages(base.images, latest.images) &&
@@ -198,7 +201,18 @@ export function rebasePaneDraft(
       ? latest.targetSelection
       : input.targetSelection
   const annotations = editedAnnotations(base, input, latest)
-  if (!text && !images.length && !annotations.length && !targetSelection) {
+  const selectionQuote = normalizeSelectionQuote(
+    input.selectionQuote === base.selectionQuote ? latest.selectionQuote : input.selectionQuote
+  )
+  if (
+    !hasNativeChatComposerDraftContent({
+      text,
+      images,
+      annotations,
+      selectionQuote,
+      targetSelection
+    })
+  ) {
     return null
   }
   return {
@@ -207,6 +221,7 @@ export function rebasePaneDraft(
     skillOrigin,
     images,
     ...(annotations.length ? { annotations } : {}),
+    ...(selectionQuote ? { selectionQuote } : {}),
     targetSelection,
     pastedTextFiles: editedPastes(base, input, latest, text),
     owner: input.owner ?? base.owner ?? latest.owner,

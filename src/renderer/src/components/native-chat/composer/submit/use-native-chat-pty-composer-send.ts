@@ -120,8 +120,10 @@ export function useNativeChatPtyComposerSend(args: {
         (retry ? [] : args.imageAttachments.map((attachment) => attachment.path))
       const submitted = readNativeChatComposerDraft(args.draftScopeKey)
       const annotations = retry ? undefined : submitted.annotations
+      const selectionQuote = retry ? undefined : submitted.selectionQuote
       if (
-        (!annotations?.length && text.trim() === '' && imagePaths.length === 0) ||
+        (text.trim() === '' &&
+          (selectionQuote || (!annotations?.length && imagePaths.length === 0))) ||
         args.disabled
       ) {
         return false
@@ -136,7 +138,8 @@ export function useNativeChatPtyComposerSend(args: {
       }
       const kind = retry ? 'chat' : args.classifySend(text)
       const classification =
-        (annotations?.length || mayContainSessionMention(text)) && kind === 'unknown-token'
+        (annotations?.length || selectionQuote || mayContainSessionMention(text)) &&
+        kind === 'unknown-token'
           ? 'chat'
           : kind
       if (classification === 'command' && answerNativeChatCommandInComposer(args)) {
@@ -155,8 +158,9 @@ export function useNativeChatPtyComposerSend(args: {
         !retry && nativeChatSendCarriesReply(classification, imagePaths.length)
           ? readNativeChatReplyTarget(args.draftScopeKey)
           : null
-      const carried = route === 'message' ? annotations : undefined
-      text = withInlineAnnotations(text, carried)
+      const carried =
+        route === 'message' && (annotations?.length || selectionQuote) ? submitted : undefined
+      text = withInlineAnnotations(text, carried?.annotations, carried?.selectionQuote)
       if (reply) {
         text = withNativeChatReplyContext(text, reply, formatAgentTypeLabel(args.agent))
       }
@@ -182,11 +186,7 @@ export function useNativeChatPtyComposerSend(args: {
       )
       // Observed writes report a refusal; a slash send has no pending row, so its outcome must.
       const sendOptions =
-        prepareText ||
-        carried?.length ||
-        args.agent === 'claude' ||
-        classification !== 'chat' ||
-        delivery
+        prepareText || carried || args.agent === 'claude' || classification !== 'chat' || delivery
           ? {
               ...launchSendOptions,
               ...delivery,
@@ -194,7 +194,7 @@ export function useNativeChatPtyComposerSend(args: {
               onWriteRejected: () => {
                 writeRefused = true
                 // A retry can still be uncertain if only Enter failed. Let its outcome settle it once.
-                if (pendingId && !carried?.length && !(retry && pendingHandle?.outcome)) {
+                if (pendingId && !carried && !(retry && pendingHandle?.outcome)) {
                   args.optimisticSendOutcome?.reject(pendingId)
                 }
               },
@@ -238,8 +238,8 @@ export function useNativeChatPtyComposerSend(args: {
       } else {
         pendingId = args.onOptimisticSend?.(text, imagePaths, retry !== undefined)
         if (pendingHandle) {
-          // Annotated sends restore their full draft below. Returning the packed echo would duplicate it.
-          args.trackPendingSend(pendingHandle, carried?.length ? undefined : pendingId)
+          // Packed annotation/selection sends restore their full draft below. Returning the packed echo would duplicate it.
+          args.trackPendingSend(pendingHandle, carried ? undefined : pendingId)
           if (allAccepted) {
             reportUnansweredSend(pendingHandle, allAccepted, pendingId, args.optimisticSendOutcome)
           } else if (retry && pendingId) {
@@ -263,8 +263,7 @@ export function useNativeChatPtyComposerSend(args: {
         // A shown message returns as "not sent → Edit" with its quote; without one, an unsent
         // message puts the reply back, and an unsent slash send its whole draft too.
         const unshownReply =
-          settleNativeChatReplySend(args.draftScopeKey, reply?.id) &&
-          (!pendingId || carried?.length)
+          settleNativeChatReplySend(args.draftScopeKey, reply?.id) && (!pendingId || carried)
             ? reply
             : null
         const takenAt = nativeChatReplyCustody(args.draftScopeKey)
@@ -273,9 +272,9 @@ export function useNativeChatPtyComposerSend(args: {
             restoreNativeChatReplyTarget(args.draftScopeKey, unshownReply, takenAt)
           }
         }
-        if (carried?.length) {
+        if (carried) {
           const submission = captureNativeChatComposerSubmission(args.draftScopeKey)
-          takeSubmittedAnnotations(submission, carried)
+          takeSubmittedAnnotations(submission, carried.annotations, carried.selectionQuote)
           void pendingHandle?.outcome?.then((outcome) => {
             const restore =
               outcome === 'not-submitted' ||

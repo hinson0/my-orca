@@ -41,6 +41,7 @@ export type NativeChatComposerFieldProps = {
   activeSuggestion: number
   notices: readonly NativeChatComposerNotice[]
   annotationCards?: React.ReactNode
+  selectionQuote?: string
   imageAttachments: readonly NativeChatComposerImageAttachment[]
   /** A structured chat numbers its images, as its chips in the prompt read. */
   numberImages?: boolean
@@ -54,7 +55,7 @@ export type NativeChatComposerFieldProps = {
   /** Send was taken and is still going out: the button shows it working. */
   sendPending?: boolean
   isWorking: boolean
-  /** The draft holds text, annotations or images, so Send takes Stop's place while the agent works. */
+  /** The draft holds sendable input (side-chat quotes require non-empty prose), so Send takes Stop's place while the agent works. */
   hasDraft?: boolean
   /** While the agent works: what Cmd/Ctrl+Enter would do instead of a plain send, when it differs. */
   alternateSend?: NativeChatFollowUpBehavior

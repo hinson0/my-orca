@@ -25342,6 +25342,7 @@
       "splitRight": "向右分割",
       "splitDown": "向下分割",
       "sideChat": {
+        "removeSelection": "移除選取的引文",
         "description": "在此聊天側邊的分支中提問",
         "argumentHint": "<問題>",
         "pill": "側邊聊天",

@@ -24153,6 +24153,7 @@
         "hidden": "Orca 将不再显示 CI 结果行"
       },
       "sideChat": {
+        "removeSelection": "移除选中引文",
         "description": "在此聊天旁的分支中顺便提个问题",
         "argumentHint": "<问题>",
         "pill": "支线聊天",

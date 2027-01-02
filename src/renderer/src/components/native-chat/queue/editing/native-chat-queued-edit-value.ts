@@ -29,6 +29,7 @@ export function nativeChatQueuedEditValueKey(
 ): string {
   return JSON.stringify([
     draft.text,
+    draft.selectionQuote ?? null,
     draft.document ?? promptTextContent(draft.text),
     draft.images,
     Object.entries(draft.pastedTextFiles ?? {})

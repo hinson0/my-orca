@@ -1,6 +1,7 @@
 // The words a reply sends: a quote of the message it answers, written for the agent, and how the
 // app reads that quote back out of sent text.
 
+import { selectionMessageWords } from '@/lib/annotations/selection-message'
 import type { NativeChatReplyTarget } from './native-chat-reply-target'
 import { fencedLines } from '../../../../../shared/native-chat/input/composer/native-chat-markdown-lines'
 import type { NativeChatSendClassification } from '../../../../../shared/native-chat/input/commands/native-chat-slash-commands'
@@ -14,9 +15,10 @@ export { nativeChatReplyQuoteOf }
 /** Quote length: enough to identify the message without resending it. */
 export const NATIVE_CHAT_REPLY_EXCERPT_MAX = 500
 
-/** The message's own words: an earlier reply's quote, fence delimiters and prose markers are left out. */
+/** The message's own words: an earlier reply's quote, selection quotes, fence delimiters and prose markers are left out. */
 function nativeChatReplyOwnWords(text: string): string {
-  const own = nativeChatReplyQuoteOf(text)?.rest ?? text
+  const rest = nativeChatReplyQuoteOf(text)?.rest ?? text
+  const own = selectionMessageWords(rest) ?? rest
   const lines: string[] = []
   for (const { line, block, closes } of fencedLines(own.replaceAll('\r\n', '\n'))) {
     if (closes || block?.open.start === line.start) {

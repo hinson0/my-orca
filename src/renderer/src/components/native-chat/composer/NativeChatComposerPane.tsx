@@ -79,7 +79,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
     // Own drafts and attachments by pane/conversation so reconnect PTY replacement and UI mode changes cannot discard unsent input.
     const imeEnterGesture = useImeEnterGestureOwnership()
     const composingSubmissionRef = useRef<ImeDeferredSubmission | null>(null)
-    const { draft, setDraft, flushDraftAppends } = useNativeChatDraft(
+    const { draft, setDraft, flushDraftAppends, selectionQuote } = useNativeChatDraft(
       draftScopeKey,
       imeEnterGesture.isComposing
     )
@@ -309,6 +309,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
     const { sendHeld, ...sendButton } = nativeChatComposerSendState({
       ...sendInput,
       hasAnnotations,
+      selectionQuote,
       messageDelivery: submission.messageDelivery,
       pastedTextSaving: attachments.pastedTextSaving,
       preparingDrop: fileDrops.preparingDrop,
@@ -384,7 +385,11 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       dismissPicker: picker.dismiss,
       interrupt: editSession?.cancel ?? (escapeStops ? pressEscape : undefined),
       send: sendDraft,
-      hasAttachments: hasAnnotations || imageAttachments.length > 0 || fileDrops.preparingDrop,
+      hasAttachments:
+        hasAnnotations ||
+        Boolean(selectionQuote) ||
+        imageAttachments.length > 0 ||
+        fileDrops.preparingDrop,
       ...(!editSession && steerHead ? { steerHead } : {}),
       editNewestQueued,
       ...sendButton,
@@ -434,6 +439,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
             activeSuggestion={mentions.activeIndex ?? activeSuggestion}
             notices={up.notices}
             annotationCards={annotationCards}
+            selectionQuote={selectionQuote}
             numberImages={Boolean(structuredTransport)}
             acceptsImages={acceptsImages}
             attachmentEnvironmentId={structuredTransport?.runtimeEnvironmentId ?? undefined}

@@ -25,9 +25,9 @@ const CONTENTS_SELECTOR = '[data-native-chat-dock-contents]'
 const QUEUE_SELECTOR = '[data-native-chat-queue]'
 const QUESTION_CARD_SELECTOR = '[data-native-chat-question-card]'
 const COMPOSER_FIELD_SELECTOR = '[data-composer-field]'
-/** The row of images a message carries, above its text box. */
+/** The row of images or selection quote a message carries, above its text box. */
 const NATIVE_CHAT_COMPOSER_ATTACHMENTS_ATTRIBUTE = 'data-native-chat-composer-attachments'
-const COMPOSER_ATTACHMENTS_SELECTOR = `[${NATIVE_CHAT_COMPOSER_ATTACHMENTS_ATTRIBUTE}]`
+const COMPOSER_ATTACHMENTS_SELECTOR = `[${NATIVE_CHAT_COMPOSER_ATTACHMENTS_ATTRIBUTE}], [data-native-chat-composer-selection-quote]`
 export const NATIVE_CHAT_DOCK_ITEM_SELECTOR = `:scope > :not(${CONTENTS_SELECTOR}), :scope > ${CONTENTS_SELECTOR}:not([hidden]) > *`
 // The subagent portal can nest the question's wrapper under a boxless anchor.
 const FIT_ITEM_SELECTOR = `${NATIVE_CHAT_DOCK_ITEM_SELECTOR}, :scope > .contents ${CONTENTS_SELECTOR}:not([hidden]) > *`
