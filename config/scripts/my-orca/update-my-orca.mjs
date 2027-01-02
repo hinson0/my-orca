@@ -1,13 +1,17 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, renameSync, rmSync } from 'node:fs'
+import { existsSync, renameSync, rmSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { getLocalBuildIdentity } from '../desktop-distribution/macos/build-mac-local.mjs'
 
 const DEFAULT_BRANCH = 'main'
 const DEFAULT_REF = 'upstream/main'
 const APP_BUNDLE_ID = 'com.yzb.my-orca'
-const APP_NAME = 'MyOrca.app'
+const APP_EXECUTABLE = 'MyOrca'
+const APP_NAME = `${APP_EXECUTABLE}.app`
 const INSTALL_PATH = `/Applications/${APP_NAME}`
+const MAIN_EXECUTABLE_PATH = `${INSTALL_PATH}/Contents/MacOS/${APP_EXECUTABLE}`
+const MOBILE_LOCKFILE_PATH = 'mobile/pnpm-lock.yaml'
+const MOBILE_INSTALLED_LOCK_MARKER = 'mobile/node_modules/.pnpm/lock.yaml'
 const QUIT_TIMEOUT_MS = 10_000
 const QUIT_POLL_MS = 250
 
@@ -132,7 +136,25 @@ function runInherited(cmd, args, dryRun, { env, envPrefix } = {}) {
   execFileSync(cmd, args, { stdio: 'inherit', ...(env ? { env } : {}) })
 }
 
+function ensureMobileBuildDeps(dryRun) {
+  const lockPath = resolve(MOBILE_LOCKFILE_PATH)
+  if (!existsSync(lockPath)) {
+    return
+  }
+  const markerPath = resolve(MOBILE_INSTALLED_LOCK_MARKER)
+  const needsInstall =
+    !existsSync(markerPath) || statSync(lockPath).mtimeMs > statSync(markerPath).mtimeMs
+  if (!needsInstall) {
+    return
+  }
+  if (!dryRun) {
+    console.log('[update:my-orca] mobile dependencies are missing or stale; installing...')
+  }
+  runInherited('pnpm', ['--dir', 'mobile', 'install', '--frozen-lockfile'], dryRun)
+}
+
 function buildApp(options) {
+  ensureMobileBuildDeps(options.dryRun)
   const { env, disabledAutoDiscovery } = resolveBuildEnv()
   const envPrefix = disabledAutoDiscovery ? 'CSC_IDENTITY_AUTO_DISCOVERY=false' : undefined
   if (options.package) {
@@ -176,11 +198,11 @@ function formatSpawnError(result) {
   return result.error?.message || result.stderr?.trim() || `exit ${result.status}`
 }
 
-function getLockfileBlob() {
-  const result = capture('git', ['rev-parse', '--verify', 'HEAD:pnpm-lock.yaml'])
+function getLockfileBlob(lockfilePath = 'pnpm-lock.yaml') {
+  const result = capture('git', ['rev-parse', '--verify', `HEAD:${lockfilePath}`])
   if (result.error || result.status !== 0) {
     console.warn(
-      `[update:my-orca] Warning: could not read HEAD:pnpm-lock.yaml (${formatSpawnError(result)}).`
+      `[update:my-orca] Warning: could not read HEAD:${lockfilePath} (${formatSpawnError(result)}).`
     )
     return null
   }
@@ -204,8 +226,14 @@ function sleepMs(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 }
 
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 function isAppRunning() {
-  const result = capture('pgrep', ['-f', `${INSTALL_PATH}/Contents/MacOS/`])
+  // Anchor to the main GUI executable so persistent terminal daemons (--spawner-exec-path) and helpers do not trigger false positives.
+  const pattern = `^${escapeRegex(MAIN_EXECUTABLE_PATH)}($| )`
+  const result = capture('pgrep', ['-f', pattern])
   if (result.status === 0) {
     return true
   }
@@ -262,12 +290,17 @@ function fetchUpstream(ref, dryRun) {
 
 function syncUpstream(options, currentBranch) {
   fetchUpstream(options.ref, options.dryRun)
-  const lockBefore = getLockfileBlob()
+  const lockBefore = getLockfileBlob('pnpm-lock.yaml')
+  const hasMobileLockfile = existsSync(resolve(MOBILE_LOCKFILE_PATH))
+  const mobileLockBefore = hasMobileLockfile ? getLockfileBlob(MOBILE_LOCKFILE_PATH) : null
   const syncVerb = options.merge ? 'merge' : 'rebase'
 
   if (options.dryRun) {
     console.log(`[dry-run] git ${syncVerb} ${options.ref}`)
     console.log('[dry-run] pnpm install (only if pnpm-lock.yaml changes)')
+    console.log(
+      '[dry-run] pnpm --dir mobile install --frozen-lockfile (only if mobile/pnpm-lock.yaml changes)'
+    )
   } else {
     console.log(`[update:my-orca] $ git ${syncVerb} ${options.ref}`)
     const syncResult = spawnSync('git', [syncVerb, options.ref], { stdio: 'inherit' })
@@ -277,19 +310,37 @@ function syncUpstream(options, currentBranch) {
         const abortCmd = options.merge ? 'git merge --abort' : 'git rebase --abort'
         fail(
           `git ${syncVerb} ${options.ref} stopped due to conflicts.\n` +
-            `Resolve conflicts and run '${continueCmd}', then run 'pnpm install' (if lockfile changed) and finish with 'pnpm update:my-orca -- --no-sync'.\n` +
+            `Resolve conflicts and run '${continueCmd}', then run 'pnpm install' (and 'pnpm --dir mobile install --frozen-lockfile' if mobile lockfile changed) and finish with 'pnpm update:my-orca -- --no-sync'.\n` +
             `Or abort with '${abortCmd}'.`
         )
       }
       fail(`git ${syncVerb} ${options.ref} failed (${formatSpawnError(syncResult)}).`)
     }
 
-    const lockAfter = getLockfileBlob()
+    const lockAfter = getLockfileBlob('pnpm-lock.yaml')
     if (lockBefore === null || lockAfter === null || lockAfter !== lockBefore) {
       console.log('[update:my-orca] pnpm-lock.yaml changed or unknown; installing dependencies...')
       runInherited('pnpm', ['install'], false)
     } else {
       console.log('[update:my-orca] pnpm-lock.yaml unchanged; skipping pnpm install.')
+    }
+
+    if (existsSync(resolve(MOBILE_LOCKFILE_PATH))) {
+      const mobileLockAfter = getLockfileBlob(MOBILE_LOCKFILE_PATH)
+      if (
+        mobileLockBefore === null ||
+        mobileLockAfter === null ||
+        mobileLockAfter !== mobileLockBefore
+      ) {
+        console.log(
+          '[update:my-orca] mobile/pnpm-lock.yaml changed or unknown; installing mobile dependencies...'
+        )
+        runInherited('pnpm', ['--dir', 'mobile', 'install', '--frozen-lockfile'], false)
+      } else {
+        console.log(
+          '[update:my-orca] mobile/pnpm-lock.yaml unchanged; skipping mobile pnpm install.'
+        )
+      }
     }
   }
 

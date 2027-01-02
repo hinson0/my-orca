@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'vitest'
@@ -136,6 +136,40 @@ test('defaults to dir-only local build with CSC_IDENTITY_AUTO_DISCOVERY=false fa
     )
     assert.equal(pkgRun.status, 0, pkgRun.stderr)
     assert.match(pkgRun.stdout, /CSC_IDENTITY_AUTO_DISCOVERY=false pnpm run build:mac/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('installs mobile dependencies before build when mobile lockfile is missing marker or newer', () => {
+  const dir = makeRepo('main')
+  try {
+    mkdirSync(join(dir, 'mobile'), { recursive: true })
+    const lockPath = join(dir, 'mobile/pnpm-lock.yaml')
+    writeFileSync(lockPath, 'lockfileVersion: 9.0\n')
+
+    const missingMarkerRun = runScript(dir, ['--dry-run', '--no-sync', '--no-install'])
+    assert.equal(missingMarkerRun.status, 0, missingMarkerRun.stderr)
+    assert.match(missingMarkerRun.stdout, /pnpm --dir mobile install --frozen-lockfile/)
+
+    const markerPath = join(dir, 'mobile/node_modules/.pnpm/lock.yaml')
+    mkdirSync(join(dir, 'mobile/node_modules/.pnpm'), { recursive: true })
+    writeFileSync(markerPath, 'lockfileVersion: 9.0\n')
+    const older = new Date(Date.now() - 10_000)
+    const newer = new Date(Date.now() + 10_000)
+    utimesSync(lockPath, older, older)
+    utimesSync(markerPath, newer, newer)
+
+    const freshMarkerRun = runScript(dir, ['--dry-run', '--no-sync', '--no-install'])
+    assert.equal(freshMarkerRun.status, 0, freshMarkerRun.stderr)
+    assert.doesNotMatch(freshMarkerRun.stdout, /pnpm --dir mobile install --frozen-lockfile/)
+
+    utimesSync(lockPath, newer, newer)
+    utimesSync(markerPath, older, older)
+
+    const staleMarkerRun = runScript(dir, ['--dry-run', '--no-sync', '--no-install'])
+    assert.equal(staleMarkerRun.status, 0, staleMarkerRun.stderr)
+    assert.match(staleMarkerRun.stdout, /pnpm --dir mobile install --frozen-lockfile/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
