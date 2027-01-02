@@ -323,7 +323,11 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
         <QueuedMessagesBlockedReason.Provider value={controller.rewind.memberReason}>
           <NativeChatSurface
             surface={surface}
-            annotations={{ scopeKey: draftScopeKey, isVisible: props.isVisible }}
+            annotations={{
+              scopeKey: draftScopeKey,
+              isVisible: props.isVisible,
+              session: { agent: activeAgent, terminalTabId: props.tabId, transport }
+            }}
             findFoldMode={hostFind.foldSearchVariants}
             working={controller.isWorking}
             className="relative"

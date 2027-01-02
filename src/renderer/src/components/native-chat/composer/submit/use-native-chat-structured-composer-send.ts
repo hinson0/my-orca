@@ -267,7 +267,7 @@ export function useNativeChatStructuredComposerSend({
         structuredTransport,
         text,
         attachments,
-        promptSkillRefs(submission.draft?.document),
+        promptSkillRefs(submitted.document, annotations),
         {
           ...intent,
           annotatedDraft: toAnnotatedHandBackDraft(submitted, annotations),

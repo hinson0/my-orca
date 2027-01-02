@@ -1,5 +1,6 @@
-import { Ellipsis, MessageSquare, Trash2, X } from 'lucide-react'
+import { Ellipsis, MessageSquare, Package, Trash2, X } from 'lucide-react'
 import { useRef, type RefObject } from 'react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -10,6 +11,8 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import type { InlineAnnotation } from '@/lib/annotations/inline-annotation'
+import { skillLabel } from '../composer/editor/NativeChatSkillPill'
+import { annotationParts } from './annotation-skills'
 import { useAnnotationEditor } from './AnnotationProvider'
 import {
   clearInlineAnnotations,
@@ -49,7 +52,7 @@ export function AnnotationCards({
   onClear,
   onCleared
 }: {
-  annotations: readonly Pick<InlineAnnotation, 'id' | 'comment' | 'quote'>[]
+  annotations: readonly Pick<InlineAnnotation, 'id' | 'comment' | 'quote' | 'skills'>[]
   onOpen: (id: string, card: HTMLElement) => void
   onRemove: (id: string) => void
   onClear: () => void
@@ -64,7 +67,8 @@ export function AnnotationCards({
       className="mb-1.5 flex items-center gap-1.5 pt-2.5"
     >
       <div className="scrollbar-sleek -mt-3 flex min-w-0 flex-1 gap-3 overflow-x-auto pt-3 pr-3">
-        {annotations.map(({ id, comment, quote }, index) => {
+        {annotations.map((annotation, index) => {
+          const { id, quote } = annotation
           const number = index + 1
           const remove = t(
             'components.native-chat.annotation.deleteNumbered',
@@ -86,7 +90,22 @@ export function AnnotationCards({
                   <span className="text-2xs tabular-nums">{number}</span>
                 </span>
                 <span className="min-w-0">
-                  <span className="block truncate text-sm">{comment}</span>
+                  <span className="block truncate text-sm">
+                    {annotationParts(annotation).map((part) =>
+                      typeof part === 'string' ? (
+                        part
+                      ) : (
+                        <Badge
+                          key={part.offset}
+                          variant="referenceLabel"
+                          className="pointer-events-none max-w-full"
+                        >
+                          <Package aria-hidden className="size-3" />
+                          <span className="truncate">{skillLabel(part.token)}</span>
+                        </Badge>
+                      )
+                    )}
+                  </span>
                   <span className="block truncate text-xs font-normal text-muted-foreground">
                     “{quote}”
                   </span>

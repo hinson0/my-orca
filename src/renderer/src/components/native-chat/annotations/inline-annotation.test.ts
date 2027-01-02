@@ -8,6 +8,66 @@ import {
   resolveAnnotationRange
 } from './inline-annotation'
 import { parseInlineAnnotations, withInlineAnnotations } from '@/lib/annotations/inline-annotation'
+import {
+  SkillRefLimitError,
+  structuredAgentSessionSendBody
+} from '#shared/agent-session/requests/structured-agent-session-send-mutation'
+import { promptSkillRefs } from '../composer/editor/native-chat-prompt-document'
+import { annotationSkillMenu, annotationSkillTrigger } from './annotation-skills'
+
+it('only completes available skills and uses the session sigil inside a comment', () => {
+  const menu = (before: string, agent: 'claude' | 'codex' | 'omp') => {
+    const token = annotationSkillTrigger(before, agent)
+    if (!token) {
+      return []
+    }
+    return annotationSkillMenu(token, agent, { status: 'ready', skills: [] }, [
+      { kind: 'command', name: 'clear' },
+      { kind: 'skill', name: 'report', mcp: true },
+      { kind: 'skill', name: 'review', path: '/review/SKILL.md' }
+    ])?.items.map((item) => item.token)
+  }
+  expect(menu('请用/', 'codex')).toEqual(['$review'])
+  expect(menu('use $rev', 'codex')).toEqual(['$review'])
+  expect(menu('/', 'claude')).toEqual(['/review'])
+  expect(menu('$', 'claude')).toEqual([])
+  expect(menu('@', 'codex')).toEqual([])
+  expect(
+    annotationSkillMenu('/', 'omp', { status: 'ready', skills: [] }, [
+      { kind: 'command', name: 'skill:review' }
+    ])?.items.map((item) => item.token)
+  ).toEqual(['/skill:review'])
+})
+
+it('recognizes an unclassified session entry only when an installed skill matches it', () => {
+  const menu = annotationSkillMenu(
+    '/',
+    'claude',
+    {
+      status: 'ready',
+      skills: [
+        {
+          id: 'review',
+          name: 'review',
+          description: null,
+          providers: ['claude'],
+          sourceKind: 'repo',
+          sourceLabel: 'repo',
+          rootPath: '/skills',
+          directoryPath: '/skills/review',
+          skillFilePath: '/skills/review/SKILL.md',
+          installed: true,
+          updatedAt: null
+        }
+      ]
+    },
+    [
+      { kind: 'command', name: 'review', kindUnspecified: true },
+      { kind: 'command', name: 'clear', kindUnspecified: true }
+    ]
+  )
+  expect(menu?.items.map((item) => item.token)).toEqual(['/review'])
+})
 
 function renderMathSpan(source: string, displayMode: boolean): string {
   const html = katex.renderToString(source, { ...MARKDOWN_MATH_KATEX_SETTINGS, displayMode })
@@ -73,6 +133,54 @@ it('keeps visible line and cell boundaries while anchoring across hidden markup'
   )
 })
 
+it('matches and limits picked files across the prompt and all submitted annotations together', () => {
+  const annotation = (name: string) => ({
+    id: name,
+    messageId: 'm',
+    quote: 'A',
+    startOffset: 0,
+    endOffset: 1,
+    comment: `$${name}`,
+    skills: [{ offset: 0, token: `$${name}`, path: `/${name}`, filePath: '/open/SKILL.md' }]
+  })
+  const document = {
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        content: [{ type: 'nativeChatSkill', attrs: { token: '$main', path: '/main' } }]
+      }
+    ]
+  }
+  const annotations = [annotation('main'), annotation('review'), annotation('review')]
+  const text = withInlineAnnotations('$main', annotations)
+  expect(
+    structuredAgentSessionSendBody(text, [], promptSkillRefs(document, annotations)).skills
+  ).toEqual([
+    { name: 'main', path: '/main' },
+    { name: 'review', path: '/review' }
+  ])
+  const onlyNotes = [
+    annotation('review'),
+    { ...annotation('deleted'), quote: '$deleted', endOffset: 8, comment: 'plain' }
+  ]
+  expect(
+    structuredAgentSessionSendBody(
+      withInlineAnnotations('', onlyNotes),
+      [],
+      promptSkillRefs(undefined, onlyNotes)
+    ).skills
+  ).toEqual([{ name: 'review', path: '/review' }])
+  const picks = Array.from({ length: 16 }, (_, i) => annotation(`skill${i}`))
+  expect(() =>
+    structuredAgentSessionSendBody(
+      withInlineAnnotations('$main', picks),
+      [],
+      promptSkillRefs(document, picks)
+    )
+  ).toThrow(SkillRefLimitError)
+})
+
 it('never lets a line break put quoted text in the comment', () => {
   const quote = 'one\rtwo\r\nthree\u2028four\u2029five'
   expect(
@@ -80,6 +188,30 @@ it('never lets a line break put quoted text in the comment', () => {
       { quote, messageId: 'm', id: 'x', startOffset: 0, endOffset: quote.length, comment: 'check' }
     ])
   ).toBe('1.\n> one\n> two\n> three\n> four\n> five\ncheck\n\nbody')
+})
+
+it('keeps the comment when stored skill spans are stale, overlapping or malformed', () => {
+  const pick = { offset: 0, token: '$check', path: '/check', filePath: '/check/SKILL.md' }
+  const [restored] = parseInlineAnnotations([
+    {
+      id: 'a',
+      messageId: 'm',
+      quote: 'a',
+      startOffset: 0,
+      endOffset: 1,
+      comment: '$check-new $check',
+      skills: [
+        pick,
+        { ...pick, offset: 11, path: 123 },
+        { ...pick, offset: 11 },
+        { ...pick, offset: 11, path: '/other' }
+      ]
+    }
+  ])
+  expect(restored).toMatchObject({
+    comment: '$check-new $check',
+    skills: [{ ...pick, offset: 11 }]
+  })
 })
 
 it('filters invalid stored annotations, deduplicates by id (last wins), and trims fields', () => {

@@ -58,17 +58,17 @@ export function PickerListbox({
     if (!anchor || !floating) {
       return
     }
-    const launch = anchor.closest('[data-agent-launch-card]')
+    const overlay = anchor.closest('[data-agent-launch-card], [data-annotation-bubble]')
     let disposed = false
     let seq = 0
     // autoUpdate also follows moves with no resize or scroll, like dragging the floating panel.
     const stopAutoUpdate = autoUpdate(anchor, floating, () => {
       seq += 1
       const currentSeq = seq
-      const room = launch && anchor.getBoundingClientRect()
+      const room = overlay && anchor.getBoundingClientRect()
       void computePosition(anchor, floating, {
         strategy: 'fixed',
-        // Why: a launch card opens near the window's top, so its prompt has little room above.
+        // Why: a floating prompt may open near the window's top, so its prompt has little room above.
         placement:
           room && document.documentElement.clientHeight - room.bottom > room.top
             ? 'bottom-start'

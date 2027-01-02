@@ -1,6 +1,6 @@
 import type { JSONContent } from '@tiptap/react'
 import { nativeChatPastedTextToken } from './native-chat-pasted-text-reference'
-import { sameInlineAnnotations } from '@/lib/annotations/inline-annotation'
+import { sameInlineAnnotation, sameInlineAnnotations } from '@/lib/annotations/inline-annotation'
 import { textLeftAfterSubmission } from '#shared/native-chat/input/drafts/submitted-draft-text'
 import { promptTextContent, slicePromptDocument } from './native-chat-prompt-document-text'
 import { withNativeChatComposerDraftAddition } from './native-chat-composer-draft-addition'
@@ -147,9 +147,9 @@ function editedImages(base: Draft, input: Draft, latest: Draft): readonly Image[
 
 function editedAnnotations(base: Draft, input: Draft, latest: Draft) {
   const result = new Map(latest.annotations?.map((item) => [item.id, item]))
-  const before = new Map(base.annotations?.map((item) => [item.id, item.comment]))
+  const before = new Map(base.annotations?.map((item) => [item.id, item]))
   for (const item of input.annotations ?? []) {
-    if (before.get(item.id) !== item.comment) {
+    if (!sameInlineAnnotation(item, before.get(item.id))) {
       result.set(item.id, item)
     }
     before.delete(item.id)

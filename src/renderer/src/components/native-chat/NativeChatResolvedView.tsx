@@ -335,7 +335,7 @@ export function NativeChatResolvedView({
     // Relative: a subagent sheet slides up over this pane.
     <NativeChatSurface
       surface={surface}
-      annotations={{ scopeKey: paneKey, isVisible }}
+      annotations={{ scopeKey: paneKey, isVisible, session: { agent, terminalTabId } }}
       working={isWorking}
       className="relative"
     >

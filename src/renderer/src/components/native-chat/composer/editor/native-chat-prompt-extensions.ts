@@ -11,31 +11,33 @@ import { NativeChatImeCommitSelection } from './native-chat-ime-commit-selection
 import { NativeChatComposerMarkdown } from './markdown/native-chat-composer-markdown'
 import { NativeChatComposerUndoGroups } from './markdown/native-chat-composer-undo-groups'
 
+export const nativeChatPlainTextKit = StarterKit.configure({
+  paragraph: {
+    HTMLAttributes: { dir: 'auto' }
+  },
+  blockquote: false,
+  bold: false,
+  bulletList: false,
+  code: false,
+  codeBlock: false,
+  dropcursor: false,
+  gapcursor: false,
+  heading: false,
+  horizontalRule: false,
+  italic: false,
+  link: false,
+  listItem: false,
+  orderedList: false,
+  strike: false,
+  underline: false,
+  trailingNode: false
+})
+
 /** The composer's plain-text schema: paragraphs, hard breaks and the pills only Orca inserts;
  *  Markdown is styled over it, never parsed into it. */
 export function nativeChatPromptExtensions(): Extensions {
   return [
-    StarterKit.configure({
-      paragraph: {
-        HTMLAttributes: { dir: 'auto' }
-      },
-      blockquote: false,
-      bold: false,
-      bulletList: false,
-      code: false,
-      codeBlock: false,
-      dropcursor: false,
-      gapcursor: false,
-      heading: false,
-      horizontalRule: false,
-      italic: false,
-      link: false,
-      listItem: false,
-      orderedList: false,
-      strike: false,
-      underline: false,
-      trailingNode: false
-    }),
+    nativeChatPlainTextKit,
     NativeChatAgentReference,
     ...nativeChatPromptPills,
     NativeChatSource,

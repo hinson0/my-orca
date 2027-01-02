@@ -182,7 +182,16 @@ export function returnMessageToComposer(
         images: draftImages,
         ...(quote && {
           text: quote + annotatedDraft.text,
-          document: promptTextContent(quote + annotatedDraft.text)
+          document:
+            annotatedDraft.document?.content && quote.endsWith('\n')
+              ? {
+                  type: 'doc',
+                  content: [
+                    ...(promptTextContent(quote.slice(0, -1)).content ?? []),
+                    ...annotatedDraft.document.content
+                  ]
+                }
+              : promptTextContent(quote + annotatedDraft.text)
         })
       },
       owner,

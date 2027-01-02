@@ -8,8 +8,11 @@ import {
   updateNativeChatComposerDraft
 } from '@/store/native-chat/drafts/native-chat-composer-draft-store'
 import {
+  annotationComment,
   isValidAnnotationAnchor,
+  sameInlineAnnotation,
   type AnnotationAnchor,
+  type AnnotationSkill,
   type InlineAnnotation
 } from '@/lib/annotations/inline-annotation'
 
@@ -40,28 +43,34 @@ function changeAnnotations(
 export function addInlineAnnotation(
   scopeKey: string,
   anchor: AnnotationAnchor,
-  rawComment: string
+  rawComment: string,
+  skills?: readonly AnnotationSkill[]
 ): void {
-  const comment = rawComment.trim()
-  if (!comment || !isValidAnnotationAnchor(anchor)) {
+  const content = annotationComment(rawComment, skills)
+  if (!content.comment || !isValidAnnotationAnchor(anchor)) {
     return
   }
   const annotation: InlineAnnotation = {
     ...anchor,
     messageId: anchor.messageId.trim(),
     id: createNonSecureContextUuid(),
-    comment
+    ...content
   }
   changeAnnotations(scopeKey, (current) =>
     current.some((item) => item.id === annotation.id) ? current : [...current, annotation]
   )
 }
 
-export function editInlineAnnotation(scopeKey: string, id: string, rawComment: string): void {
-  const comment = rawComment.trim()
-  if (comment) {
+export function editInlineAnnotation(
+  scopeKey: string,
+  id: string,
+  rawComment: string,
+  skills?: readonly AnnotationSkill[]
+): void {
+  const content = annotationComment(rawComment, skills)
+  if (content.comment) {
     changeAnnotations(scopeKey, (current) =>
-      current.map((item) => (item.id === id ? { ...item, comment } : item))
+      current.map((item) => (item.id === id ? { ...item, ...content } : item))
     )
   }
 }
@@ -84,11 +93,12 @@ export function takeSubmittedAnnotations(
     return
   }
   const current = readNativeChatComposerDraft(scopeKey).annotations ?? []
-  const comments = new Map(sent?.map((item) => [item.id, item.comment]))
-  const taken = current.filter((item) => comments.get(item.id) === item.comment)
+  const submitted = new Map(sent?.map((item) => [item.id, item]))
+  const unchanged = (item: InlineAnnotation) => sameInlineAnnotation(item, submitted.get(item.id))
+  const taken = current.filter(unchanged)
   setNativeChatComposerSubmissionDraft(submission, { ...draft, annotations: taken })
   if (taken.length) {
-    const annotations = current.filter((item) => comments.get(item.id) !== item.comment)
+    const annotations = current.filter((item) => !unchanged(item))
     updateNativeChatComposerDraft(scopeKey, { annotations }, 'immediate')
   }
 }

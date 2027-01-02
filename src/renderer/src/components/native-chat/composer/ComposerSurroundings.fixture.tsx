@@ -58,10 +58,25 @@ const mcpRow = (
 const annotationCards = (
   <AnnotationCards
     annotations={[
-      { id: 'a', comment: 'Keep the example', quote: 'Generate and copy' },
+      {
+        id: 'a',
+        comment: '$review 重试条件',
+        quote: 'Generate and copy',
+        skills: [
+          { offset: 0, token: '$review', path: '/review/SKILL.md', filePath: '/review/SKILL.md' }
+        ]
+      },
       {
         id: 'b',
-        comment: 'Explain how retries interact with cancellation',
+        comment: '$team:review-retry-policy Explain how retries interact with cancellation',
+        skills: [
+          {
+            offset: 0,
+            token: '$team:review-retry-policy',
+            path: '/team/SKILL.md',
+            filePath: '/team/SKILL.md'
+          }
+        ],
         quote: 'Retry the export after a timeout'
       },
       { id: 'c', comment: 'Mention the limit', quote: 'Export all pages' }
