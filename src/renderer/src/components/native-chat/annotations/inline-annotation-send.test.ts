@@ -203,7 +203,8 @@ it('restores an annotation-only send refused after hand-off, keeping newer feedb
   const scope = 'agent-session:review'
   let pendingSlot: ReturnType<typeof takeStructuredAgentSessionSendSlot>
   const anchor = { messageId: 'one', quote: 'A\nB', startOffset: 0, endOffset: 3 }
-  addInlineAnnotation(scope, anchor, 'revise')
+  const picked = { offset: 0, token: '$revise', path: '/revise', filePath: '/revise/SKILL.md' }
+  addInlineAnnotation(scope, anchor, '$revise', [picked])
   const sent: string[] = []
   const admission = Promise.withResolvers<boolean>()
   const transport: NativeChatStructuredComposerTransport = {
@@ -248,7 +249,7 @@ it('restores an annotation-only send refused after hand-off, keeping newer feedb
   await act(async () => {
     pending = result.current.send('')
   })
-  expect(sent).toEqual(['1.\n> A\n> B\nrevise'])
+  expect(sent).toEqual(['1.\n> A\n> B\n$revise'])
   expect(readNativeChatComposerDraft(scope).annotations).toBeUndefined()
   await act(async () => {
     addInlineAnnotation(scope, { ...anchor, messageId: 'two', quote: 'XYZ' }, 'simplify')
@@ -257,23 +258,24 @@ it('restores an annotation-only send refused after hand-off, keeping newer feedb
     expect(await pending).toBe(false)
   })
   expect(readNativeChatComposerDraft(scope).annotations?.map((item) => item.comment)).toEqual([
-    'revise',
+    '$revise',
     'simplify'
   ])
   await act(async () => {
     expect(await result.current.send('  please\nnow  ')).toBe(true)
   })
-  expect(sent[1]).toBe('1.\n> A\n> B\nrevise\n\n2.\n> XYZ\nsimplify\n\n  please\nnow  ')
+  expect(sent[1]).toBe('1.\n> A\n> B\n$revise\n\n2.\n> XYZ\nsimplify\n\n  please\nnow  ')
   expect(readNativeChatComposerDraft(scope).annotations).toBeUndefined()
   expect(readNativeChatComposerDraft(scope).text).toBe('')
   await act(async () => {
     addInlineAnnotation(scope, { ...anchor, messageId: 'three' }, 'later')
+    expect(pendingSlot?.body.skills).toEqual([{ name: 'revise', path: '/revise' }])
     handBackRefused(pendingSlot!, { kind: 'refused', code: 'agent_session_conflict' })
   })
   expect(readNativeChatComposerDraft(scope)).toMatchObject({
     text: '  please\nnow  ',
     annotations: [
-      { ...anchor, comment: 'revise' },
+      { ...anchor, comment: '$revise', skills: [picked] },
       { messageId: 'two', comment: 'simplify' },
       { messageId: 'three', comment: 'later' }
     ]
@@ -421,7 +423,8 @@ it('keeps annotations out of slash commands and preserves concurrent edits acros
   await hydrateNativeChatComposerDrafts()
   const scope = 'agent-session:command-check'
   const anchor = { messageId: 'm1', quote: 'keep', startOffset: 0, endOffset: 4 }
-  addInlineAnnotation(scope, anchor, 'original')
+  const original = { offset: 0, token: '$review', path: '/old', filePath: '/old/SKILL.md' }
+  addInlineAnnotation(scope, anchor, '$review', [original])
   const firstId = readNativeChatComposerDraft(scope).annotations![0].id
   const sent: string[] = []
   const admission = Promise.withResolvers<boolean>()
@@ -464,14 +467,15 @@ it('keeps annotations out of slash commands and preserves concurrent edits acros
     expect(await result.current.send('/review')).toBe(true)
   })
   expect(sent).toEqual(['/review'])
-  expect(readNativeChatComposerDraft(scope).annotations?.[0].comment).toBe('original')
+  expect(readNativeChatComposerDraft(scope).annotations?.[0].skills).toEqual([original])
 
   const originalSnapshot = readNativeChatComposerDraft(scope).annotations!
   const submission = captureNativeChatComposerSubmission(scope)
-  editInlineAnnotation(scope, firstId, 'edited while pending')
+  const changed = { ...original, path: '/new', filePath: '/new/SKILL.md' }
+  editInlineAnnotation(scope, firstId, '$review', [changed])
   takeSubmittedAnnotations(submission, originalSnapshot)
   expect(submission.draft?.annotations).toEqual([])
   expect(readNativeChatComposerDraft(scope).annotations).toEqual([
-    expect.objectContaining({ id: firstId, comment: 'edited while pending' })
+    expect.objectContaining({ id: firstId, comment: '$review', skills: [changed] })
   ])
 })

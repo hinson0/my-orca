@@ -30,7 +30,7 @@ import {
   promptText,
   promptTextOffset,
   promptTextPosition,
-  type NativeChatSkillAttrs
+  insertPromptSkill
 } from './native-chat-prompt-document'
 import {
   IMAGE_REFERENCE_NODE,
@@ -269,20 +269,11 @@ export function createNativeChatPromptInput({
     insertSkill: whenLive((from, to, token, options) => {
       const { doc } = editor.state
       const range = { from: promptTextPosition(doc, from), to: promptTextPosition(doc, to) }
-      const attrs: NativeChatSkillAttrs = {
+      insertPromptSkill(editor, range, {
         token,
         path: options?.path ?? '',
         filePath: options?.filePath ?? ''
-      }
-      editor.view.dispatch(closeHistory(editor.state.tr))
-      editor
-        .chain()
-        .insertContentAt(range, [
-          { type: 'nativeChatSkill', attrs },
-          { type: 'text', text: ' ' }
-        ])
-        .run()
-      editor.view.dispatch(closeHistory(editor.state.tr))
+      })
     }),
     insertMention: whenLive((from, to, token, agent, lead) =>
       insertPromptMention(editor, from, to, token, agent, lead, readMentionHost())

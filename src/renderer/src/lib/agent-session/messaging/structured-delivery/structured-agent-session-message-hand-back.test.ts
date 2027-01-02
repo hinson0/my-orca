@@ -74,7 +74,8 @@ describe('returnMessageToComposer file chip restoration', () => {
       quote: 'hello',
       startOffset: 0,
       endOffset: 5,
-      comment: 'fix'
+      comment: '$fix',
+      skills: [{ offset: 0, token: '$fix', path: '/fix', filePath: '/fix/SKILL.md' }]
     }
     expect(
       returnMessageToComposer(
@@ -83,7 +84,7 @@ describe('returnMessageToComposer file chip restoration', () => {
         [
           {
             type: 'text',
-            text: '> Replying to the earlier message from Codex:\n> old reply\n\nbody'
+            text: '> Replying to the earlier message from Codex:\n> old reply\n\n1.\n> hello\n$fix\n\n$check'
           },
           {
             type: 'image-ref',
@@ -96,7 +97,7 @@ describe('returnMessageToComposer file chip restoration', () => {
         { replyCustody: 0, independent: false },
         undefined,
         {
-          text: 'body',
+          text: '$check',
           images: [
             {
               id: 'img-1',
@@ -104,14 +105,33 @@ describe('returnMessageToComposer file chip restoration', () => {
             }
           ],
           annotations: [note],
-          document: { type: 'doc', content: [{ type: 'paragraph' }] }
+          document: {
+            type: 'doc',
+            content: [
+              {
+                type: 'paragraph',
+                content: [
+                  {
+                    type: 'nativeChatSkill',
+                    attrs: { token: '$check', path: '/check', filePath: '/check/SKILL.md' }
+                  }
+                ]
+              }
+            ]
+          }
         }
       )
     ).toBe(true)
 
     const draft = readNativeChatComposerDraft(scope)
     expect(draft.annotations).toEqual([note])
-    expect(draft.text).toBe('> Replying to the earlier message from Codex:\n> old reply\n\nbody')
+    expect(draft.text).toBe('> Replying to the earlier message from Codex:\n> old reply\n\n$check')
+    expect(draft.document?.content?.[3]?.content).toEqual([
+      {
+        type: 'nativeChatSkill',
+        attrs: { token: '$check', path: '/check', filePath: '/check/SKILL.md' }
+      }
+    ])
     expect(draft.document?.content?.[0]?.content?.[0]).toEqual({
       type: 'text',
       text: '> Replying to the earlier message from Codex:'

@@ -13,6 +13,7 @@ import { selectedTextEdges } from '#shared/native-chat/input/quotes/native-chat-
 import { requestNativeChatMessageReveal } from '../composer/reply/native-chat-reply-context'
 import { captureAnnotationAnchor } from './inline-annotation'
 import type { AnnotationAnchor, InlineAnnotation } from '@/lib/annotations/inline-annotation'
+import type { AnnotationSession } from './use-annotation-input'
 import { useInlineAnnotations } from './use-inline-annotations'
 import {
   AnnotationBubble,
@@ -90,12 +91,14 @@ export function AnnotationProvider({
   rootRef,
   focusComposer,
   scopeKey,
+  session,
   isVisible,
   children
 }: {
   rootRef: RefObject<HTMLElement | null>
   focusComposer?: () => void
   scopeKey: string
+  session: AnnotationSession
   isVisible: boolean
   children: ReactNode
 }): React.JSX.Element {
@@ -154,6 +157,7 @@ export function AnnotationProvider({
           key={request.kind === 'edit' ? request.id : 'draft'}
           rootRef={rootRef}
           scopeKey={scopeKey}
+          session={session}
           bubble={targetBubble}
           card={request.kind === 'edit' ? request.card : undefined}
           close={close}
@@ -166,12 +170,14 @@ export function AnnotationProvider({
 function RevealAnnotation({
   rootRef,
   scopeKey,
+  session,
   bubble,
   card,
   close
 }: {
   rootRef: RefObject<HTMLElement | null>
   scopeKey: string
+  session: AnnotationSession
   bubble: AnnotationBubbleTarget
   card?: HTMLElement
   close: (options?: AnnotationBubbleCloseOptions) => void
@@ -255,5 +261,13 @@ function RevealAnnotation({
     bubble.kind === 'create'
       ? bubble
       : { kind: 'edit', annotation: bubble.annotation, fallback: target === card }
-  return <AnnotationBubble scopeKey={scopeKey} mode={mode} target={target} close={close} />
+  return (
+    <AnnotationBubble
+      scopeKey={scopeKey}
+      session={session}
+      mode={mode}
+      target={target}
+      close={close}
+    />
+  )
 }

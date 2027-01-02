@@ -56,11 +56,31 @@ it('persists only valid annotations, even with no text, and clears only the chos
   expect(readNativeChatComposerDraft('b').annotations?.[0].comment).toBe('other')
 })
 
+it('keeps the picked occurrence and file through a pane move and restart until edited out', async () => {
+  const storage = createMemoryNativeChatComposerDraftStorage()
+  setNativeChatComposerDraftStorageForTests(storage)
+  await hydrateNativeChatComposerDrafts()
+  const skill = { offset: 7, token: '$check', path: 'agent-check', filePath: '/check/SKILL.md' }
+  addInlineAnnotation('from', anchor, '  $check\n$check ', [{ ...skill, offset: 9 }])
+  moveNativeChatComposerDraft('from', 'to')
+  await nativeChatComposerDraftWritesSettled()
+  clearNativeChatComposerDraftsForTests()
+  setNativeChatComposerDraftStorageForTests(storage)
+  await hydrateNativeChatComposerDrafts()
+  const [saved] = readNativeChatComposerDraft('to').annotations!
+  expect(saved).toMatchObject({ comment: '$check\n$check', skills: [skill] })
+  editInlineAnnotation('to', saved.id, saved.comment, [{ ...skill, path: 'other' }])
+  expect(readNativeChatComposerDraft('to').annotations?.[0].skills?.[0].path).toBe('other')
+  editInlineAnnotation('to', saved.id, '$check')
+  expect(readNativeChatComposerDraft('to').annotations?.[0].skills).toBeUndefined()
+})
+
 it('rebases an annotation edit and deletion over a concurrent addition without a text body', () => {
   const a = { ...anchor, id: 'a', comment: 'drop' }
-  const b = { ...anchor, id: 'b', comment: 'old' }
+  const picked = { offset: 0, token: '$review', path: '/old', filePath: '/old/SKILL.md' }
+  const b = { ...anchor, id: 'b', comment: '$review', skills: [picked] }
   const c = { ...anchor, id: 'c', comment: 'other' }
-  const updated = { ...b, comment: 'revised' }
+  const updated = { ...b, skills: [{ ...picked, path: '/new' }] }
   const base = { text: '', images: [], annotations: [a, b], savedAt: 1 }
   expect(
     rebasePaneDraft(base, { ...base, annotations: [updated] }, { ...base, annotations: [a, b, c] })

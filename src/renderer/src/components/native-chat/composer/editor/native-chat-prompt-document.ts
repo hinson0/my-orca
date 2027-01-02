@@ -33,6 +33,7 @@ import {
 } from '#shared/native-chat/input/composer/native-chat-markdown-line-edits'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import type { AgentJournalSkillRef } from '#shared/agent-session/journal/agent-session-journal-types'
+import { annotationSkillMatches, type InlineAnnotation } from '@/lib/annotations/inline-annotation'
 import { parseAgentSessionInteractionCommand } from '#shared/agent-session/options/permissions/agent-session-interaction-mode'
 
 export type NativeChatSkillAttrs = {
@@ -68,6 +69,22 @@ export const NativeChatSkill = Node.create({
     ['span', {}, skillLabel(String(node.attrs.token))]
   ]
 })
+
+export function insertPromptSkill(
+  editor: Editor,
+  range: { from: number; to: number },
+  attrs: NativeChatSkillAttrs
+): void {
+  editor.view.dispatch(closeHistory(editor.state.tr))
+  editor
+    .chain()
+    .insertContentAt(range, [
+      { type: SKILL_NODE, attrs },
+      { type: 'text', text: ' ' }
+    ])
+    .run()
+  editor.view.dispatch(closeHistory(editor.state.tr))
+}
 
 /** A file attached by path. `token` is the reference the agent reads; the pill shows the filename. */
 export const NativeChatFileReference = Node.create({
@@ -183,21 +200,38 @@ export function insertPromptMention(
   editor.view.dispatch(closeHistory(editor.state.tr))
 }
 
-export function promptSkillRefs(document: JSONContent | undefined): AgentJournalSkillRef[] {
-  if (!document) {
-    return []
+export function promptSkillRefs(
+  document: JSONContent | undefined,
+  annotations?: readonly InlineAnnotation[]
+): AgentJournalSkillRef[] {
+  const refs: AgentJournalSkillRef[] = []
+  function collect(token: unknown, path: unknown): void {
+    if (
+      typeof token === 'string' &&
+      token.length > 1 &&
+      typeof path === 'string' &&
+      path.length > 0
+    ) {
+      refs.push({ name: token.slice(1), path })
+    }
   }
-  const token = document.attrs?.token
-  const path = document.attrs?.path
-  const own =
-    document.type === NativeChatSkill.name &&
-    typeof token === 'string' &&
-    typeof path === 'string' &&
-    token.length > 1 &&
-    path.length > 0
-      ? [{ name: token.slice(1), path }]
-      : []
-  return [...own, ...(document.content ?? []).flatMap((child) => promptSkillRefs(child))]
+  function visit(node: JSONContent): void {
+    if (node.type === NativeChatSkill.name) {
+      collect(node.attrs?.token, node.attrs?.path)
+    }
+    node.content?.forEach(visit)
+  }
+  if (document) {
+    visit(document)
+  }
+  for (const { comment, skills } of annotations ?? []) {
+    for (const { offset, token, path } of skills ?? []) {
+      if (annotationSkillMatches(comment, offset, token)) {
+        collect(token, path)
+      }
+    }
+  }
+  return refs
 }
 
 /** Files or images attached inline as pills. */

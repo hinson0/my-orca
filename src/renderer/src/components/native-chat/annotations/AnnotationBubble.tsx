@@ -1,13 +1,17 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { EditorContent } from '@tiptap/react'
 import { Check, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { cn } from '@/lib/class-names'
-import { focusAtEnd } from '@/lib/text-input/focus/editable-target'
-import { ImeTextarea } from '@/lib/text-input/ime/ime-text-field'
 import { useTranslate } from '@/i18n/use-translate'
 import type { AnnotationAnchor, InlineAnnotation } from '@/lib/annotations/inline-annotation'
+import { NativeChatPickerMenu } from '../composer/pickers/NativeChatAutocompleteMenus'
+import {
+  useAnnotationInput,
+  readAnnotationInput,
+  type AnnotationSession
+} from './use-annotation-input'
 import {
   addInlineAnnotation,
   editInlineAnnotation,
@@ -22,11 +26,13 @@ export type AnnotationBubbleMode =
 
 export function AnnotationBubble({
   scopeKey,
+  session,
   mode,
   target,
   close
 }: {
   scopeKey: string
+  session: AnnotationSession
   mode: AnnotationBubbleMode
   target: HTMLElement
   close: (options?: AnnotationBubbleCloseOptions) => void
@@ -34,24 +40,26 @@ export function AnnotationBubble({
   const t = useTranslate()
   const editing = mode.kind === 'edit'
   const fallback = mode.kind === 'edit' && mode.fallback
-  const inputRef = useRef<HTMLTextAreaElement>(null)
-  const [comment, setComment] = useState(mode.kind === 'edit' ? mode.annotation.comment : '')
   const save = t('components.native-chat.annotation.save', 'Save')
   const remove = t('components.native-chat.annotation.delete', 'Delete annotation')
   const prompt = t('components.native-chat.annotation.prompt', 'Add a comment…')
-  useLayoutEffect(() => {
-    if (editing) {
-      focusAtEnd(inputRef.current, { preventScroll: true })
-    }
-  }, [editing])
+  const { editor, empty, handleKey, picker, dismiss } = useAnnotationInput(
+    session,
+    prompt,
+    editing ? mode.annotation : undefined
+  )
   const submit = (): void => {
+    if (!editor || editor.view.composing) {
+      return
+    }
+    const { comment, skills } = readAnnotationInput(editor)
     if (!comment.trim()) {
       return
     }
     if (mode.kind === 'edit') {
-      editInlineAnnotation(scopeKey, mode.annotation.id, comment)
+      editInlineAnnotation(scopeKey, mode.annotation.id, comment, skills)
     } else {
-      addInlineAnnotation(scopeKey, mode.anchor, comment)
+      addInlineAnnotation(scopeKey, mode.anchor, comment, skills)
     }
     close({ returnFocus: true })
   }
@@ -69,6 +77,26 @@ export function AnnotationBubble({
         tone="panel"
         aria-label={prompt}
         className="w-80 max-w-[calc(100vw-1rem)]"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          editor?.commands.focus('end', { scrollIntoView: false })
+        }}
+        onEscapeKeyDown={(event) => {
+          if (picker) {
+            event.preventDefault()
+            event.stopPropagation()
+            dismiss()
+          }
+        }}
+        onInteractOutside={(event) => {
+          if (
+            picker &&
+            event.target instanceof Node &&
+            target.ownerDocument.getElementById(picker.listboxId)?.contains(event.target)
+          ) {
+            event.preventDefault()
+          }
+        }}
         // Suppress Radix's deferred restore so close({ returnFocus: true }) can focus the composer.
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
@@ -84,25 +112,18 @@ export function AnnotationBubble({
             submit()
           }}
         >
-          <ImeTextarea
-            ref={inputRef}
-            dir="auto"
-            rows={1}
-            aria-label={prompt}
-            placeholder={prompt}
-            className="scrollbar-sleek block max-h-[6lh] min-h-[1lh] w-full resize-none overflow-y-auto bg-transparent text-sm text-popover-foreground outline-none [field-sizing:content] placeholder:text-muted-foreground"
-            value={comment}
-            onChange={(event) => setComment(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.shiftKey) {
-                event.preventDefault()
-                event.stopPropagation()
-                if (!event.repeat) {
-                  submit()
-                }
-              }
-            }}
-          />
+          <div className="relative">
+            {empty && (
+              <span
+                aria-hidden
+                className="pointer-events-none absolute text-sm text-muted-foreground"
+              >
+                {prompt}
+              </span>
+            )}
+            <EditorContent editor={editor} onKeyDownCapture={(event) => handleKey(event, submit)} />
+          </div>
+          {picker && <NativeChatPickerMenu {...picker} />}
           <div className="mt-2 flex items-center justify-end gap-1.5">
             {mode.kind === 'edit' && (
               <>
@@ -145,7 +166,7 @@ export function AnnotationBubble({
                   size="icon-round-compact"
                   aria-label={save}
                   type="submit"
-                  disabled={!comment.trim()}
+                  disabled={empty}
                 >
                   <Check className="size-3.5" />
                 </Button>

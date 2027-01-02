@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { AnnotationSession } from './annotations/use-annotation-input'
 import { AnnotationProvider } from './annotations/AnnotationProvider'
 import { cn } from '@/lib/class-names'
 import { LinkActionPopover } from '@/components/link-actions/LinkActionPopover'
@@ -31,7 +32,7 @@ export function NativeChatSurface({
   ...dataAttributes
 }: {
   surface: NativeChatSurfaceState
-  annotations?: { scopeKey: string; isVisible: boolean }
+  annotations?: { scopeKey: string; isVisible: boolean; session: AnnotationSession }
   findFoldMode?: NativeChatHostFind['foldSearchVariants']
   working: boolean
   children: ReactNode
@@ -76,13 +77,11 @@ export function NativeChatSurface({
       data-native-chat-scheme={appearance.colorScheme}
     >
       <SyntaxColorSchemeContext.Provider value={syntaxColorScheme}>
-        <NativeChatLinkProviders links={{ onLinkClick, openFile }}>
-          <NativeChatSessionHistoryScopeContext.Provider value={sessionHistory}>
-            <NativeChatFindQueryContext value={find.isOpen ? nativeChatFindQuery(find.query) : ''}>
-              <NativeChatFindFoldContext value={findFoldMode}>{children}</NativeChatFindFoldContext>
-            </NativeChatFindQueryContext>
-          </NativeChatSessionHistoryScopeContext.Provider>
-        </NativeChatLinkProviders>
+        <NativeChatSessionHistoryScopeContext.Provider value={sessionHistory}>
+          <NativeChatFindQueryContext value={find.isOpen ? nativeChatFindQuery(find.query) : ''}>
+            <NativeChatFindFoldContext value={findFoldMode}>{children}</NativeChatFindFoldContext>
+          </NativeChatFindQueryContext>
+        </NativeChatSessionHistoryScopeContext.Provider>
       </SyntaxColorSchemeContext.Provider>
 
       {menu}
@@ -90,12 +89,16 @@ export function NativeChatSurface({
       <NativeChatVideoNotesHost root={rootRef} />
     </div>
   )
-  return annotations ? (
-    <AnnotationProvider rootRef={rootRef} focusComposer={focusComposer} {...annotations}>
-      {content}
-    </AnnotationProvider>
-  ) : (
-    content
+  return (
+    <NativeChatLinkProviders links={{ onLinkClick, openFile }}>
+      {annotations ? (
+        <AnnotationProvider rootRef={rootRef} focusComposer={focusComposer} {...annotations}>
+          {content}
+        </AnnotationProvider>
+      ) : (
+        content
+      )}
+    </NativeChatLinkProviders>
   )
 }
 
