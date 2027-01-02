@@ -44,6 +44,7 @@ import {
 } from './DefaultWorktreeHostSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { GeneralConfirmationsSection } from './GeneralConfirmationsSection'
+import { GeneralSystemTraySection } from './GeneralSystemTraySection'
 import { GeneralSearchResults } from './GeneralSearchResults'
 import { isSettingsFileActive } from '#shared/settings/settings-file/settings-file-types'
 import { getSettingsFileSearchEntry } from './settings-file-search'
@@ -343,6 +344,7 @@ function GeneralRootSettings({
           ) : null}
         </SettingsGroup>
       ) : null}
+      <GeneralSystemTraySection settings={settings} updateSettings={updateSettings} />
       <GeneralConfirmationsSection settings={settings} updateSettings={updateSettings} />
       {matchesSettingsSearch(query, getGeneralCliSearchEntries()) ? (
         <CliSection
